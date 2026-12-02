@@ -1112,7 +1112,7 @@ function teamInviteEmail(origin: string, code: string, selectedClubName?: string
   const platformDetails = selected
     ? `<h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Your team platform</h3>
       <p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#52525b">To facilitate the preparations for the tournament, your team has been granted access to our online team platform. Through this platform, you will be able to manage your delegation and access important tournament information.</p>
-      <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#52525b">Please use the personal team access code below to sign in. The code is valid for seven days.</p>`
+      <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#52525b">Please use the personal team access code below to set up your team account and sign in to the platform. The code is valid for seven days.</p>`
     : "";
   const emailClosing = selected
     ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">Please keep this code secure and only share it with authorised members of your delegation.</p>
