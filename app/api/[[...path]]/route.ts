@@ -1088,21 +1088,38 @@ function teamInviteEmail(origin: string, code: string, selectedClubName?: string
   const safeClubName = escapeEmailHtml(selectedClubName);
   const heading = selected ? "Your team has been selected" : "You have been invited";
   const preheader = selected
-    ? "Your team has been selected. Your portal invitation code is ready."
-    : "Your invitation to join Powerchair Floorball Battle is ready."; 
+    ? "Your PCF BATTLE 2027 selection and team platform access code."
+    : "Your invitation to join Powerchair Floorball Battle is ready.";
   const intro = selected
-    ? `Congratulations — <strong>${safeClubName}</strong> has been selected to participate in PCF BATTLE 2027 in Leuven, Belgium. Use the invitation code below to create your team portal account, choose a password and complete the required tournament information. The code is valid for seven days.`
-    : "The organisation has invited you to create a team portal account. Use the invitation code below to complete your registration and choose your password."; 
+    ? `Dear <strong>${safeClubName}</strong>,<br><br>We are delighted to inform you that your team has been officially selected to participate in the <strong>Powerchair Floorball Battle 2027!</strong><br><br>We look forward to welcoming your delegation to Leuven, Belgium, for an exciting international tournament bringing together eight teams.`
+    : "The organisation has invited you to create a team portal account. Use the invitation code below to complete your registration and choose your password.";
   const tournamentDetails = selected
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#fafafa;border:1px solid #e4e4e7;border-radius:12px">
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Event</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">30 April–3 May 2027 in Leuven, Belgium; matches on 1–2 May.</td></tr>
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Price</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">€325 per person.</td></tr>
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Payment</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">30% deposit by 1 February 2027; the remaining amount by 1 March 2027.</td></tr>
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Meals</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">Breakfast each morning; dinner on 2 May only.</td></tr>
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Delegation</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">Maximum 16 people, including up to 6 players.</td></tr>
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Referees</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">Provided by the organisers; teams do not need to bring referees.</td></tr>
-      </table>`
+    ? `<h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Tournament information</h3>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#fafafa;border:1px solid #e4e4e7;border-radius:12px">
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Location</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">Sportoase, Leuven, Belgium</td></tr>
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Arrival</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">30 April 2027</td></tr>
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Competition days</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">1 &amp; 2 May 2027</td></tr>
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Departure</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">3 May 2027</td></tr>
+      </table>
+      <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Participation fee &amp; payment deadlines</h3>
+      <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#52525b">The participation fee is <strong>€325 per person</strong>. Payment will be divided into two instalments:</p>
+      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li><strong>1 February 2027:</strong> 30% deposit</li><li><strong>1 March 2027:</strong> remaining 70%</li></ul>
+      <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Delegation</h3>
+      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Each team may bring a delegation of up to 16 people, including a maximum of 8 players.</li><li>Teams are not required to bring a referee. All referees will be provided by the organisation in collaboration with IPCH.</li></ul>
+      <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Meals</h3>
+      <ul style="margin:0 0 24px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Breakfast is provided every morning during your stay.</li><li>Dinner is provided on 2 May 2027.</li><li>All other meals are the responsibility of your delegation.</li></ul>`
     : "";
+  const platformDetails = selected
+    ? `<h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Your team platform</h3>
+      <p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#52525b">To facilitate the preparations for the tournament, your team has been granted access to our online team platform. Through this platform, you will be able to manage your delegation and access important tournament information.</p>
+      <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#52525b">Please use the personal team access code below to set up your team account and sign in to the platform. </p>`
+    : "";
+  const emailClosing = selected
+    ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">Please keep this code secure and only share it with authorised members of your delegation.</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">If you have any questions regarding your participation or the tournament, please do not hesitate to contact us at <a href="mailto:hello@pcfbattle.be" style="color:#db2777">hello@pcfbattle.be</a>.</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">Congratulations on your selection! We look forward to welcoming your team to Leuven in 2027 and making this tournament an unforgettable experience together.</p>
+      <p style="margin:0;font-size:14px;line-height:1.65;color:#52525b">Kind regards,</p>`
+    : `<p style="margin:0;font-size:14px;line-height:1.6;color:#71717a">Need help? Contact the organisation at <a href="mailto:hello@pcfbattle.be" style="color:#db2777">hello@pcfbattle.be</a>.</p>`;
   const logoUrl = `${safeOrigin}/PFB_Logo_Pink.svg`;
 
   return `<!doctype html>
@@ -1125,10 +1142,11 @@ function teamInviteEmail(origin: string, code: string, selectedClubName?: string
                 <h2 style="margin:0 0 14px;font-size:22px;line-height:1.3;color:#18181b">${heading}</h2>
                 <p style="margin:0 0 22px;font-size:16px;line-height:1.65;color:#52525b">${intro}</p>
                 ${tournamentDetails}
+                ${platformDetails}
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#fdf2f8;border:1px solid #fbcfe8;border-radius:12px">
                   <tr>
                     <td align="center" style="padding:20px">
-                      <div style="margin-bottom:7px;font-size:12px;font-weight:700;letter-spacing:1.5px;color:#9d174d">${selected ? "PORTAL INVITATION CODE" : "INVITATION CODE"}</div>
+                      <div style="margin-bottom:7px;font-size:12px;font-weight:700;letter-spacing:1.5px;color:#9d174d">${selected ? "TEAM ACCESS CODE" : "INVITATION CODE"}</div>
                       <div style="font-size:28px;font-weight:800;letter-spacing:3px;color:#18181b">${safeCode}</div>
                     </td>
                   </tr>
@@ -1136,13 +1154,13 @@ function teamInviteEmail(origin: string, code: string, selectedClubName?: string
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 26px">
                   <tr>
                     <td align="center" bgcolor="#ec4899" style="border-radius:10px">
-                      <a href="${safeInviteUrl}" style="display:inline-block;padding:14px 24px;color:#ffffff;font-size:16px;font-weight:700;text-decoration:none">Complete team registration</a>
+                      <a href="${safeInviteUrl}" style="display:inline-block;padding:14px 24px;color:#ffffff;font-size:16px;font-weight:700;text-decoration:none">${selected ? "Access the team platform" : "Complete team registration"}</a>
                     </td>
                   </tr>
                 </table>
                 <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#71717a">If the button does not work, visit:</p>
                 <p style="margin:0 0 24px;font-size:14px;line-height:1.6;word-break:break-all"><a href="${safeInviteUrl}" style="color:#db2777">${safeInviteUrl}</a></p>
-                <p style="margin:0;font-size:14px;line-height:1.6;color:#71717a">Need help? Contact the organisation at <a href="mailto:hello@pcfbattle.be" style="color:#db2777">hello@pcfbattle.be</a>.</p>
+                ${emailClosing}
               </td>
             </tr>
             <tr>
@@ -2989,10 +3007,11 @@ export async function POST(
           const team: any = await transaction.prepare("SELECT id FROM teams WHERE lower(name)=lower(?) ORDER BY created_at,id LIMIT 1").bind(row.club_name).first();
           const teamId = team?.id || uuid(), timestamp = now();
           if (!team) await transaction.prepare("INSERT INTO teams (id,name,contact_person,color,created_at,updated_at) VALUES (?,?,?,?,?,?)").bind(teamId, row.club_name, null, "#ec4899", timestamp, timestamp).run();
-          const existingInvite: any = await transaction.prepare("SELECT id,code FROM invites WHERE team_id=? AND lower(recipient_email)=lower(?) AND used=0 AND (expires_at IS NULL OR expires_at>?) ORDER BY created_at DESC LIMIT 1").bind(teamId, row.email, timestamp).first();
+          const existingInvite: any = await transaction.prepare("SELECT id,code FROM invites WHERE team_id=? AND lower(recipient_email)=lower(?) AND used=0 ORDER BY created_at DESC LIMIT 1").bind(teamId, row.email).first();
           const inviteId = existingInvite?.id || uuid(), code = existingInvite?.code || secureToken(10);
+          await transaction.prepare("UPDATE invites SET expires_at=NULL WHERE id=? AND used=0").bind(inviteId).run();
           if (!existingInvite) {
-            const expires = new Date(Date.now() + 604800000).toISOString();
+            const expires = null;
             await transaction.prepare("INSERT INTO invites (id,code,team_id,recipient_email,used,expires_at,created_at) VALUES (?,?,?,?,?,?,?)").bind(inviteId, code, teamId, row.email, 0, expires, timestamp).run();
           }
           return { teamId, inviteId, code };
@@ -3051,10 +3070,11 @@ export async function POST(
           const team: any = await transaction.prepare("SELECT id FROM teams WHERE lower(name)=lower(?) ORDER BY created_at,id LIMIT 1").bind(row.club_name).first();
           const teamId = team?.id || uuid(), timestamp = now();
           if (!team) await transaction.prepare("INSERT INTO teams (id,name,contact_person,color,created_at,updated_at) VALUES (?,?,?,?,?,?)").bind(teamId, row.club_name, null, "#ec4899", timestamp, timestamp).run();
-          const existingInvite: any = await transaction.prepare("SELECT id,code FROM invites WHERE team_id=? AND lower(recipient_email)=lower(?) AND used=0 AND (expires_at IS NULL OR expires_at>?) ORDER BY created_at DESC LIMIT 1").bind(teamId, row.email, timestamp).first();
+          const existingInvite: any = await transaction.prepare("SELECT id,code FROM invites WHERE team_id=? AND lower(recipient_email)=lower(?) AND used=0 ORDER BY created_at DESC LIMIT 1").bind(teamId, row.email).first();
           const inviteId = existingInvite?.id || uuid(), code = existingInvite?.code || secureToken(10);
+          await transaction.prepare("UPDATE invites SET expires_at=NULL WHERE id=? AND used=0").bind(inviteId).run();
           if (!existingInvite) {
-            const expires = new Date(Date.now() + 604800000).toISOString();
+            const expires = null;
             await transaction.prepare("INSERT INTO invites (id,code,team_id,recipient_email,used,expires_at,created_at) VALUES (?,?,?,?,?,?,?)").bind(inviteId, code, teamId, row.email, 0, expires, timestamp).run();
           }
           return { teamId, inviteId, code };
@@ -3551,12 +3571,12 @@ export async function POST(
       if (!/^[A-Z0-9]{12,64}$/.test(code)) return out({ error: "Invalid or expired invite" }, 404);
       const invite = await db()
         .prepare(
-          "SELECT i.*,t.name team_name FROM invites i LEFT JOIN teams t ON t.id=i.team_id WHERE i.code=? AND i.used=0 AND (i.expires_at IS NULL OR i.expires_at>?)",
+          "SELECT i.*,t.name team_name FROM invites i LEFT JOIN teams t ON t.id=i.team_id WHERE i.code=? AND i.used=0",
         )
-        .bind(code, now())
+        .bind(code)
         .first();
       return invite
-        ? out({ valid: true, team_id: invite.team_id, team_name: invite.team_name, recipient_email: invite.recipient_email, expires_at: invite.expires_at })
+        ? out({ valid: true, team_id: invite.team_id, team_name: invite.team_name, recipient_email: invite.recipient_email, expires_at: null })
         : out({ error: "Invalid or expired invite" }, 404);
     }
     if (path === "invites/redeem") {
@@ -3575,14 +3595,14 @@ export async function POST(
       const passwordHash = await hashPassword(password);
       try {
         const result = await db().transaction(async (transaction) => {
-          const invite: any = await transaction.prepare("SELECT i.*,t.id valid_team FROM invites i JOIN teams t ON t.id=i.team_id WHERE i.code=? AND i.used=0 AND (i.expires_at IS NULL OR i.expires_at>?)").bind(code, now()).first();
+          const invite: any = await transaction.prepare("SELECT i.*,t.id valid_team FROM invites i JOIN teams t ON t.id=i.team_id WHERE i.code=? AND i.used=0").bind(code).first();
           if (!invite) return { status: "invalid" as const };
           if (String(invite.recipient_email || "").trim().toLowerCase() !== email)
             return { status: "recipient_mismatch" as const };
           const existing: any = await transaction.prepare("SELECT id,team_id,role FROM users WHERE lower(email)=?").bind(email).first();
           if (existing && (existing.role !== "TEAM" || existing.team_id !== invite.team_id))
             return { status: "account_conflict" as const };
-          const claimed = await transaction.prepare("UPDATE invites SET used=1 WHERE id=? AND used=0 AND (expires_at IS NULL OR expires_at>?)").bind(invite.id, now()).run();
+          const claimed = await transaction.prepare("UPDATE invites SET used=1 WHERE id=? AND used=0").bind(invite.id).run();
           if (!claimed.meta.changes) return { status: "invalid" as const };
           const timestamp = now();
           if (existing) {
@@ -3609,6 +3629,7 @@ export async function POST(
         .prepare("SELECT * FROM invites WHERE id=?")
         .bind(parts[1])
         .first();
+      if (invite && !invite.used) await db().prepare("UPDATE invites SET expires_at=NULL WHERE id=?").bind(invite.id).run();
       const emailSent = invite ? await sendAppEmail(req, invite.recipient_email, "Your invitation to Powerchair Floorball Battle", (origin) => teamInviteEmail(origin, invite.code)) : false;
       await log(u, "RESEND", "invite", parts[1], { emailSent });
       return out({
@@ -3826,9 +3847,7 @@ export async function POST(
       body.recipient_email = recipientEmail;
       body.code = String(body.code || secureToken(10)).trim().toUpperCase();
       if (!/^[A-Z0-9]{12,64}$/.test(body.code)) return out({ error: "Invite code must contain 12 to 64 letters or numbers" }, 422);
-      const expiresAt = body.expires_at ? new Date(String(body.expires_at)) : new Date(Date.now() + 604800000);
-      if (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()) return out({ error: "Invite expiry must be a future date" }, 422);
-      body.expires_at = expiresAt.toISOString();
+      body.expires_at = null;
     }
     if (table === "users") {
       const email = String(body.email || "").trim().toLowerCase();
