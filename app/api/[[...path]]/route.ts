@@ -1079,17 +1079,36 @@ function escapeEmailHtml(value: unknown) {
   );
 }
 
-function teamInviteEmail(origin: string, code: string) {
+function teamInviteEmail(origin: string, code: string, selectedClubName?: string) {
   const safeOrigin = escapeEmailHtml(origin);
   const safeCode = escapeEmailHtml(code);
   const inviteUrl = `${origin}/signup?code=${encodeURIComponent(code)}`;
   const safeInviteUrl = escapeEmailHtml(inviteUrl);
+  const selected = Boolean(selectedClubName);
+  const safeClubName = escapeEmailHtml(selectedClubName);
+  const heading = selected ? "Your team has been selected" : "You have been invited";
+  const preheader = selected
+    ? "Your team has been selected. Your portal invitation code is ready."
+    : "Your invitation to join Powerchair Floorball Battle is ready."; 
+  const intro = selected
+    ? `Congratulations — <strong>${safeClubName}</strong> has been selected to participate in PCF BATTLE 2027 in Leuven, Belgium. Use the invitation code below to create your team portal account, choose a password and complete the required tournament information. The code is valid for seven days.`
+    : "The organisation has invited you to create a team portal account. Use the invitation code below to complete your registration and choose your password."; 
+  const tournamentDetails = selected
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#fafafa;border:1px solid #e4e4e7;border-radius:12px">
+        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Event</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">30 April–3 May 2027 in Leuven, Belgium; matches on 1–2 May.</td></tr>
+        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Price</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">€325 per person.</td></tr>
+        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Payment</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">30% deposit by 1 February 2027; the remaining amount by 1 March 2027.</td></tr>
+        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Meals</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">Breakfast each morning; dinner on 2 May only.</td></tr>
+        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Delegation</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">Maximum 16 people, including up to 6 players.</td></tr>
+        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Referees</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">Provided by the organisers; teams do not need to bring referees.</td></tr>
+      </table>`
+    : "";
   const logoUrl = `${safeOrigin}/PFB_Logo_Pink.svg`;
 
   return `<!doctype html>
 <html lang="en">
   <body style="margin:0;background:#f5f5f7;color:#18181b;font-family:Arial,Helvetica,sans-serif">
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0">Your invitation to join Powerchair Floorball Battle is ready.</div>
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f7">
       <tr>
         <td align="center" style="padding:32px 14px">
@@ -1103,12 +1122,13 @@ function teamInviteEmail(origin: string, code: string) {
             </tr>
             <tr>
               <td style="padding:34px 40px 38px">
-                <h2 style="margin:0 0 14px;font-size:22px;line-height:1.3;color:#18181b">You have been invited</h2>
-                <p style="margin:0 0 22px;font-size:16px;line-height:1.65;color:#52525b">The organisation has invited you to create a team portal account. Use the invitation code below to complete your registration and choose your password.</p>
+                <h2 style="margin:0 0 14px;font-size:22px;line-height:1.3;color:#18181b">${heading}</h2>
+                <p style="margin:0 0 22px;font-size:16px;line-height:1.65;color:#52525b">${intro}</p>
+                ${tournamentDetails}
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#fdf2f8;border:1px solid #fbcfe8;border-radius:12px">
                   <tr>
                     <td align="center" style="padding:20px">
-                      <div style="margin-bottom:7px;font-size:12px;font-weight:700;letter-spacing:1.5px;color:#9d174d">INVITATION CODE</div>
+                      <div style="margin-bottom:7px;font-size:12px;font-weight:700;letter-spacing:1.5px;color:#9d174d">${selected ? "PORTAL INVITATION CODE" : "INVITATION CODE"}</div>
                       <div style="font-size:28px;font-weight:800;letter-spacing:3px;color:#18181b">${safeCode}</div>
                     </td>
                   </tr>
@@ -1150,18 +1170,14 @@ function teamInviteEmail(origin: string, code: string) {
   </body>
 </html>`;
 }
-function registrationEmail(origin: string, clubName: string, selected = false, waitingList = false) {
-  const title = selected ? "Your team has been selected" : waitingList ? "Your team was not selected" : "Registration received";
-  const intro = selected
-    ? `Congratulations — <strong>${escapeEmailHtml(clubName)}</strong> has been selected to participate in PCF BATTLE.`
-    : waitingList
+function registrationEmail(origin: string, clubName: string, waitingList = false) {
+  const title = waitingList ? "Your team was not selected" : "Registration received";
+  const intro = waitingList
     ? `Thank you for applying with <strong>${escapeEmailHtml(clubName)}</strong>. Unfortunately, your team was not selected for the tournament at this time.`
     : `We have received the registration for <strong>${escapeEmailHtml(clubName)}</strong>.`;
-  const next = selected
-    ? "You will receive a separate invitation to your personal team portal later. There, you can complete the required tournament information."
-    : waitingList
+  const next = waitingList
     ? "If you would like your team to be considered for the waiting list, simply reply to this email and let us know. We will contact you if a place becomes available."
-    : "After the registration deadline on 1 December 2026, we will review all registrations and select the teams that will participate. Sending this registration does not yet guarantee a place in the tournament.";
+    : "After the registration deadline on 1 December 2026, we will review all registrations and select the teams that will participate. Sending this registration does not yet guarantee a place in the tournament."; 
   const logoUrl = `${escapeEmailHtml(origin)}/PFB_Logo_Pink.svg`;
   return `<!doctype html><html lang="en"><body style="margin:0;background:#f5f5f7;color:#18181b;font-family:Arial,Helvetica,sans-serif"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f7"><tr><td align="center" style="padding:32px 14px"><table role="presentation" width="100%" style="max-width:680px;background:#fff;border:1px solid #e4e4e7;border-radius:18px;overflow:hidden"><tr><td align="center" style="padding:32px 32px 24px;border-top:6px solid #ec4899"><img src="${logoUrl}" width="82" alt="PCF BATTLE" style="display:block;width:82px;height:auto;margin:0 auto 18px"><div style="font-size:13px;font-weight:700;letter-spacing:1.8px;color:#ec4899">PCF BATTLE</div><h1 style="margin:8px 0 0;font-size:28px;line-height:1.2;color:#18181b">Powerchair Floorball Battle</h1></td></tr><tr><td style="padding:34px 40px 38px"><h2 style="margin:0 0 14px;font-size:22px;line-height:1.3;color:#18181b">${title}</h2><div style="font-size:16px;line-height:1.65;color:#52525b"><p>${intro}</p><p>${next}</p><p style="margin-bottom:0">Questions? Contact <a href="mailto:hello@pcfbattle.be" style="color:#db2777">hello@pcfbattle.be</a>.</p></div></td></tr><tr><td style="padding:0;background:#fafafa;border-top:1px solid #e4e4e7"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="31%" align="center" valign="middle" style="padding:26px 22px"><img src="${logoUrl}" width="112" alt="Powerchair Floorball Battle Belgium" style="display:block;width:100%;max-width:112px;height:auto;margin:0 auto"></td><td width="2" style="width:2px;background:#ec1970;font-size:0;line-height:0">&nbsp;</td><td valign="middle" style="padding:26px 24px 26px 28px"><div style="font-size:21px;font-weight:800;line-height:1.25;color:#18181b">Senne Brouwers &amp;<br>Seppe Hemerijckx</div><div style="margin-top:8px;font-size:13px;font-weight:800;letter-spacing:1.2px;color:#ec4899">ORGANIZERS</div><div style="margin-top:18px;font-size:15px;font-weight:800;line-height:1.35;letter-spacing:.4px;color:#27272a">POWERCHAIR FLOORBALL BATTLE</div><div style="margin-top:10px;font-size:14px;font-weight:700"><a href="mailto:hello@pcfbattle.be" style="color:#db2777;text-decoration:none">hello@pcfbattle.be</a></div></td></tr></table></td></tr></table></td></tr></table></body></html>`;
 }
@@ -2965,16 +2981,41 @@ export async function POST(
       if (!row) return out({ error: "Registration not found" }, 404);
       if (row.selected || row.selection_email_sent_at) return out({ error: "This team has already been selected" }, 409);
       const claimedAt = now(), staleClaim = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-      const claim = await db().prepare("UPDATE preregistrations SET decision_email_claimed_at=? WHERE id=? AND selected=0 AND selection_email_sent_at IS NULL AND (decision_email_claimed_at IS NULL OR decision_email_claimed_at<?)").bind(claimedAt, row.id, staleClaim).run();
+      const claim = await db().prepare("UPDATE preregistrations SET decision_email_claimed_at=?,portal_invitation_claimed_at=? WHERE id=? AND selected=0 AND selection_email_sent_at IS NULL AND portal_invitation_sent_at IS NULL AND (decision_email_claimed_at IS NULL OR decision_email_claimed_at<?) AND (portal_invitation_claimed_at IS NULL OR portal_invitation_claimed_at<?)").bind(claimedAt, claimedAt, row.id, staleClaim, staleClaim).run();
       if (!claim.meta.changes) return out({ error: "Another registration update is already being sent" }, 409);
-      const sent = await sendAppEmail(req, row.email, "Your team has been selected — PCF BATTLE", (origin) => registrationEmail(origin, row.club_name, true));
+      let inviteData: { teamId: string; inviteId: string; code: string };
+      try {
+        inviteData = await db().transaction(async (transaction) => {
+          const team: any = await transaction.prepare("SELECT id FROM teams WHERE lower(name)=lower(?) ORDER BY created_at,id LIMIT 1").bind(row.club_name).first();
+          const teamId = team?.id || uuid(), timestamp = now();
+          if (!team) await transaction.prepare("INSERT INTO teams (id,name,contact_person,color,created_at,updated_at) VALUES (?,?,?,?,?,?)").bind(teamId, row.club_name, null, "#ec4899", timestamp, timestamp).run();
+          const existingInvite: any = await transaction.prepare("SELECT id,code FROM invites WHERE team_id=? AND lower(recipient_email)=lower(?) AND used=0 AND (expires_at IS NULL OR expires_at>?) ORDER BY created_at DESC LIMIT 1").bind(teamId, row.email, timestamp).first();
+          const inviteId = existingInvite?.id || uuid(), code = existingInvite?.code || secureToken(10);
+          if (!existingInvite) {
+            const expires = new Date(Date.now() + 604800000).toISOString();
+            await transaction.prepare("INSERT INTO invites (id,code,team_id,recipient_email,used,expires_at,created_at) VALUES (?,?,?,?,?,?,?)").bind(inviteId, code, teamId, row.email, 0, expires, timestamp).run();
+          }
+          return { teamId, inviteId, code };
+        });
+      } catch (error) {
+        await db().prepare("UPDATE preregistrations SET decision_email_claimed_at=NULL,portal_invitation_claimed_at=NULL WHERE id=? AND decision_email_claimed_at=? AND portal_invitation_claimed_at=?").bind(row.id, claimedAt, claimedAt).run();
+        throw error;
+      }
+      const sent = await sendAppEmail(
+        req,
+        row.email,
+        "Your team has been selected — PCF BATTLE",
+        (origin) => teamInviteEmail(origin, inviteData.code, row.club_name),
+        { operation: "preregistration_selection_invitation", registrationId: row.id },
+      );
       if (!sent) {
-        await db().prepare("UPDATE preregistrations SET decision_email_claimed_at=NULL WHERE id=? AND decision_email_claimed_at=?").bind(row.id, claimedAt).run();
+        await db().prepare("UPDATE preregistrations SET decision_email_claimed_at=NULL,portal_invitation_claimed_at=NULL WHERE id=? AND decision_email_claimed_at=? AND portal_invitation_claimed_at=?").bind(row.id, claimedAt, claimedAt).run();
         return out({ error: "Email could not be sent. Check the email service configuration." }, 502);
       }
-      await db().prepare("UPDATE preregistrations SET selected=1,waiting_list=0,selection_email_sent_at=?,decision_email_claimed_at=NULL WHERE id=? AND decision_email_claimed_at=?").bind(now(), row.id, claimedAt).run();
-      await log(u, "SEND_SELECTION_EMAIL", "preregistration", row.id);
-      return out({ ok: true, emailSent: true });
+      const sentAt = now();
+      await db().prepare("UPDATE preregistrations SET selected=1,waiting_list=0,selection_email_sent_at=?,portal_invitation_sent_at=?,decision_email_claimed_at=NULL,portal_invitation_claimed_at=NULL WHERE id=? AND decision_email_claimed_at=? AND portal_invitation_claimed_at=?").bind(sentAt, sentAt, row.id, claimedAt, claimedAt).run();
+      await log(u, "SEND_SELECTION_AND_PORTAL_INVITE", "preregistration", row.id, { teamId: inviteData.teamId, inviteId: inviteData.inviteId });
+      return out({ ok: true, emailSent: true, inviteSent: true, inviteId: inviteData.inviteId, teamId: inviteData.teamId });
     }
     if (parts[0] === "preregistrations" && parts[2] === "waiting-list" && parts[1]) {
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
@@ -2986,7 +3027,7 @@ export async function POST(
       const claimedAt = now(), staleClaim = new Date(Date.now() - 10 * 60 * 1000).toISOString();
       const claim = await db().prepare("UPDATE preregistrations SET decision_email_claimed_at=? WHERE id=? AND selected=0 AND selection_email_sent_at IS NULL AND waiting_list=0 AND (decision_email_claimed_at IS NULL OR decision_email_claimed_at<?)").bind(claimedAt, row.id, staleClaim).run();
       if (!claim.meta.changes) return out({ error: "Another registration update is already being sent" }, 409);
-      const sent = await sendAppEmail(req, row.email, "Update on your PCF BATTLE registration", (origin) => registrationEmail(origin, row.club_name, false, true));
+      const sent = await sendAppEmail(req, row.email, "Update on your PCF BATTLE registration", (origin) => registrationEmail(origin, row.club_name, true));
       if (!sent) {
         await db().prepare("UPDATE preregistrations SET decision_email_claimed_at=NULL WHERE id=? AND decision_email_claimed_at=?").bind(row.id, claimedAt).run();
         return out({ error: "Email could not be sent. Check the email service configuration." }, 502);
