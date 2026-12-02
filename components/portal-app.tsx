@@ -5334,7 +5334,7 @@ function Invites({ refresh }: { refresh: number }) {
                 <small>{i.recipient_email || "Link only"}</small>
               </span>
               <Badge>{i.used ? "Used" : "Unused"}</Badge>
-              <span>{fmtDate(i.expires_at)}</span>
+              <span>{i.used ? "—" : "Never expires"}</span>
               <div className="row-actions">
                 <button
                   onClick={async () => {
