@@ -1088,21 +1088,38 @@ function teamInviteEmail(origin: string, code: string, selectedClubName?: string
   const safeClubName = escapeEmailHtml(selectedClubName);
   const heading = selected ? "Your team has been selected" : "You have been invited";
   const preheader = selected
-    ? "Your team has been selected. Your portal invitation code is ready."
-    : "Your invitation to join Powerchair Floorball Battle is ready."; 
+    ? "Your PCF BATTLE 2027 selection and team platform access code."
+    : "Your invitation to join Powerchair Floorball Battle is ready.";
   const intro = selected
-    ? `Congratulations — <strong>${safeClubName}</strong> has been selected to participate in PCF BATTLE 2027 in Leuven, Belgium. Use the invitation code below to create your team portal account, choose a password and complete the required tournament information. The code is valid for seven days.`
-    : "The organisation has invited you to create a team portal account. Use the invitation code below to complete your registration and choose your password."; 
+    ? `Dear <strong>${safeClubName}</strong>,<br><br>We are delighted to inform you that your team has been officially selected to participate in the <strong>Powerchair Floorball Battle 2027!</strong><br><br>We look forward to welcoming your delegation to Leuven, Belgium, for an exciting international tournament bringing together eight teams.`
+    : "The organisation has invited you to create a team portal account. Use the invitation code below to complete your registration and choose your password.";
   const tournamentDetails = selected
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#fafafa;border:1px solid #e4e4e7;border-radius:12px">
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Event</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">30 April–3 May 2027 in Leuven, Belgium; matches on 1–2 May.</td></tr>
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Price</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">€325 per person.</td></tr>
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Payment</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">30% deposit by 1 February 2027; the remaining amount by 1 March 2027.</td></tr>
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Meals</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">Breakfast each morning; dinner on 2 May only.</td></tr>
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Delegation</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">Maximum 16 people, including up to 6 players.</td></tr>
-        <tr><td style="padding:12px 14px;font-size:14px;font-weight:700;color:#52525b">Referees</td><td style="padding:12px 14px;font-size:14px;line-height:1.55;color:#27272a">Provided by the organisers; teams do not need to bring referees.</td></tr>
-      </table>`
+    ? `<h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Tournament information</h3>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#fafafa;border:1px solid #e4e4e7;border-radius:12px">
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Location</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">Sportoase, Leuven, Belgium</td></tr>
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Arrival</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">30 April 2027</td></tr>
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Competition days</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">1 &amp; 2 May 2027</td></tr>
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Departure</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">3 May 2027</td></tr>
+      </table>
+      <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Participation fee &amp; payment deadlines</h3>
+      <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#52525b">The participation fee is <strong>€325 per person</strong>. Payment will be divided into two instalments:</p>
+      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li><strong>1 February 2027:</strong> 30% deposit</li><li><strong>1 March 2027:</strong> remaining 70%</li></ul>
+      <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Delegation</h3>
+      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Each team may bring a delegation of up to 16 people, including a maximum of 8 players.</li><li>Teams are not required to bring a referee. All referees will be provided by the organisation in collaboration with IPCH.</li></ul>
+      <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Meals</h3>
+      <ul style="margin:0 0 24px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Breakfast is provided every morning during your stay.</li><li>Dinner is provided on 2 May 2027.</li><li>All other meals are the responsibility of your delegation.</li></ul>`
     : "";
+  const platformDetails = selected
+    ? `<h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Your team platform</h3>
+      <p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#52525b">To facilitate the preparations for the tournament, your team has been granted access to our online team platform. Through this platform, you will be able to manage your delegation and access important tournament information.</p>
+      <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#52525b">Please use the personal team access code below to sign in. The code is valid for seven days.</p>`
+    : "";
+  const emailClosing = selected
+    ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">Please keep this code secure and only share it with authorised members of your delegation.</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">If you have any questions regarding your participation or the tournament, please do not hesitate to contact us at <a href="mailto:hello@pcfbattle.be" style="color:#db2777">hello@pcfbattle.be</a>.</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">Congratulations on your selection! We look forward to welcoming your team to Leuven in 2027 and making this tournament an unforgettable experience together.</p>
+      <p style="margin:0;font-size:14px;line-height:1.65;color:#52525b">Kind regards,</p>`
+    : `<p style="margin:0;font-size:14px;line-height:1.6;color:#71717a">Need help? Contact the organisation at <a href="mailto:hello@pcfbattle.be" style="color:#db2777">hello@pcfbattle.be</a>.</p>`;
   const logoUrl = `${safeOrigin}/PFB_Logo_Pink.svg`;
 
   return `<!doctype html>
@@ -1125,10 +1142,11 @@ function teamInviteEmail(origin: string, code: string, selectedClubName?: string
                 <h2 style="margin:0 0 14px;font-size:22px;line-height:1.3;color:#18181b">${heading}</h2>
                 <p style="margin:0 0 22px;font-size:16px;line-height:1.65;color:#52525b">${intro}</p>
                 ${tournamentDetails}
+                ${platformDetails}
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#fdf2f8;border:1px solid #fbcfe8;border-radius:12px">
                   <tr>
                     <td align="center" style="padding:20px">
-                      <div style="margin-bottom:7px;font-size:12px;font-weight:700;letter-spacing:1.5px;color:#9d174d">${selected ? "PORTAL INVITATION CODE" : "INVITATION CODE"}</div>
+                      <div style="margin-bottom:7px;font-size:12px;font-weight:700;letter-spacing:1.5px;color:#9d174d">${selected ? "TEAM ACCESS CODE" : "INVITATION CODE"}</div>
                       <div style="font-size:28px;font-weight:800;letter-spacing:3px;color:#18181b">${safeCode}</div>
                     </td>
                   </tr>
@@ -1136,13 +1154,13 @@ function teamInviteEmail(origin: string, code: string, selectedClubName?: string
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 26px">
                   <tr>
                     <td align="center" bgcolor="#ec4899" style="border-radius:10px">
-                      <a href="${safeInviteUrl}" style="display:inline-block;padding:14px 24px;color:#ffffff;font-size:16px;font-weight:700;text-decoration:none">Complete team registration</a>
+                      <a href="${safeInviteUrl}" style="display:inline-block;padding:14px 24px;color:#ffffff;font-size:16px;font-weight:700;text-decoration:none">${selected ? "Access the team platform" : "Complete team registration"}</a>
                     </td>
                   </tr>
                 </table>
                 <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#71717a">If the button does not work, visit:</p>
                 <p style="margin:0 0 24px;font-size:14px;line-height:1.6;word-break:break-all"><a href="${safeInviteUrl}" style="color:#db2777">${safeInviteUrl}</a></p>
-                <p style="margin:0;font-size:14px;line-height:1.6;color:#71717a">Need help? Contact the organisation at <a href="mailto:hello@pcfbattle.be" style="color:#db2777">hello@pcfbattle.be</a>.</p>
+                ${emailClosing}
               </td>
             </tr>
             <tr>
