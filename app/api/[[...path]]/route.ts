@@ -1112,7 +1112,7 @@ function teamInviteEmail(origin: string, code: string, selectedClubName?: string
   const platformDetails = selected
     ? `<h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Your team platform</h3>
       <p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#52525b">To facilitate the preparations for the tournament, your team has been granted access to our online team platform. Through this platform, you will be able to manage your delegation and access important tournament information.</p>
-      <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#52525b">Please use the personal team access code below to set up your team account and sign in to the platform. The code is valid for seven days.</p>`
+      <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#52525b">Please use the personal team access code below to set up your team account and sign in to the platform. </p>`
     : "";
   const emailClosing = selected
     ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">Please keep this code secure and only share it with authorised members of your delegation.</p>
@@ -3007,10 +3007,11 @@ export async function POST(
           const team: any = await transaction.prepare("SELECT id FROM teams WHERE lower(name)=lower(?) ORDER BY created_at,id LIMIT 1").bind(row.club_name).first();
           const teamId = team?.id || uuid(), timestamp = now();
           if (!team) await transaction.prepare("INSERT INTO teams (id,name,contact_person,color,created_at,updated_at) VALUES (?,?,?,?,?,?)").bind(teamId, row.club_name, null, "#ec4899", timestamp, timestamp).run();
-          const existingInvite: any = await transaction.prepare("SELECT id,code FROM invites WHERE team_id=? AND lower(recipient_email)=lower(?) AND used=0 AND (expires_at IS NULL OR expires_at>?) ORDER BY created_at DESC LIMIT 1").bind(teamId, row.email, timestamp).first();
+          const existingInvite: any = await transaction.prepare("SELECT id,code FROM invites WHERE team_id=? AND lower(recipient_email)=lower(?) AND used=0 ORDER BY created_at DESC LIMIT 1").bind(teamId, row.email).first();
           const inviteId = existingInvite?.id || uuid(), code = existingInvite?.code || secureToken(10);
+          await transaction.prepare("UPDATE invites SET expires_at=NULL WHERE id=? AND used=0").bind(inviteId).run();
           if (!existingInvite) {
-            const expires = new Date(Date.now() + 604800000).toISOString();
+            const expires = null;
             await transaction.prepare("INSERT INTO invites (id,code,team_id,recipient_email,used,expires_at,created_at) VALUES (?,?,?,?,?,?,?)").bind(inviteId, code, teamId, row.email, 0, expires, timestamp).run();
           }
           return { teamId, inviteId, code };
@@ -3069,10 +3070,11 @@ export async function POST(
           const team: any = await transaction.prepare("SELECT id FROM teams WHERE lower(name)=lower(?) ORDER BY created_at,id LIMIT 1").bind(row.club_name).first();
           const teamId = team?.id || uuid(), timestamp = now();
           if (!team) await transaction.prepare("INSERT INTO teams (id,name,contact_person,color,created_at,updated_at) VALUES (?,?,?,?,?,?)").bind(teamId, row.club_name, null, "#ec4899", timestamp, timestamp).run();
-          const existingInvite: any = await transaction.prepare("SELECT id,code FROM invites WHERE team_id=? AND lower(recipient_email)=lower(?) AND used=0 AND (expires_at IS NULL OR expires_at>?) ORDER BY created_at DESC LIMIT 1").bind(teamId, row.email, timestamp).first();
+          const existingInvite: any = await transaction.prepare("SELECT id,code FROM invites WHERE team_id=? AND lower(recipient_email)=lower(?) AND used=0 ORDER BY created_at DESC LIMIT 1").bind(teamId, row.email).first();
           const inviteId = existingInvite?.id || uuid(), code = existingInvite?.code || secureToken(10);
+          await transaction.prepare("UPDATE invites SET expires_at=NULL WHERE id=? AND used=0").bind(inviteId).run();
           if (!existingInvite) {
-            const expires = new Date(Date.now() + 604800000).toISOString();
+            const expires = null;
             await transaction.prepare("INSERT INTO invites (id,code,team_id,recipient_email,used,expires_at,created_at) VALUES (?,?,?,?,?,?,?)").bind(inviteId, code, teamId, row.email, 0, expires, timestamp).run();
           }
           return { teamId, inviteId, code };
@@ -3569,12 +3571,12 @@ export async function POST(
       if (!/^[A-Z0-9]{12,64}$/.test(code)) return out({ error: "Invalid or expired invite" }, 404);
       const invite = await db()
         .prepare(
-          "SELECT i.*,t.name team_name FROM invites i LEFT JOIN teams t ON t.id=i.team_id WHERE i.code=? AND i.used=0 AND (i.expires_at IS NULL OR i.expires_at>?)",
+          "SELECT i.*,t.name team_name FROM invites i LEFT JOIN teams t ON t.id=i.team_id WHERE i.code=? AND i.used=0",
         )
-        .bind(code, now())
+        .bind(code)
         .first();
       return invite
-        ? out({ valid: true, team_id: invite.team_id, team_name: invite.team_name, recipient_email: invite.recipient_email, expires_at: invite.expires_at })
+        ? out({ valid: true, team_id: invite.team_id, team_name: invite.team_name, recipient_email: invite.recipient_email, expires_at: null })
         : out({ error: "Invalid or expired invite" }, 404);
     }
     if (path === "invites/redeem") {
@@ -3593,14 +3595,14 @@ export async function POST(
       const passwordHash = await hashPassword(password);
       try {
         const result = await db().transaction(async (transaction) => {
-          const invite: any = await transaction.prepare("SELECT i.*,t.id valid_team FROM invites i JOIN teams t ON t.id=i.team_id WHERE i.code=? AND i.used=0 AND (i.expires_at IS NULL OR i.expires_at>?)").bind(code, now()).first();
+          const invite: any = await transaction.prepare("SELECT i.*,t.id valid_team FROM invites i JOIN teams t ON t.id=i.team_id WHERE i.code=? AND i.used=0").bind(code).first();
           if (!invite) return { status: "invalid" as const };
           if (String(invite.recipient_email || "").trim().toLowerCase() !== email)
             return { status: "recipient_mismatch" as const };
           const existing: any = await transaction.prepare("SELECT id,team_id,role FROM users WHERE lower(email)=?").bind(email).first();
           if (existing && (existing.role !== "TEAM" || existing.team_id !== invite.team_id))
             return { status: "account_conflict" as const };
-          const claimed = await transaction.prepare("UPDATE invites SET used=1 WHERE id=? AND used=0 AND (expires_at IS NULL OR expires_at>?)").bind(invite.id, now()).run();
+          const claimed = await transaction.prepare("UPDATE invites SET used=1 WHERE id=? AND used=0").bind(invite.id).run();
           if (!claimed.meta.changes) return { status: "invalid" as const };
           const timestamp = now();
           if (existing) {
@@ -3627,6 +3629,7 @@ export async function POST(
         .prepare("SELECT * FROM invites WHERE id=?")
         .bind(parts[1])
         .first();
+      if (invite && !invite.used) await db().prepare("UPDATE invites SET expires_at=NULL WHERE id=?").bind(invite.id).run();
       const emailSent = invite ? await sendAppEmail(req, invite.recipient_email, "Your invitation to Powerchair Floorball Battle", (origin) => teamInviteEmail(origin, invite.code)) : false;
       await log(u, "RESEND", "invite", parts[1], { emailSent });
       return out({
@@ -3844,9 +3847,7 @@ export async function POST(
       body.recipient_email = recipientEmail;
       body.code = String(body.code || secureToken(10)).trim().toUpperCase();
       if (!/^[A-Z0-9]{12,64}$/.test(body.code)) return out({ error: "Invite code must contain 12 to 64 letters or numbers" }, 422);
-      const expiresAt = body.expires_at ? new Date(String(body.expires_at)) : new Date(Date.now() + 604800000);
-      if (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()) return out({ error: "Invite expiry must be a future date" }, 422);
-      body.expires_at = expiresAt.toISOString();
+      body.expires_at = null;
     }
     if (table === "users") {
       const email = String(body.email || "").trim().toLowerCase();
