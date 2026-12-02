@@ -1105,9 +1105,9 @@ function teamInviteEmail(origin: string, code: string, selectedClubName?: string
       <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#52525b">The participation fee is <strong>€325 per person</strong>. Payment will be divided into two instalments:</p>
       <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li><strong>1 February 2027:</strong> 30% deposit</li><li><strong>1 March 2027:</strong> remaining 70%</li></ul>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Delegation</h3>
-      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Each team may bring a delegation of up to 16 people, including a maximum of 8 players.</li><li>Teams are not required to bring a referee. All referees will be provided by the organisation in collaboration with IPCH.</li></ul>
+      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Each team may bring a delegation of up to 16 people, including a maximum of 8 players.</li><li>All referees will be provided by the organisation in collaboration with IPCH.</li></ul>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Meals</h3>
-      <ul style="margin:0 0 24px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Breakfast is provided every morning during your stay.</li><li>Dinner is provided on 2 May 2027.</li><li>All other meals are the responsibility of your delegation.</li></ul>`
+      <ul style="margin:0 0 24px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Breakfast is provided every morning during your stay.</li><li>Lunch is provided on both competition days, 1 and 2 May 2027.</li><li>Dinner is provided on 2 May 2027.</li><li>All other meals are the responsibility of your delegation.</li></ul>`
     : "";
   const platformDetails = selected
     ? `<h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Your team platform</h3>
@@ -1115,9 +1115,7 @@ function teamInviteEmail(origin: string, code: string, selectedClubName?: string
       <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#52525b">Please use the personal team access code below to set up your team account and sign in to the platform. </p>`
     : "";
   const emailClosing = selected
-    ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">Please keep this code secure and only share it with authorised members of your delegation.</p>
-      <p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">If you have any questions regarding your participation or the tournament, please do not hesitate to contact us at <a href="mailto:hello@pcfbattle.be" style="color:#db2777">hello@pcfbattle.be</a>.</p>
-      <p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">Congratulations on your selection! We look forward to welcoming your team to Leuven in 2027 and making this tournament an unforgettable experience together.</p>
+    ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">If you have any questions regarding your participation or the tournament, please do not hesitate to contact us at <a href="mailto:hello@pcfbattle.be" style="color:#db2777">hello@pcfbattle.be</a>.</p>
       <p style="margin:0;font-size:14px;line-height:1.65;color:#52525b">Kind regards,</p>`
     : `<p style="margin:0;font-size:14px;line-height:1.6;color:#71717a">Need help? Contact the organisation at <a href="mailto:hello@pcfbattle.be" style="color:#db2777">hello@pcfbattle.be</a>.</p>`;
   const logoUrl = `${safeOrigin}/PFB_Logo_Pink.svg`;
