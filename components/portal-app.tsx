@@ -3056,7 +3056,7 @@ function PreRegistrations({ refresh }: { refresh: number }) {
       });
       toast.success(
         result.emailSent
-          ? `Selection email sent to ${row.club_name}`
+          ? `Selection confirmation and portal code sent to ${row.club_name}`
           : "Selection recorded",
       );
       setDecisions((current) => ({ ...current, [row.id]: "selected" }));
@@ -3138,8 +3138,8 @@ function PreRegistrations({ refresh }: { refresh: number }) {
                 </span>
                 <span className="status-chip">
                   {r.portal_invitation_sent_at
-                    ? "Portal invite sent"
-                    : "Portal invite pending"}
+                    ? "Portal code sent"
+                    : "Portal code pending"}
                 </span>
               </div>
               <div className="registration-actions">
@@ -3148,20 +3148,23 @@ function PreRegistrations({ refresh }: { refresh: number }) {
                   className="btn primary small registration-action"
                   disabled
                 >
-                  Selected · email sent
+                  {r.portal_invitation_sent_at
+                    ? "Selected · portal code sent"
+                    : "Selected · portal code pending"}
                 </button>
               ) : (
                 <>
                   <Confirm
-                    title="Send selection email"
-                    text={`Send the selection email to ${r.club_name}?`}
+                    title="Confirm team selection"
+                    text={`Select ${r.club_name} for PCF BATTLE? The confirmation email will include the portal code and tournament information.`}
+                    confirmLabel="Confirm selection and send portal code"
                     onConfirm={() => selectTeam(r)}
                   >
                     <button
                       className="btn primary small registration-action"
                       disabled={busy === r.id}
                     >
-                      {busy === r.id ? "Sending…" : "Select team"}
+                      {busy === r.id ? "Sending…" : "Select & send portal code"}
                     </button>
                   </Confirm>
                   <Confirm
@@ -3227,7 +3230,7 @@ function SelectedRegistrations({ refresh }: { refresh: number }) {
     setBusy(row.id);
     try {
       await api(`/preregistrations/${row.id}/invite`, { method: "POST" });
-      toast.success(`Portal invite sent to ${row.club_name}`);
+      toast.success(`Portal code sent to ${row.club_name}`);
       rows.load();
     } catch (error: unknown) {
       toast.error(errorMessage(error));
@@ -3242,7 +3245,7 @@ function SelectedRegistrations({ refresh }: { refresh: number }) {
           <h3>Selected teams</h3>
           <small>{selected.length} teams selected for participation</small>
         </div>
-        <span className="muted">Ready for portal invitations</span>
+        <span className="muted">New selection confirmations include the portal code</span>
       </div>
       {selected.length ? (
         <div className="portal-table">
@@ -3257,19 +3260,19 @@ function SelectedRegistrations({ refresh }: { refresh: number }) {
                 <span className="status-chip">Selected</span>
                 <span className="status-chip">
                   {r.portal_invitation_sent_at
-                    ? "Portal invite sent"
-                    : "Portal invite pending"}
+                    ? "Portal code sent"
+                    : "Portal code pending"}
                 </span>
               </div>
               {r.portal_invitation_sent_at ? (
-                <span className="invite-complete">Invite sent</span>
+                <span className="invite-complete">Portal code sent</span>
               ) : (
                 <button
                   className="btn primary small"
                   disabled={busy === r.id}
                   onClick={() => invite(r)}
                 >
-                  {busy === r.id ? "Sending…" : "Create portal invite"}
+                  {busy === r.id ? "Sending…" : "Send missing portal code"}
                 </button>
               )}
             </div>
@@ -5287,10 +5290,10 @@ function Invites({ refresh }: { refresh: number }) {
       <section className="panel">
         <div className="panelhead">
           <div>
-            <h3>Selected teams awaiting portal invite</h3>
+            <h3>Selected teams without a portal code</h3>
             <small>
-              These teams have been selected and still need a personal portal
-              invitation.
+              This list is for older selections made before the portal code was
+              included with the selection confirmation.
             </small>
           </div>
         </div>
@@ -5306,14 +5309,14 @@ function Invites({ refresh }: { refresh: number }) {
                 <b>{r.club_name}</b>
                 <small>{r.email}</small>
               </span>
-              <Badge>Ready for invite</Badge>
+              <Badge>Portal code missing</Badge>
             </div>
           ))}
         {!registrations.data.some(
           (r: Row) =>
             (r.selected || r.selection_email_sent_at) &&
             !r.portal_invitation_sent_at,
-        ) && <Empty text="No selected teams are waiting for a portal invite" />}
+        ) && <Empty text="No selected teams are missing a portal code" />}
       </section>
       <section className="panel">
         <div className="panelhead">
