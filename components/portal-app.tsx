@@ -7213,13 +7213,12 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
     let valid = true;
     if (teamStep === 1) valid = Boolean(value("name"));
     if (teamStep === 2) valid = Boolean(value("address_country"));
-    if (teamStep === 3) valid = Boolean(editing?.logo || input?.files?.length) && /^#[0-9a-fA-F]{6}$/.test(value("color_hex"));
-    if (teamStep === 4) valid = true;
-    if (teamStep === 5) valid = Boolean(value("contact_person")) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("contact_email")) && Boolean(value("phone"));
-    if (teamStep === 6) { const expected = Number(value("expected_delegation_size")); valid = Number.isInteger(expected) && expected >= 1 && expected <= 16; }
-    if (teamStep === 7) valid = !invoiceRequested || (Boolean(value("billing_name")) && Boolean(value("billing_address")) && Boolean(value("billing_postal_code")) && Boolean(value("billing_city")) && Boolean(value("billing_country")));
-    if (teamStep === 8) valid = Boolean(value("login_email")) && (editing?.id || String(value("login_password")).length >= 8);
-    if (teamStep >= 9) valid = true;
+    if (teamStep === 3) valid = Boolean(editing?.logo || input?.files?.length);
+    if (teamStep === 4) valid = Boolean(value("contact_person")) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("contact_email")) && Boolean(value("phone"));
+    if (teamStep === 5) { const expected = Number(value("expected_delegation_size")); valid = Number.isInteger(expected) && expected >= 1 && expected <= 16; }
+    if (teamStep === 6) valid = !invoiceRequested || (Boolean(value("billing_name")) && Boolean(value("billing_address")) && Boolean(value("billing_postal_code")) && Boolean(value("billing_city")) && Boolean(value("billing_country")));
+    if (teamStep === 7) valid = Boolean(value("login_email")) && (editing?.id || String(value("login_password")).length >= 8);
+    if (teamStep >= 8) valid = true;
     setStepValid(valid);
   }
   useEffect(() => { readStepValidity(); }, [teamStep, editing, invoiceRequested, wizardRevision]);
@@ -7269,7 +7268,8 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
       else if (editing?.team_photo) b.team_photo = editing.team_photo;
       delete b.logo_file;
       delete b.team_photo_file;
-      if (/^#[0-9a-fA-F]{6}$/.test(String(b.color_hex || ""))) b.color = b.color_hex;
+      const assignedColor = String(b.color_hex || editing?.color || teamColors[teams.data.length % teamColors.length]);
+      if (/^#[0-9a-fA-F]{6}$/.test(assignedColor)) b.color = assignedColor;
       delete b.color_hex;
       b.invoice_requested = b.invoice_requested ? 1 : 0;
       if (!b.invoice_requested) {
@@ -7432,7 +7432,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                 ) : (
                   <>
                 <div className="wizard-topbar wizard-progress-bar" aria-label="Team creation progress">
-                  {["Team name","Country","Team identity","Team photo","Contact details","Delegation","Invoice options","Login details","Review"].map((label, index) => (
+                  {["Team name","Country","Team logo","Contact details","Delegation","Invoice options","Login details","Review"].map((label, index) => (
                     <button type="button" key={label} disabled={index + 1 > teamStep + 1 || (index + 1 === teamStep + 1 && !stepValid)} className={teamStep === index + 1 ? "active" : teamStep > index + 1 ? "complete" : ""} onClick={() => { if (index + 1 <= teamStep + 1 && (index + 1 <= teamStep || stepValid)) setTeamStep(index + 1); }}>
                       <span>{index + 1}</span>{label}
                     </button>
@@ -7442,23 +7442,21 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                   <div className="wizard-content-inner">
                   <div className="wizard-question">
                     <div className="wizard-question-icon"><UserRoundCog /></div>
-                    <h3>{teamStep === 1 ? "What is the team name?" : teamStep === 2 ? "Where is the team from?" : teamStep === 3 ? "Add the team identity" : teamStep === 4 ? "Add a team photo" : teamStep === 5 ? "Who is the contact person?" : teamStep === 6 ? "How large is the delegation?" : teamStep === 7 ? "Does the team need an invoice?" : teamStep === 8 ? "Create the team login" : "Review and create the team"}</h3>
+                    <h3>{teamStep === 1 ? "What is the team name?" : teamStep === 2 ? "Where is the team from?" : teamStep === 3 ? "Add the team logo" : teamStep === 4 ? "Who is the contact person?" : teamStep === 5 ? "How large is the delegation?" : teamStep === 6 ? "Does the team need an invoice?" : teamStep === 7 ? "Create the team login" : "Review and create the team"}</h3>
                     <p>Enter the information for this team.</p>
                   </div>
                   <div hidden={teamStep !== 1}><Field label="Team name" name="name" defaultValue={editing?.name} required /></div>
                   <div hidden={teamStep !== 2}><TeamCountryField defaultValue={editing?.address_country || ""} /></div>
                   <div hidden={teamStep !== 3} className="team-identity-step">
-                    <Field label="Team logo" name="logo_file" type="file" required={!editing?.logo} children={<input name="logo_file" type="file" accept="image/*" required={!editing?.logo} onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; const suggested = await suggestTeamColor(file); const input = document.querySelector<HTMLInputElement>('input[name="color_hex"]'); const picker = document.querySelector<HTMLInputElement>('input[data-team-color-picker]'); if (suggested && input && picker) { input.value = suggested; picker.value = suggested; setWizardRevision((value) => value + 1); } }} />} />
-                    <Field label="Team color (HEX)" name="color_hex" defaultValue={editing?.color || teamColors[teams.data.length % 8]} required children={<div className="hex-color-control"><input name="color_hex" defaultValue={editing?.color || teamColors[teams.data.length % 8]} required /><input data-team-color-picker type="color" defaultValue={editing?.color || teamColors[teams.data.length % 8]} aria-label="Choose team color" onChange={(event) => { const input = document.querySelector<HTMLInputElement>('input[name="color_hex"]'); if (input) { input.value = event.target.value; input.dispatchEvent(new Event("input", { bubbles: true })); } }} /></div>} />
+                    <Field label="Team logo" name="logo_file" type="file" required={!editing?.logo} children={<input name="logo_file" type="file" accept="image/*" required={!editing?.logo} />} />
                   </div>
-                  <div hidden={teamStep !== 4}><Field label="Team photo (optional)" name="team_photo_file" type="file" children={<input name="team_photo_file" type="file" accept="image/*" />} /></div>
-                  <div hidden={teamStep !== 5} className="team-contact-details-step">
+                  <div hidden={teamStep !== 4} className="team-contact-details-step">
                     <Field label="Contact full name" name="contact_person" defaultValue={editing?.contact_person} required />
                     <Field label="Contact email address" name="contact_email" type="email" defaultValue={editing?.contact_email} required />
                     <PhoneField defaultValue={editing?.phone} defaultCode={editing?.phone_country_code || "+32"} required />
                   </div>
-                  <div hidden={teamStep !== 6}><Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" type="number" min={1} max={16} defaultValue={editing?.expected_delegation_size || ""} required onChange={(event) => setDelegationSize(Math.min(16, Math.max(0, Number(event.target.value || 0))))} /><p className="wizard-help">Initial rooms required: {delegationSize ? Math.ceil(delegationSize / 2) : "—"}. Room numbers remain empty until the hotel meeting.</p></div>
-                  <div hidden={teamStep !== 7} className="team-invoice-options-step">
+                  <div hidden={teamStep !== 5}><Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" type="number" min={1} max={16} defaultValue={editing?.expected_delegation_size || ""} required onChange={(event) => setDelegationSize(Math.min(16, Math.max(0, Number(event.target.value || 0))))} /><p className="wizard-help">Initial rooms required: {delegationSize ? Math.ceil(delegationSize / 2) : "—"}. Room numbers remain empty until the hotel meeting.</p></div>
+                  <div hidden={teamStep !== 6} className="team-invoice-options-step">
                     <label className="portal-field wide checkbox-field"><input type="checkbox" name="invoice_requested" value="1" checked={invoiceRequested} onChange={(event) => { setInvoiceRequested(event.target.checked); setWizardRevision((value) => value + 1); }} /><span>I would like to receive an invoice during payment for administration.</span></label>
                     {invoiceRequested && <div className="team-invoice-fields">
                       <div className="team-invoice-row"><Field label="Billing name / organisation" name="billing_name" defaultValue={editing?.billing_name} required /><Field label="VAT / company number" name="vat_number" defaultValue={editing?.vat_number} /></div>
@@ -7466,11 +7464,11 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                       <div className="team-invoice-row"><Field label="City" name="billing_city" defaultValue={editing?.billing_city} required /><Field label="Country" name="billing_country" defaultValue={editing?.billing_country} required /></div>
                     </div>}
                   </div>
-                  <div hidden={teamStep !== 8} className="team-login-details-step">
+                  <div hidden={teamStep !== 7} className="team-login-details-step">
                     <Field label="Login email" name="login_email" type="email" defaultValue={editing?.login_email} required={!editing?.id} />
                     <Field label="Temporary password" name="login_password" type="password" minLength={8} required={!editing?.id} />
                   </div>
-                  <div hidden={teamStep !== 9} className="team-wizard-review"><h4>Review and create</h4><p>Review the information before saving this team.</p></div>
+                  <div hidden={teamStep !== 8} className="team-wizard-review"><h4>Review and create</h4><p>Review the information before saving this team.</p></div>
                   </div>
                 </div>
                 <div className="wizard-footer">
@@ -7479,7 +7477,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                       {teamStep > 1 && <button type="button" className="btn" onClick={() => setTeamStep((step) => step - 1)}>Back</button>}
                     </div>
                     <div className="wizard-footer-next">
-                      {teamStep < 9 ? <button type="button" className="btn primary" disabled={!stepValid} onClick={() => setTeamStep((step) => step + 1)}>Next <span aria-hidden="true">→</span></button> : <FormButtons busy={busy} onCancel={() => setEditing(undefined)} />}
+                      {teamStep < 8 ? <button type="button" className="btn primary" disabled={!stepValid> onClick={() => setTeamStep((step) => step + 1)}>Next <span aria-hidden="true">→</span></button> : <FormButtons busy={busy} onCancel={() => setEditing(undefined)} />}
                     </div>
                   </div>
                 </div>
