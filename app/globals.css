@@ -7002,7 +7002,7 @@ input:disabled, select:disabled, textarea:disabled, button:disabled {
 /* Registration card v2: isolated responsive layout with no legacy row sizing. */
 .teams-registrations-panel .registration-card-v2 {
   display:grid !important;
-  grid-template-columns:48px minmax(0,1fr) minmax(220px,1.25fr) auto !important;
+  grid-template-columns:48px minmax(0,1fr) minmax(220px,1.25fr) 354px !important;
   align-items:center !important;
   gap:14px !important;
   width:100% !important;
