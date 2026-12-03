@@ -3198,7 +3198,7 @@ function PreRegistrations({ refresh }: { refresh: number }) {
               <div className="registration-actions">
               {r.selection_email_sent_at ? (
                 <button
-                  className="btn primary small registration-action"
+                  className="btn primary small registration-action registration-choice-action"
                   disabled
                 >
                   Selected
