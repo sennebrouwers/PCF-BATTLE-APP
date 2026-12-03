@@ -8695,9 +8695,11 @@ function TeamInfoV2({
   }
   if (!team)
     return <section className="panel">Loading team information…</section>;
-  async function save(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const b: any = Object.fromEntries(new FormData(e.currentTarget)),
+  async function save(e?: FormEvent<HTMLFormElement>) {
+    e?.preventDefault();
+    const form = e?.currentTarget || wizardFormRef.current;
+    if (!form || !form.reportValidity()) return;
+    const b: any = Object.fromEntries(new FormData(form)),
       logoFile = b.logo_file,
       photoFile = b.team_photo_file;
     const contactEmail = String(b.contact_email || "").trim();
@@ -8814,7 +8816,7 @@ function TeamInfoV2({
       <div className="panelhead">
         <h3>Team information</h3>
       </div>
-      <form ref={wizardFormRef} className="portal-form wizard-form team-portal-info-wizard" onInput={handleWizardInput} onChange={handleWizardInput} onSubmit={save}>
+      <form ref={wizardFormRef} className="portal-form wizard-form team-portal-info-wizard" onInput={handleWizardInput} onChange={handleWizardInput} onSubmit={(event) => event.preventDefault()}>
         <div className="wizard-topbar wizard-progress-bar" aria-label="Team information progress">
           {teamSteps.map((label, index) => (
             <button type="button" key={label} disabled={index + 1 > teamStep + 1 || (index + 1 === teamStep + 1 && !stepValid)} className={teamStep === index + 1 ? "active" : teamStep > index + 1 ? "complete" : ""} onClick={() => { if (index + 1 <= teamStep + 1 && (index + 1 <= teamStep || stepValid)) setTeamStep(index + 1); }}>
@@ -8878,7 +8880,7 @@ function TeamInfoV2({
               {teamStep > 1 && <button type="button" className="btn" onClick={() => setTeamStep((step) => step - 1)}>Back</button>}
             </div>
             <div className="wizard-footer-next">
-              {teamStep < teamSteps.length ? <button type="button" className="btn primary" disabled={!stepValid} onClick={() => setTeamStep((step) => step + 1)}>Next <span aria-hidden="true">→</span></button> : <button className="btn primary" disabled={busy} aria-busy={busy}>{busy ? "Saving…" : "Save changes"}</button>}
+              {teamStep < teamSteps.length ? <button type="button" className="btn primary" disabled={!stepValid} onClick={() => setTeamStep((step) => step + 1)}>Next <span aria-hidden="true">→</span></button> : <button type="button" className="btn primary" disabled={busy} aria-busy={busy} onClick={() => { void save(); }}>{busy ? "Saving…" : "Save changes"}</button>}
             </div>
           </div>
         </div>
