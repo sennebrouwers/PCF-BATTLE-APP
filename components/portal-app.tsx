@@ -8729,7 +8729,7 @@ function TeamInfoV2({
       if (/^#[0-9a-fA-F]{6}$/.test(String(b.color_hex || ""))) b.color = b.color_hex;
       delete b.color_hex;
       b.invoice_requested = b.invoice_requested ? 1 : 0;
-      for (const key of ["contact_email", "website", "billing_address", "billing_name", "vat_number", "billing_postal_code", "billing_city", "billing_country"]) {
+      for (const key of ["contact_email", "billing_address", "billing_name", "vat_number", "billing_postal_code", "billing_city", "billing_country"]) {
         if (b[key] === undefined || b[key] === null) b[key] = "";
       }
       if (!b.invoice_requested) {
@@ -8780,8 +8780,7 @@ function TeamInfoV2({
               <Field label="Contact email" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
               <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required />
-              <Field label="Website" name="website" type="url" defaultValue={team.website || ""} />
-            </div>
+                </div>
           </div>
           <div className="team-info-section">
             <div className="team-info-section-heading"><h4>Address</h4><p>Address details are optional.</p></div>
@@ -8844,7 +8843,6 @@ function TeamInfoV2({
               <Field label="Contact full name" name="contact_person" defaultValue={team.contact_person} required />
               <Field label="Contact email address" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
-              <Field label="Website (optional)" name="website" type="url" defaultValue={team.website || ""} />
             </div>
             <div hidden={teamStep !== 5}>
               <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required />
