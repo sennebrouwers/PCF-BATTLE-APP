@@ -1718,7 +1718,13 @@ function TeamReview({
                   <small>Used for communication and billing</small>
                 </div>
               </div>
-              <a href="#team-info">Edit</a>
+              <button
+                type="button"
+                className="review-edit-button"
+                onClick={() => onNavigate("info")}
+              >
+                Edit
+              </button>
             </div>
             <div className="review-detail-grid">
               <span>
@@ -1754,7 +1760,13 @@ function TeamReview({
                   </small>
                 </div>
               </div>
-              <a href="#delegation">Edit</a>
+              <button
+                type="button"
+                className="review-edit-button"
+                onClick={() => onNavigate("delegation")}
+              >
+                Edit
+              </button>
             </div>
             <div className="review-member-list">
               {(data.members || []).map((member: Row) => (
@@ -1787,7 +1799,13 @@ function TeamReview({
                   <small>Every delegation member must have a room</small>
                 </div>
               </div>
-              <a href="#rooms">Edit</a>
+              <button
+                type="button"
+                className="review-edit-button"
+                onClick={() => onNavigate("rooms")}
+              >
+                Edit
+              </button>
             </div>
             <div className="review-room-list">
               {(data.rooms || []).map((room: Row) => (
@@ -1827,7 +1845,13 @@ function TeamReview({
                   <small>Used on the invoice</small>
                 </div>
               </div>
-              <a href="#team-info">Edit</a>
+              <button
+                type="button"
+                className="review-edit-button"
+                onClick={() => onNavigate("info")}
+              >
+                Edit
+              </button>
             </div>
             <div className="review-detail-grid">
               <span>
