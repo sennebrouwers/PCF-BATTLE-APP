@@ -3210,7 +3210,7 @@ function PreRegistrations({ refresh }: { refresh: number }) {
                   <Confirm
                     title="Confirm team selection"
                     text={`Select ${r.club_name} for PCF BATTLE? The confirmation email will include the portal code and tournament information.`}
-                    confirmLabel="Confirm selection and send portal code"
+                    confirmLabel="Confirm"
                     onConfirm={() => selectTeam(r)}
                   >
                     <button
