@@ -793,8 +793,9 @@ function TeamCountryField({ defaultValue = "" }: { defaultValue?: string }) {
       label="Country"
       name="address_country"
       defaultValue={defaultValue}
+      required
       children={
-        <select name="address_country" defaultValue={defaultValue}>
+        <select name="address_country" defaultValue={defaultValue} required>
           <option value="">Select a country</option>
           {options.map((country) => (
             <option key={country} value={country}>{country}</option>
@@ -7211,7 +7212,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
     const input = form.elements.namedItem("logo_file") as HTMLInputElement | null;
     let valid = true;
     if (teamStep === 1) valid = Boolean(value("name"));
-    if (teamStep === 2) valid = true;
+    if (teamStep === 2) valid = Boolean(value("address_country"));
     if (teamStep === 3) valid = Boolean(editing?.logo || input?.files?.length) && /^#[0-9a-fA-F]{6}$/.test(value("color_hex"));
     if (teamStep === 4) valid = true;
     if (teamStep === 5) valid = Boolean(value("contact_person")) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("contact_email")) && Boolean(value("phone"));
@@ -8657,6 +8658,7 @@ function TeamInfoV2({
     const value = (name: string) => String(formData.get(name) || "").trim();
     let valid = true;
     if (teamStep === 1) valid = Boolean(value("name"));
+    if (teamStep === 2) valid = Boolean(value("address_country"));
     if (teamStep === 3) {
       const logoFile = formData.get("logo_file");
       const hasLogo = (Boolean(team.logo) && !removeLogo) || (logoFile instanceof File && logoFile.size > 0);
