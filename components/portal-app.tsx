@@ -758,6 +758,7 @@ function Confirm({
   onConfirm,
   passwordInput = false,
   confirmLabel,
+  warningText,
   children,
 }: {
   title: string;
@@ -765,6 +766,7 @@ function Confirm({
   onConfirm: (password?: string) => Promise<void> | void;
   passwordInput?: boolean;
   confirmLabel?: string;
+  warningText?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false),
@@ -815,7 +817,7 @@ function Confirm({
             <p>{text}</p>
             {!passwordInput && (
               <span className="confirm-warning-note">
-                This action cannot be undone.
+                {warningText || "This action cannot be undone."}
               </span>
             )}
             {passwordInput && (
@@ -855,7 +857,13 @@ function Confirm({
                 }}
               >
                 {busy
-                  ? "Deleting…"
+                  ? confirmLabel?.toLowerCase().startsWith("delete")
+                    ? "Deleting…"
+                    : confirmLabel
+                      ? "Confirming…"
+                      : passwordInput
+                        ? "Resetting securely…"
+                        : "Deleting…"
                   : confirmLabel || (passwordInput ? "Reset securely" : "Delete")}
               </button>
             </div>
@@ -1579,7 +1587,13 @@ function AdminReviewSnapshot({
   );
 }
 
-function TeamReview({ refresh }: { refresh: number }) {
+function TeamReview({
+  refresh,
+  onNavigate,
+}: {
+  refresh: number;
+  onNavigate: (page: string) => void;
+}) {
   const review = useData<Row>("/team-review", refresh),
     data = review.data || {},
     team = data.team || {},
@@ -1644,6 +1658,12 @@ function TeamReview({ refresh }: { refresh: number }) {
                 : "Ready to review"}
         </span>
       </div>
+      {status === "information_incomplete" && team.review_message && (
+        <div className="review-status-banner warning">
+          <strong>Updated confirmation required</strong>
+          <span>{team.review_message}</span>
+        </div>
+      )}
       {status === "awaiting_admin" && (
         <div className="review-status-banner success">
           <strong>Submitted for Registration Review</strong>
@@ -1666,9 +1686,16 @@ function TeamReview({ refresh }: { refresh: number }) {
         <div className="review-status-banner success">
           <strong>Registration approved</strong>
           <span>
-            Your approved total is {fmtMoney(pricing.total)}. The payment page
-            shows when the deposit request is ready.
+            Your Team Confirmation has been approved. Please continue to the
+            Payments section to review your approved costs and complete payment.
           </span>
+          <button
+            className="btn primary"
+            type="button"
+            onClick={() => onNavigate("finance")}
+          >
+            Go to Payments
+          </button>
         </div>
       )}
       {status === "changes_requested" && (
@@ -1886,7 +1913,9 @@ function TeamReview({ refresh }: { refresh: number }) {
           </label>
           <Confirm
             title="Submit Team Confirmation?"
-            text="Your Team Confirmation will be sent to Registration Review. Payment will remain unavailable until PCF BATTLE approves the confirmed information."
+            text="Your Team Confirmation will be sent to Registration Review. Once PCF BATTLE approves it, please continue to the Payments section to complete your payment."
+            confirmLabel="Confirm"
+            warningText="You can withdraw this confirmation while it is awaiting review."
             onConfirm={submit}
           >
             <button
@@ -8059,7 +8088,8 @@ function Team({
   else if (active === "info")
     content = <TeamInfoV2 refresh={refresh} reload={reload} accountEmail={accountEmail} />;
   else if (active === "documents") content = <Documents refresh={refresh} />;
-  else if (active === "review") content = <TeamReview refresh={refresh} />;
+  else if (active === "review")
+    content = <TeamReview refresh={refresh} onNavigate={onNavigate} />;
   else if (active === "finance") content = <Finance refresh={refresh} />;
   else content = <TeamOverview refresh={refresh} onNavigate={onNavigate} />;
   return <div className="team-page-content">{content}</div>;
