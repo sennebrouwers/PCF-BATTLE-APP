@@ -805,62 +805,6 @@ function TeamCountryField({ defaultValue = "" }: { defaultValue?: string }) {
     />
   );
 }
-function AddressFields({ team }: { team?: Row }) {
-  return (
-    <div className="address-fields">
-      <Field
-        label="Street"
-        name="address_street"
-        defaultValue={team?.address_street || ""}
-      />
-      <Field
-        label="House/building number"
-        name="address_number"
-        defaultValue={team?.address_number || ""}
-      />
-      <Field
-        label="Postal/ZIP code"
-        name="address_postal_code"
-        defaultValue={team?.address_postal_code || ""}
-      />
-      <Field
-        label="City"
-        name="address_city"
-        defaultValue={team?.address_city || ""}
-      />
-      <Field
-        label="Country"
-        name="address_country"
-        defaultValue={team?.address_country || ""}
-        children={
-          <>
-            <input
-              name="address_country"
-              list="country-list"
-              defaultValue={team?.address_country || ""}
-            />
-            <datalist id="country-list">
-              {[
-                "Belgium",
-                "Netherlands",
-                "Germany",
-                "France",
-                "Greece",
-                "Spain",
-                "Italy",
-                "Switzerland",
-                "United Kingdom",
-                "United States",
-              ].map((country) => (
-                <option key={country} value={country} />
-              ))}
-            </datalist>
-          </>
-        }
-      />
-    </div>
-  );
-}
 function VisibilityField({
   label,
   name,
@@ -8608,16 +8552,13 @@ function TeamInfoV2({
     [teamStep, setTeamStep] = useState(1),
     [wizardComplete, setWizardComplete] = useState(false),
     [removeLogo, setRemoveLogo] = useState(false),
-    [removePhoto, setRemovePhoto] = useState(false),
     [logoSelected, setLogoSelected] = useState(false),
-    [photoSelected, setPhotoSelected] = useState(false),
     [invoiceRequested, setInvoiceRequested] = useState(Boolean(team?.invoice_requested)),
     [stepValid, setStepValid] = useState(false),
     [wizardRevision, setWizardRevision] = useState(0);
   const [reviewData, setReviewData] = useState<Record<string, string>>({});
   const wizardFormRef = useRef<HTMLFormElement>(null);
-  const logoInputRef = useRef<HTMLInputElement>(null),
-    photoInputRef = useRef<HTMLInputElement>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const teamSteps = [
     "Team name",
     "Country",
@@ -8634,6 +8575,7 @@ function TeamInfoV2({
     if (team?.id) {
       const hasRequiredDetails = Boolean(
         String(team.name || "").trim() &&
+        String(team.address_country || "").trim() &&
         String(team.contact_person || "").trim() &&
         /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "").trim()) &&
         String(team.phone || "").trim() &&
@@ -8700,8 +8642,12 @@ function TeamInfoV2({
     const form = e?.currentTarget || wizardFormRef.current;
     if (!form || !form.reportValidity()) return;
     const b: any = Object.fromEntries(new FormData(form)),
-      logoFile = b.logo_file,
-      photoFile = b.team_photo_file;
+      logoFile = b.logo_file;
+    const country = String(b.address_country || "").trim();
+    if (!country) {
+      toast.error("Select a country before saving.");
+      return;
+    }
     const contactEmail = String(b.contact_email || "").trim();
     const expectedDelegation = Number(b.expected_delegation_size);
     const hasLogoFile = logoFile instanceof File && logoFile.size > 0;
@@ -8723,13 +8669,7 @@ function TeamInfoV2({
       else if (logoFile instanceof File && logoFile.size) {
         b.logo = (await uploadFile(logoFile)).url;
       }
-      if (removePhoto) b.team_photo = null;
-      else if (photoFile instanceof File && photoFile.size)
-        b.team_photo = (await uploadFile(photoFile)).url;
       delete b.logo_file;
-      delete b.team_photo_file;
-      if (/^#[0-9a-fA-F]{6}$/.test(String(b.color_hex || ""))) b.color = b.color_hex;
-      delete b.color_hex;
       b.invoice_requested = b.invoice_requested ? 1 : 0;
       for (const key of ["contact_email", "billing_address", "billing_name", "vat_number", "billing_postal_code", "billing_city", "billing_country"]) {
         if (b[key] === undefined || b[key] === null) b[key] = "";
@@ -8743,10 +8683,8 @@ function TeamInfoV2({
         b.billing_country = "";
       }
       const allowedTeamFields = new Set([
-        "name", "contact_person", "contact_email", "phone", "phone_country_code",
-        "expected_delegation_size", "website", "address",
-        "address_street", "address_number", "address_postal_code", "address_city",
-        "address_country", "color", "logo", "team_photo", "invoice_requested",
+        "name", "address_country", "contact_person", "contact_email", "phone", "phone_country_code",
+        "expected_delegation_size", "logo", "invoice_requested",
         "billing_address", "billing_name", "vat_number", "billing_postal_code",
         "billing_city", "billing_country",
       ]);
@@ -8757,9 +8695,7 @@ function TeamInfoV2({
       });
       toast.success("Team information saved");
       setRemoveLogo(false);
-      setRemovePhoto(false);
       setLogoSelected(false);
-      setPhotoSelected(false);
       localStorage.setItem(`team-info-wizard-complete:${team.id}`, "true");
       setWizardComplete(true);
       reload();
@@ -8775,6 +8711,7 @@ function TeamInfoV2({
         <div className="panelhead"><h3>Team information</h3></div>
         <form key={JSON.stringify(team)} className="portal-form" onSubmit={save}>
           <Field label="Team name" name="name" defaultValue={team.name} required />
+          <TeamCountryField defaultValue={team.address_country || ""} />
           <div className="team-info-section">
             <div className="team-info-section-heading"><h4>Contact details</h4><p>Keep the main team contact information up to date.</p></div>
             <div className="team-info-section-grid">
@@ -8784,12 +8721,6 @@ function TeamInfoV2({
               <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required />
                 </div>
           </div>
-          <div className="team-info-section">
-            <div className="team-info-section-heading"><h4>Address</h4><p>Address details are optional.</p></div>
-            <AddressFields team={team} />
-          </div>
-          <Field label="Team color" name="color" type="color" defaultValue={team.color || "#ec3d91"} />
-          <Field label="HEX color" name="color_hex" defaultValue={team.color || "#ec3d91"} />
           <label className="portal-field wide checkbox-field">
             <input name="invoice_requested" type="checkbox" value="1" checked={invoiceRequested} onChange={(event) => setInvoiceRequested(event.target.checked)} />
             <span>I would like to receive an invoice.</span>
@@ -8804,8 +8735,6 @@ function TeamInfoV2({
           </>}
           <Field label="Team logo" name="logo_file" required={!team.logo || removeLogo} children={<div className="file-picker-control"><input ref={logoInputRef} name="logo_file" type="file" accept="image/*" required={!team.logo || removeLogo} onChange={(event) => { setLogoSelected(Boolean(event.target.files?.length)); setRemoveLogo(false); }} />{logoSelected && <button className="btn small icon-only" type="button" title="Clear selected logo file" aria-label="Clear selected logo file" onClick={() => { if (logoInputRef.current) logoInputRef.current.value = ""; setLogoSelected(false); }}><Trash2 /></button>}</div>} />
           {(team.logo || removeLogo) && <div className="team-media-control">{team.logo && <img className="logo-preview" src={team.logo} alt="Current team logo" />}<button className="btn danger small" type="button" onClick={() => setRemoveLogo(true)}>{removeLogo ? "Logo will be removed" : "Remove logo"}</button></div>}
-          <Field label="Team photo file" name="team_photo_file" children={<div className="file-picker-control"><input ref={photoInputRef} name="team_photo_file" type="file" accept="image/*" onChange={(event) => { setPhotoSelected(Boolean(event.target.files?.length)); setRemovePhoto(false); }} />{photoSelected && <button className="btn small icon-only" type="button" title="Clear selected team photo file" aria-label="Clear selected team photo file" onClick={() => { if (photoInputRef.current) photoInputRef.current.value = ""; setPhotoSelected(false); }}><Trash2 /></button>}</div>} />
-          {team.team_photo && <div className="team-media-control"><img className="team-photo-preview" src={team.team_photo} alt="Current team photo" /><button className="btn danger small" type="button" onClick={() => setRemovePhoto(true)}>{removePhoto ? "Photo will be removed" : "Remove team photo"}</button></div>}
           <div className="form-actions"><button className="btn primary" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button></div>
         </form>
       </section>
