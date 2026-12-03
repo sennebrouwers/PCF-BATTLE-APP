@@ -7432,7 +7432,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                 ) : (
                   <>
                 <div className="wizard-topbar wizard-progress-bar" aria-label="Team creation progress">
-                  {["Team name","Country","Team logo","Contact details","Delegation","Invoice options","Login details","Review"].map((label, index) => (
+                  {["Team name","Country","Team logo","Contact details","Delegation","Invoice","Login details","Review"].map((label, index) => (
                     <button type="button" key={label} disabled={index + 1 > teamStep + 1 || (index + 1 === teamStep + 1 && !stepValid)} className={teamStep === index + 1 ? "active" : teamStep > index + 1 ? "complete" : ""} onClick={() => { if (index + 1 <= teamStep + 1 && (index + 1 <= teamStep || stepValid)) setTeamStep(index + 1); }}>
                       <span>{index + 1}</span>{label}
                     </button>
