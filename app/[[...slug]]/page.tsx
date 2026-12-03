@@ -173,6 +173,7 @@ function Signup() {
     [email, setEmail] = useState(""),
     [name, setName] = useState(""),
     [pass, setPass] = useState(""),
+    [confirmPass, setConfirmPass] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [ok, setOk] = useState(false),
@@ -195,7 +196,7 @@ function Signup() {
   }, []);
   async function redeem(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || pass !== confirmPass) return;
     setBusy(true);
     setError("");
     try {
@@ -280,6 +281,23 @@ function Signup() {
                 required
               />
             </label>
+            <label>
+              Confirm password
+              <input
+                name="confirm_password"
+                type="password"
+                value={confirmPass}
+                onChange={(e) => setConfirmPass(e.target.value)}
+                minLength={8}
+                maxLength={256}
+                autoComplete="new-password"
+                aria-invalid={Boolean(confirmPass && pass !== confirmPass)}
+                required
+              />
+            </label>
+            {confirmPass && pass !== confirmPass && (
+              <p className="formerror">Passwords do not match.</p>
+            )}
             {error && <p className="formerror">{error}</p>}
             <button className="btn primary" disabled={busy} aria-busy={busy}>
               {busy ? "Creating account…" : "Create account"} {!busy && <ChevronRight />}
