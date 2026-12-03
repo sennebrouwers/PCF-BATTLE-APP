@@ -8988,6 +8988,7 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 .wizard-progress-bar button.complete{color:var(--pink,#ef3f98)}
 .wizard-progress-bar button.complete span{background:var(--pink,#ef3f98);color:#fff;border-color:var(--pink,#ef3f98)}
 .wizard-progress-bar button:disabled{opacity:.45;cursor:not-allowed}
+.wizard-progress-bar button:not(.active):not(.complete){opacity:.45}
 .wizard-form>.portal-field,.wizard-form>div[hidden]{min-height:96px}
 .wizard-form>.portal-field:not([hidden]),.wizard-form>div:not([hidden]){animation:wizard-field-in .18s ease-out}
 .wizard-form>.portal-field,.wizard-form>div:not([hidden])>.portal-field{width:100%;max-width:none}
