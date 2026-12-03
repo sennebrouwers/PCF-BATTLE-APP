@@ -323,6 +323,22 @@ async function ensureFinanceSchema() {
   })();
   try { await financeSchemaReady; } catch (error) { financeSchemaReady = null; throw error; }
 }
+async function invalidateTeamConfirmationAfterEdit(teamId: string) {
+  if (!teamId) return;
+  const result = await db().prepare(
+    "UPDATE teams SET review_status='information_incomplete',review_snapshot=NULL,approved_snapshot=NULL,team_reviewed_at=NULL,team_reviewed_by=NULL,admin_reviewed_at=NULL,admin_reviewed_by=NULL,review_message=CASE WHEN review_status='approved_payment_open' THEN ? WHEN review_status='awaiting_admin' THEN ? ELSE review_message END,updated_at=? WHERE id=? AND review_status IN ('awaiting_admin','approved_payment_open','changes_requested')",
+  ).bind(
+    "Your team information has changed since approval. Submit the updated Team Confirmation for approval again. Payments remain unavailable until it is approved.",
+    "Your team information changed while Registration Review was pending. Submit the updated Team Confirmation for approval again.",
+    now(),
+    teamId,
+  ).run();
+  if (!result.meta.changes) return;
+  await ensureFinanceSchema();
+  await db().prepare(
+    "UPDATE invoices SET status='cancelled',updated_at=? WHERE team_id=? AND invoice_type='DEPOSIT' AND status NOT IN ('paid','cancelled') AND NOT EXISTS (SELECT 1 FROM finance_payments WHERE finance_payments.invoice_id=invoices.id)",
+  ).bind(now(), teamId).run();
+}
 async function ensureMvpSchema() {
   if (mvpSchemaReady) return mvpSchemaReady;
   mvpSchemaReady = (async () => {
@@ -2637,9 +2653,11 @@ export async function POST(
         prefix = kind === "rooms" ? "rooms" : "delegation";
       if (!confirmed && u.role !== "ADMIN") return out({ error: "Only the organization can unlock a confirmation" }, 403);
       await ensureScheduleSchema();
-      const exists: any = await db().prepare("SELECT id FROM teams WHERE id=?").bind(parts[1]).first();
+      const exists: any = await db().prepare(`SELECT id,${prefix}_confirmed confirmed FROM teams WHERE id=?`).bind(parts[1]).first();
       if (!exists) return out({ error: "Team not found" }, 404);
       await db().prepare(`UPDATE teams SET ${prefix}_confirmed=?,${prefix}_confirmed_at=?,${prefix}_confirmed_by=?,updated_at=? WHERE id=?`).bind(confirmed, confirmed ? now() : null, confirmed ? u.id : null, now(), parts[1]).run();
+      if (Number(exists.confirmed || 0) !== confirmed)
+        await invalidateTeamConfirmationAfterEdit(parts[1]);
       await log(u, confirmed ? "CONFIRM" : "UNLOCK", `team_${kind}`, parts[1]);
       return out({ ok: true, kind, confirmed });
     }
@@ -3479,7 +3497,9 @@ export async function POST(
       if (u.role === "TEAM" && member.team_id !== u.teamId)
         return out({ error: "You can only assign your own delegation" }, 403);
       if (!body.roomId) {
-        await db().prepare("DELETE FROM room_assignments WHERE member_id=?").bind(body.memberId).run();
+        const removed = await db().prepare("DELETE FROM room_assignments WHERE member_id=?").bind(body.memberId).run();
+        if (removed.meta.changes)
+          await invalidateTeamConfirmationAfterEdit(String(member.team_id));
         await syncAccommodation(member.team_id);
         await log(u, "UNASSIGN_ROOM", "room", body.memberId, { memberId: body.memberId });
         return out({ ok: true, roomId: null });
@@ -3524,6 +3544,8 @@ export async function POST(
         )
         .bind(uuid(), body.roomId, body.memberId, now(), now())
         .run();
+      if (existing?.room_id !== body.roomId)
+        await invalidateTeamConfirmationAfterEdit(String(member.team_id));
       await syncAccommodation(member.team_id);
       await log(u, "ASSIGN_ROOM", "room", body.roomId, { roomId: body.roomId, memberId: body.memberId });
       return out({ ok: true });
@@ -3923,6 +3945,8 @@ export async function POST(
     } else {
       await db().prepare(insertSql).bind(...insertValues).run();
     }
+    if (table === "delegation_members")
+      await invalidateTeamConfirmationAfterEdit(String(body.team_id || ""));
     let emailSent = false;
     if (table === "invites" && body.recipient_email) {
       emailSent = await sendAppEmail(req, String(body.recipient_email), "Your invitation to Powerchair Floorball Battle", (origin) => teamInviteEmail(origin, String(body.code || "")));
@@ -4032,6 +4056,7 @@ export async function PUT(
     return out({ ok: true });
   }
   if (!rid || !resources[table] || !u) return out({ error: "Forbidden" }, 403);
+  let originalMemberTeamId: string | null = null;
   if (u.role === "TEAM") {
     if (table === "teams" && rid !== u.teamId)
       return out({ error: "Forbidden" }, 403);
@@ -4041,6 +4066,9 @@ export async function PUT(
         .bind(rid)
         .first<any>();
       if (member?.team_id !== u.teamId) return out({ error: "Forbidden" }, 403);
+      originalMemberTeamId = String(member.team_id);
+      if (body.team_id !== undefined && String(body.team_id) !== originalMemberTeamId)
+        return out({ error: "You cannot move a delegation member to another team" }, 403);
     } else if (table !== "teams") return out({ error: "Forbidden" }, 403);
   } else if (u.role === "REFEREE") {
     if (table !== "matches") return out({ error: "Forbidden" }, 403);
@@ -4062,8 +4090,10 @@ export async function PUT(
     const current: any = await db().prepare("SELECT home_team_id,away_team_id FROM matches WHERE id=?").bind(rid).first();
     if ((body.home_team_id || current?.home_team_id) && (body.away_team_id || current?.away_team_id) && (body.home_team_id || current?.home_team_id) === (body.away_team_id || current?.away_team_id)) return out({ error: "A team cannot play against itself" }, 422);
   }
-  if (table === "delegation_members") {
+  if (table === "delegation_members" && originalMemberTeamId === null) {
     const member: any = await db().prepare("SELECT team_id FROM delegation_members WHERE id=?").bind(rid).first();
+    if (!member) return out({ error: "Delegation member not found" }, 404);
+    originalMemberTeamId = String(member.team_id);
   }
   if (table === "users" && body.password !== undefined) {
     if (String(body.password).length < 8 || String(body.password).length > 256)
@@ -4246,9 +4276,6 @@ export async function PUT(
     (k) => body[k] !== undefined && k !== "version",
   );
   if (!cols.length) return out({ error: "No changes supplied" }, 422);
-  if (table === "teams") {
-    await db().prepare("UPDATE teams SET review_status='information_incomplete',review_snapshot=NULL,approved_snapshot=NULL,admin_reviewed_at=NULL,admin_reviewed_by=NULL,review_message=NULL,updated_at=? WHERE id=? AND review_status!='information_incomplete'").bind(now(), rid).run();
-  }
   const vals = cols.map((k) =>
     ["team_ids", "referee_ids", "data"].includes(k)
       ? JSON.stringify(body[k])
@@ -4275,6 +4302,14 @@ export async function PUT(
       await db().prepare("INSERT INTO rooms (id,number,capacity,locked,team_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?)").bind(uuid(), "", 2, 0, rid, now(), now()).run();
     }
   }
+  if (table === "teams")
+    await invalidateTeamConfirmationAfterEdit(rid);
+  if (table === "delegation_members") {
+    await invalidateTeamConfirmationAfterEdit(originalMemberTeamId || "");
+    const nextTeamId = String(body.team_id || originalMemberTeamId || "");
+    if (nextTeamId && nextTeamId !== originalMemberTeamId)
+      await invalidateTeamConfirmationAfterEdit(nextTeamId);
+  }
   if (table === "matches" && (body.match_date !== undefined || body.start_time !== undefined || body.court !== undefined)) {
     const scheduleFields: string[] = [], scheduleValues: any[] = [];
     if (body.match_date !== undefined) { scheduleFields.push("match_date=?"); scheduleValues.push(body.match_date || null); }
@@ -4294,8 +4329,14 @@ export async function PUT(
         .bind(rid)
         .all()
     ).results as any[];
-    for (const x of affected) await syncAccommodation(x.team_id);
-    if (body.team_id) await syncAccommodation(body.team_id);
+    const affectedTeamIds = new Set<string>(
+      affected.map((item: any) => String(item.team_id || "")).filter(Boolean),
+    );
+    if (body.team_id) affectedTeamIds.add(String(body.team_id));
+    for (const teamId of affectedTeamIds) {
+      await syncAccommodation(teamId);
+      await invalidateTeamConfirmationAfterEdit(teamId);
+    }
   }
   await log(u, "UPDATE", table, rid, {
     changedFields: cols.filter((field) => field !== "password").sort(),
@@ -4463,13 +4504,19 @@ export async function DELETE(
     return out({ ok: true });
   }
   if (!rid || !resources[table] || !u) return out({ error: "Forbidden" }, 403);
-  if (table === "delegation_members") await ensureConsentSchema();
-  if (u.role === "TEAM" && table === "delegation_members") {
+  let memberTeamId: string | null = null;
+  if (table === "delegation_members") {
+    await ensureConsentSchema();
     const member = await db()
       .prepare("SELECT team_id FROM delegation_members WHERE id=?")
       .bind(rid)
       .first<any>();
-    if (member?.team_id !== u.teamId) return out({ error: "Forbidden" }, 403);
+    if (!member) return out({ error: "Delegation member not found" }, 404);
+    memberTeamId = String(member.team_id);
+    if (u.role === "TEAM" && memberTeamId !== u.teamId)
+      return out({ error: "Forbidden" }, 403);
+    if (u.role !== "TEAM" && u.role !== "ADMIN")
+      return out({ error: "Forbidden" }, 403);
   } else if (u.role !== "ADMIN") return out({ error: "Forbidden" }, 403);
   if (table === "matches") {
     await ensureScheduleSchema();
@@ -4493,6 +4540,8 @@ export async function DELETE(
     await log(u,"DELETE",table,rid,{deletedMatches:matches.length}); return out({ok:true,deletedMatches:matches.length});
   }
   await db().prepare(`DELETE FROM ${table} WHERE id=?`).bind(rid).run();
+  if (table === "delegation_members" && memberTeamId)
+    await invalidateTeamConfirmationAfterEdit(memberTeamId);
   await log(u, "DELETE", table, rid);
   return out({ ok: true });
   } catch (error: unknown) {
