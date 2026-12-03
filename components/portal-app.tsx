@@ -3217,7 +3217,7 @@ function PreRegistrations({ refresh }: { refresh: number }) {
                       className="btn primary small registration-action"
                       disabled={busy === r.id}
                     >
-                      {busy === r.id ? "Sending…" : "Select & send portal code"}
+                      {busy === r.id ? "Sending…" : "Select"}
                     </button>
                   </Confirm>
                   <Confirm
