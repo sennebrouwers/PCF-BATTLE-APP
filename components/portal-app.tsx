@@ -3236,7 +3236,7 @@ function PreRegistrations({ refresh }: { refresh: number }) {
                       >
                         {busy === r.id
                           ? "Sending…"
-                          : "Not selected / waiting list"}
+                          : "Waiting list"}
                       </button>
                     )}
                   </Confirm>
