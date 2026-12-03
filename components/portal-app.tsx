@@ -784,9 +784,10 @@ function PhoneField({
   );
 }
 function TeamCountryField({ defaultValue = "" }: { defaultValue?: string }) {
-  const options = defaultValue && !teamCountryOptions.includes(defaultValue)
+  const options = (defaultValue && !teamCountryOptions.includes(defaultValue)
     ? [defaultValue, ...teamCountryOptions]
-    : teamCountryOptions;
+    : teamCountryOptions
+  ).sort((first, second) => first.localeCompare(second));
   return (
     <Field
       label="Country"
