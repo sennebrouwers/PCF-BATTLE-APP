@@ -3201,9 +3201,7 @@ function PreRegistrations({ refresh }: { refresh: number }) {
                   className="btn primary small registration-action"
                   disabled
                 >
-                  {r.portal_invitation_sent_at
-                    ? "Selected · portal code sent"
-                    : "Selected · portal code pending"}
+                  Selected
                 </button>
               ) : (
                 <>
@@ -3214,7 +3212,7 @@ function PreRegistrations({ refresh }: { refresh: number }) {
                     onConfirm={() => selectTeam(r)}
                   >
                     <button
-                      className="btn primary small registration-action"
+                      className="btn primary small registration-action registration-choice-action"
                       disabled={busy === r.id}
                     >
                       {busy === r.id ? "Sending…" : "Select"}
@@ -3231,7 +3229,7 @@ function PreRegistrations({ refresh }: { refresh: number }) {
                       </button>
                     ) : (
                       <button
-                        className="btn small registration-action"
+                        className="btn small registration-action registration-choice-action"
                         disabled={busy === r.id}
                       >
                         {busy === r.id

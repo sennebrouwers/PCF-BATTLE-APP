@@ -10751,3 +10751,21 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
   .contact-organisation-mark { width: 40px; height: 40px; border-radius: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .contact-method, .contact-method > a svg { transition: none; } }
+
+
+/* Keep the registration decision buttons equal in size on selection cards. */
+.teams-registrations-panel .registration-card-v2 .registration-choice-action {
+  box-sizing:border-box !important;
+  width:150px !important;
+  min-width:150px !important;
+  max-width:150px !important;
+  height:54px !important;
+  min-height:54px !important;
+}
+@media (max-width:760px) {
+  .teams-registrations-panel .registration-card-v2 .registration-choice-action {
+    width:100% !important;
+    min-width:0 !important;
+    max-width:none !important;
+  }
+}
