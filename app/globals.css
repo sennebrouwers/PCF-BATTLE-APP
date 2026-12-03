@@ -8018,6 +8018,8 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 .review-card-heading h3, .review-cost-heading h3 { margin:0 0 3px; }
 .review-card-heading small { color:var(--muted); }
 .review-card-heading a { color:var(--pink); font-weight:800; text-decoration:none; }
+.review-card-heading button.review-edit-button { appearance:none; border:0; background:transparent; padding:0; color:var(--pink); font:inherit; font-weight:800; cursor:pointer; }
+.review-card-heading button.review-edit-button:focus-visible { outline:2px solid var(--pink); outline-offset:4px; border-radius:3px; }
 .review-number { display:grid; place-items:center; width:32px; height:32px; flex:none; border-radius:50%; background:color-mix(in srgb,var(--pink) 14%,transparent); color:var(--pink); font-weight:900; }
 .review-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding-top:18px; }
 .review-detail-grid span { display:grid; gap:4px; min-width:0; }
