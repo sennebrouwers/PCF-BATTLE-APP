@@ -8621,8 +8621,7 @@ function TeamInfoV2({
   const teamSteps = [
     "Team name",
     "Country",
-    "Team identity",
-    "Team photo",
+    "Team logo",
     "Contact details",
     "Delegation",
     "Address",
@@ -8660,18 +8659,18 @@ function TeamInfoV2({
     if (teamStep === 3) {
       const logoFile = formData.get("logo_file");
       const hasLogo = (Boolean(team.logo) && !removeLogo) || (logoFile instanceof File && logoFile.size > 0);
-      valid = /^#[0-9a-fA-F]{6}$/.test(value("color_hex")) && hasLogo;
+      valid = hasLogo;
     }
-    if (teamStep === 5) {
+    if (teamStep === 4) {
       valid = Boolean(value("contact_person")) &&
         /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("contact_email")) &&
         Boolean(value("phone"));
     }
-    if (teamStep === 6) {
+    if (teamStep === 5) {
       const expected = Number(value("expected_delegation_size"));
       valid = Number.isInteger(expected) && expected >= 1 && expected <= 16;
     }
-    if (teamStep === 8) {
+    if (teamStep === 7) {
       valid = !invoiceRequested || (
         Boolean(value("billing_name")) &&
         Boolean(value("billing_address")) &&
@@ -8721,10 +8720,6 @@ function TeamInfoV2({
     try {
       if (removeLogo) b.logo = null;
       else if (logoFile instanceof File && logoFile.size) {
-        if (!/^#[0-9a-fA-F]{6}$/.test(String(b.color_hex || ""))) {
-          const suggested = await suggestTeamColor(logoFile);
-          if (suggested) b.color = suggested;
-        }
         b.logo = (await uploadFile(logoFile)).url;
       }
       if (removePhoto) b.team_photo = null;
@@ -8833,8 +8828,8 @@ function TeamInfoV2({
           <div className="wizard-content-inner">
             <div className="wizard-question">
               <div className="wizard-question-icon"><UserRoundCog /></div>
-              <h3>{teamStep === 1 ? "What is the team name?" : teamStep === 2 ? "Where is the team from?" : teamStep === 3 ? "Update the team identity" : teamStep === 4 ? "Update the team photo" : teamStep === 5 ? "Who is the main team contact?" : teamStep === 6 ? "How large is the delegation?" : teamStep === 7 ? "Where is the team based?" : teamStep === 8 ? "Does the team need an invoice?" : "Review team information"}</h3>
-              <p>{teamStep === 7 ? "Address details are optional." : "Update your team details. You can move back and forth without losing your changes."}</p>
+              <h3>{teamStep === 1 ? "What is the team name?" : teamStep === 2 ? "Where is the team from?" : teamStep === 3 ? "Update the team logo" : teamStep === 4 ? "Who is the main team contact?" : teamStep === 5 ? "How large is the delegation?" : teamStep === 6 ? "Where is the team based?" : teamStep === 7 ? "Does the team need an invoice?" : "Review team information"}</h3>
+              <p>{teamStep === 6 ? "Address details are optional." : "Update your team details. You can move back and forth without losing your changes."}</p>
             </div>
             <div hidden={teamStep !== 1}>
               <Field label="Team name" name="name" defaultValue={team.name} required />
@@ -8843,25 +8838,20 @@ function TeamInfoV2({
               <TeamCountryField defaultValue={team.address_country || ""} />
             </div>
             <div hidden={teamStep !== 3} className="team-identity-step">
-              <Field label="Team color (HEX)" name="color_hex" defaultValue={team.color || "#ec4899"} required children={<div className="hex-color-control"><input name="color_hex" defaultValue={team.color || "#ec4899"} required /><input data-team-color-picker type="color" defaultValue={team.color || "#ec4899"} aria-label="Choose team color" onChange={(event) => { const input = event.target.parentElement?.querySelector<HTMLInputElement>('input[name="color_hex"]'); if (input) { input.value = event.target.value; input.dispatchEvent(new Event("input", { bubbles: true })); } }} /></div>} />
               <Field label="Team logo" name="logo_file" type="file" required={!team.logo || removeLogo} children={<div className="file-picker-control"><input ref={logoInputRef} name="logo_file" type="file" accept="image/*" required={!team.logo || removeLogo} onChange={(event) => { setLogoSelected(Boolean(event.target.files?.length)); setRemoveLogo(false); }} />{logoSelected && <button className="btn small icon-only" type="button" title="Clear selected logo file" aria-label="Clear selected logo file" onClick={() => { if (logoInputRef.current) logoInputRef.current.value = ""; setLogoSelected(false); }}><Trash2 /></button>}</div>} />
               {(team.logo || removeLogo) && <div className="team-media-control"><img className="logo-preview" src={team.logo || undefined} alt={team.logo ? "Current team logo" : ""} />{team.logo && <button className="btn danger small" type="button" onClick={() => setRemoveLogo(true)}>{removeLogo ? "Logo will be removed" : "Remove team logo"}</button>}</div>}
             </div>
-            <div hidden={teamStep !== 4}>
-              <Field label="Team photo (optional)" name="team_photo_file" type="file" children={<div className="file-picker-control"><input ref={photoInputRef} name="team_photo_file" type="file" accept="image/*" onChange={(event) => { setPhotoSelected(Boolean(event.target.files?.length)); setRemovePhoto(false); }} />{photoSelected && <button className="btn small icon-only" type="button" title="Clear selected team photo file" aria-label="Clear selected team photo file" onClick={() => { if (photoInputRef.current) photoInputRef.current.value = ""; setPhotoSelected(false); }}><Trash2 /></button>}</div>} />
-              {team.team_photo && <div className="team-media-control"><img className="team-photo-preview" src={team.team_photo} alt="Current team photo" /><button className="btn danger small" type="button" onClick={() => setRemovePhoto(true)}>{removePhoto ? "Photo will be removed" : "Remove team photo"}</button></div>}
-            </div>
-            <div hidden={teamStep !== 5} className="team-contact-details-step">
+            <div hidden={teamStep !== 4} className="team-contact-details-step">
               <Field label="Contact full name" name="contact_person" defaultValue={team.contact_person} required />
               <Field label="Contact email address" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
               <Field label="Website (optional)" name="website" type="url" defaultValue={team.website || ""} />
             </div>
-            <div hidden={teamStep !== 6}>
+            <div hidden={teamStep !== 5}>
               <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required />
               <p className="wizard-help">Enter the expected number of people in your delegation.</p>
             </div>
-            <div hidden={teamStep !== 7} className="team-address-step">
+            <div hidden={teamStep !== 6} className="team-address-step">
               <div className="team-info-section-heading"><h4>Address</h4><p>These details are optional.</p></div>
               <div className="address-fields">
                 <Field label="Street" name="address_street" defaultValue={team.address_street || ""} />
@@ -8870,7 +8860,7 @@ function TeamInfoV2({
                 <Field label="City" name="address_city" defaultValue={team.address_city || ""} />
               </div>
             </div>
-            <div hidden={teamStep !== 8} className="team-invoice-options-step">
+            <div hidden={teamStep !== 7} className="team-invoice-options-step">
               <label className="portal-field wide checkbox-field"><input name="invoice_requested" type="checkbox" value="1" checked={invoiceRequested} onChange={(event) => { setInvoiceRequested(event.target.checked); setWizardRevision((value) => value + 1); }} /><span>I would like to receive an invoice during payment for administration.</span></label>
               {invoiceRequested && <div className="team-invoice-fields">
                 <div className="team-invoice-row"><Field label="Billing name / organisation" name="billing_name" defaultValue={team.billing_name || ""} required /><Field label="VAT / company number (optional)" name="vat_number" defaultValue={team.vat_number || ""} /></div>
@@ -8878,7 +8868,7 @@ function TeamInfoV2({
                 <div className="team-invoice-row"><Field label="City" name="billing_city" defaultValue={team.billing_city || ""} required /><Field label="Country" name="billing_country" defaultValue={team.billing_country || ""} required /></div>
               </div>}
             </div>
-            <div hidden={teamStep !== 9} className="team-wizard-review">
+            <div hidden={teamStep !== 8} className="team-wizard-review">
               <h4>Review team information</h4>
               <p>Check the details below, then save your changes.</p>
               <dl className="team-info-review-list">
@@ -8889,7 +8879,6 @@ function TeamInfoV2({
                 <div><dt>Phone</dt><dd>{reviewData.phone || team.phone || "Not provided"}</dd></div>
                 <div><dt>Expected delegation</dt><dd>{reviewData.expected_delegation_size || String(team.expected_delegation_size || "Not provided")}</dd></div>
                 <div><dt>Team logo</dt><dd>{removeLogo ? "Will be removed" : logoSelected ? "New logo selected" : team.logo ? "Uploaded" : "Not uploaded"}</dd></div>
-                <div><dt>Team photo</dt><dd>{removePhoto ? "Will be removed" : photoSelected ? "New photo selected" : team.team_photo ? "Uploaded" : "Not uploaded"}</dd></div>
                 <div><dt>Invoice</dt><dd>{invoiceRequested ? reviewData.billing_name || team.billing_name || "Details added" : "Not requested"}</dd></div>
               </dl>
             </div>
