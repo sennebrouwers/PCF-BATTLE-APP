@@ -3099,7 +3099,12 @@ export async function POST(
         await db().prepare("UPDATE preregistrations SET portal_invitation_claimed_at=NULL WHERE id=? AND portal_invitation_claimed_at=?").bind(row.id, claimedAt).run();
         throw error;
       }
-      const emailSent = await sendAppEmail(req, row.email, "Your invitation to Powerchair Floorball Battle", (origin) => teamInviteEmail(origin, inviteData.code));
+      const emailSent = await sendAppEmail(
+        req,
+        row.email,
+        "Your team has been selected — PCF BATTLE",
+        (origin) => teamInviteEmail(origin, inviteData.code, row.club_name),
+      );
       if (!emailSent) {
         await db().prepare("UPDATE preregistrations SET portal_invitation_claimed_at=NULL WHERE id=? AND portal_invitation_claimed_at=?").bind(row.id, claimedAt).run();
         return out({ error: "Email could not be sent. Check the email service configuration." }, 502);
