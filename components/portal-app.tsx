@@ -7432,7 +7432,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                 ) : (
                   <>
                 <div className="wizard-topbar wizard-progress-bar" aria-label="Team creation progress">
-                  {["Team name","Country","Team logo","Contact details","Delegation","Invoice options","Login details","Review"].map((label, index) => (
+                  {["Team name","Country","Team logo","Contact details","Delegation","Invoice","Login details","Review"].map((label, index) => (
                     <button type="button" key={label} disabled={index + 1 > teamStep + 1 || (index + 1 === teamStep + 1 && !stepValid)} className={teamStep === index + 1 ? "active" : teamStep > index + 1 ? "complete" : ""} onClick={() => { if (index + 1 <= teamStep + 1 && (index + 1 <= teamStep || stepValid)) setTeamStep(index + 1); }}>
                       <span>{index + 1}</span>{label}
                     </button>
@@ -8624,8 +8624,7 @@ function TeamInfoV2({
     "Team logo",
     "Contact details",
     "Delegation",
-    "Address",
-    "Invoice options",
+    "Invoice",
     "Review",
   ];
   useEffect(() => {
@@ -8670,7 +8669,7 @@ function TeamInfoV2({
       const expected = Number(value("expected_delegation_size"));
       valid = Number.isInteger(expected) && expected >= 1 && expected <= 16;
     }
-    if (teamStep === 7) {
+    if (teamStep === 6) {
       valid = !invoiceRequested || (
         Boolean(value("billing_name")) &&
         Boolean(value("billing_address")) &&
@@ -8828,8 +8827,8 @@ function TeamInfoV2({
           <div className="wizard-content-inner">
             <div className="wizard-question">
               <div className="wizard-question-icon"><UserRoundCog /></div>
-              <h3>{teamStep === 1 ? "What is the team name?" : teamStep === 2 ? "Where is the team from?" : teamStep === 3 ? "Update the team logo" : teamStep === 4 ? "Who is the main team contact?" : teamStep === 5 ? "How large is the delegation?" : teamStep === 6 ? "Where is the team based?" : teamStep === 7 ? "Does the team need an invoice?" : "Review team information"}</h3>
-              <p>{teamStep === 6 ? "Address details are optional." : "Update your team details. You can move back and forth without losing your changes."}</p>
+              <h3>{teamStep === 1 ? "What is the team name?" : teamStep === 2 ? "Where is the team from?" : teamStep === 3 ? "Update the team logo" : teamStep === 4 ? "Who is the main team contact?" : teamStep === 5 ? "How large is the delegation?" : teamStep === 6 ? "Does the team need an invoice?" : "Review team information"}</h3>
+              <p>Update your team details. You can move back and forth without losing your changes.</p>
             </div>
             <div hidden={teamStep !== 1}>
               <Field label="Team name" name="name" defaultValue={team.name} required />
@@ -8851,16 +8850,7 @@ function TeamInfoV2({
               <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required />
               <p className="wizard-help">Enter the expected number of people in your delegation.</p>
             </div>
-            <div hidden={teamStep !== 6} className="team-address-step">
-              <div className="team-info-section-heading"><h4>Address</h4><p>These details are optional.</p></div>
-              <div className="address-fields">
-                <Field label="Street" name="address_street" defaultValue={team.address_street || ""} />
-                <Field label="House/building number" name="address_number" defaultValue={team.address_number || ""} />
-                <Field label="Postal/ZIP code" name="address_postal_code" defaultValue={team.address_postal_code || ""} />
-                <Field label="City" name="address_city" defaultValue={team.address_city || ""} />
-              </div>
-            </div>
-            <div hidden={teamStep !== 7} className="team-invoice-options-step">
+            <div hidden={teamStep !== 6} className="team-invoice-options-step">
               <label className="portal-field wide checkbox-field"><input name="invoice_requested" type="checkbox" value="1" checked={invoiceRequested} onChange={(event) => { setInvoiceRequested(event.target.checked); setWizardRevision((value) => value + 1); }} /><span>I would like to receive an invoice during payment for administration.</span></label>
               {invoiceRequested && <div className="team-invoice-fields">
                 <div className="team-invoice-row"><Field label="Billing name / organisation" name="billing_name" defaultValue={team.billing_name || ""} required /><Field label="VAT / company number (optional)" name="vat_number" defaultValue={team.vat_number || ""} /></div>
@@ -8868,7 +8858,7 @@ function TeamInfoV2({
                 <div className="team-invoice-row"><Field label="City" name="billing_city" defaultValue={team.billing_city || ""} required /><Field label="Country" name="billing_country" defaultValue={team.billing_country || ""} required /></div>
               </div>}
             </div>
-            <div hidden={teamStep !== 8} className="team-wizard-review">
+            <div hidden={teamStep !== 7} className="team-wizard-review">
               <h4>Review team information</h4>
               <p>Check the details below, then save your changes.</p>
               <dl className="team-info-review-list">
