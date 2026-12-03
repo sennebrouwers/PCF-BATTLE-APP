@@ -3201,9 +3201,7 @@ function PreRegistrations({ refresh }: { refresh: number }) {
                   className="btn primary small registration-action"
                   disabled
                 >
-                  {r.portal_invitation_sent_at
-                    ? "Selected · portal code sent"
-                    : "Selected · portal code pending"}
+                  Selected
                 </button>
               ) : (
                 <>
