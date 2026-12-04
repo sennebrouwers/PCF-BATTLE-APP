@@ -4760,7 +4760,7 @@ function Delegation({
     [editing, setEditing] = useState<Row | null | undefined>(undefined),
     [team, setTeam] = useState("all"),
     [memberType, setMemberType] = useState<
-      "PLAYER" | "COACH" | "STAFF" | "REFEREE" | "TEAM_MANAGER" | "ASSISTANT" | ""
+      "PLAYER" | "COACH" | "STAFF" | "TEAM_MANAGER" | "ASSISTANT" | ""
     >(""),
     [memberStep, setMemberStep] = useState(1),
     [busy, setBusy] = useState(false),
@@ -4782,10 +4782,12 @@ function Delegation({
   }
   useEffect(() => { readMemberStepValidity(); }, [memberStep, memberType, editing, memberRevision]);
   const shown = members.data.filter(
-      (m) => team === "all" || m.team_id === team,
+      (m) =>
+        (team === "all" || m.team_id === team) &&
+        m.role !== "REFEREE" &&
+        m.member_type !== "REFEREE",
     ),
-    players = shown.filter((m) => m.role === "PLAYER"),
-    referees = shown.filter((m) => m.role === "REFEREE");
+    players = shown.filter((m) => m.role === "PLAYER");
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saveLock.current || busy) return;
@@ -4814,9 +4816,7 @@ function Delegation({
       toast.success(
         b.role === "PLAYER"
           ? "Member saved and added to the team selection"
-          : b.role === "REFEREE"
-            ? "Member saved and added to the referee system"
-            : "Delegation member saved",
+          : "Delegation member saved",
       );
       setEditing(undefined);
       members.load();
@@ -4833,8 +4833,7 @@ function Delegation({
         <div>
           <h3>{admin ? "Delegation members" : "Your delegation"}</h3>
           <small>
-            {shown.length} / 16 members · {players.length} / 8 players ·{" "}
-            {referees.length} referees
+            {shown.length} / 16 members · {players.length} / 8 players
           </small>
         </div>
         <button
@@ -4884,28 +4883,23 @@ function Delegation({
             <Badge>
               {m.member_type === "PLAYER"
                 ? "Player"
-                : m.member_type === "REFEREE"
-                  ? "Referee"
-                  : m.member_type === "COACH" ||
-                      m.staff_role === "HEAD_COACH" ||
-                      m.staff_role === "ASSISTANT_COACH"
-                    ? "Coach"
-                    : "Staff"}
+                : m.member_type === "COACH" ||
+                    m.staff_role === "HEAD_COACH" ||
+                    m.staff_role === "ASSISTANT_COACH"
+                  ? "Coach"
+                  : "Staff"}
             </Badge>
             <div className="row-actions">
               <button
                 onClick={() => {
                   const type =
                     m.member_type === "PLAYER" ||
-                    m.member_type === "REFEREE" ||
                     m.member_type === "COACH" ||
                     m.staff_role === "HEAD_COACH" ||
                     m.staff_role === "ASSISTANT_COACH"
                       ? m.member_type === "PLAYER"
                         ? "PLAYER"
-                        : m.member_type === "REFEREE"
-                          ? "REFEREE"
-                          : "COACH"
+                        : "COACH"
                       : "STAFF";
                   setMemberType(type);
                   setMemberStep(1);
@@ -4952,21 +4946,6 @@ function Delegation({
             ))}
           </div>
         </div>
-        <div>
-          <h4>Delegation referees</h4>
-          <small>
-            Automatically available in the referee overview and match
-            assignments.
-          </small>
-          <div>
-            {referees.map((r) => (
-              <span key={r.id}>
-                <b>{r.name}</b>
-                <small>{teamName(teams.data, r.team_id)}</small>
-              </span>
-            ))}
-          </div>
-        </div>
       </div>
       <Modal
         title={editing?.id ? "Edit member" : "Add member"}
@@ -4994,13 +4973,12 @@ function Delegation({
               <div hidden={memberStep !== (admin ? 2 : 1)}><Field label="Full name" name="name" defaultValue={editing?.name} placeholder="e.g. John Doe" required /></div>
               <div hidden={memberStep !== (admin ? 3 : 2)}><Field label="Date of birth" name="dob" type="date" defaultValue={editing?.dob} required /></div>
               <div className={`wizard-member-fields wizard-member-fields-${memberType.toLowerCase() || "empty"}`} hidden={memberStep !== (admin ? 4 : 3)}>
-                <label className="portal-field referee-type-field"><span>Member type<i className="required-mark" aria-hidden="true">*</i></span><select name="role" defaultValue={memberType} required onChange={(event) => { const next = event.target.value as typeof memberType; setMemberType(next); setMemberStepValid(false); setMemberRevision((value) => value + 1); }}><option value="">Choose member type</option><option value="PLAYER">Player</option><option value="COACH">Coach</option><option value="TEAM_MANAGER">Team Manager</option><option value="ASSISTANT">Assistant</option><option value="REFEREE">Referee</option></select></label>
+                <label className="portal-field referee-type-field"><span>Member type<i className="required-mark" aria-hidden="true">*</i></span><select name="role" defaultValue={memberType} required onChange={(event) => { const next = event.target.value as typeof memberType; setMemberType(next); setMemberStepValid(false); setMemberRevision((value) => value + 1); }}><option value="">Choose member type</option><option value="PLAYER">Player</option><option value="COACH">Coach</option><option value="TEAM_MANAGER">Team Manager</option><option value="ASSISTANT">Assistant</option></select></label>
                 <input type="hidden" name="member_type" value={memberType} />
                 {memberType === "PLAYER" && <Field label="Playing role" name="player_role" children={<select name="player_role" defaultValue={editing?.player_role || "KEEPER"}><option value="KEEPER">Goalkeeper</option><option value="T_STICK">T-stick</option><option value="HANDSTICK">Handstick</option></select>} />}
                 {memberType === "PLAYER" && <Field label="Shirt number" name="number" type="number" defaultValue={editing?.number} placeholder="e.g. 10" required />}
                 {memberType === "ASSISTANT" && <Field label="Linked player (optional)" name="assistant_player_id" children={<select name="assistant_player_id" defaultValue={editing?.assistant_player_id || ""}><option value="">No linked player</option>{players.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}</select>} />}
                 {memberType === "PLAYER" && <Field label="Classification points (optional)" name="classification_points" type="number" defaultValue={editing?.classification_points ?? ""} placeholder="e.g. 2.5" min={0.5} max={4.5} step={0.5} />}
-                {memberType === "REFEREE" && <label className="portal-field referee-wheelchair-field"><span>Wheelchair</span><select name="wheelchair_user" defaultValue={editing?.wheelchair_user ? "1" : "0"}><option value="1">Yes</option><option value="0">No</option></select></label>}
               </div>
               <div hidden={memberStep !== (admin ? 5 : 4)}><Field label="Portrait photo (optional)" name="photo_file" type="file" /></div>
               <div hidden={memberStep !== (admin ? 6 : 5)} className="wizard-final-fields"><Field label="Dietary requirements (optional)" name="dietary" defaultValue={editing?.dietary} placeholder="e.g. Vegetarian" /><Field label="Notes (optional)" name="notes" defaultValue={editing?.notes} placeholder="Add any relevant information" /></div>

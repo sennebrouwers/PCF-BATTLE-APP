@@ -524,8 +524,8 @@ async function buildTeamReview(teamId: string, prepareSchema = true) {
   const teamPromise = db().prepare("SELECT * FROM teams WHERE id=?").bind(teamId).first();
   const [team, memberResult, roomResult, tournament, settings] = await Promise.all([
     teamPromise,
-    db().prepare("SELECT * FROM delegation_members WHERE team_id=? ORDER BY member_type,name").bind(teamId).all(),
-    db().prepare("SELECT r.id room_id,r.number,r.capacity,r.room_type,dm.id member_id,dm.name member_name FROM rooms r LEFT JOIN room_assignments ra ON ra.room_id=r.id LEFT JOIN delegation_members dm ON dm.id=ra.member_id AND dm.team_id=? WHERE r.team_id IS NULL OR r.team_id=? ORDER BY r.number,dm.name").bind(teamId, teamId).all(),
+    db().prepare("SELECT * FROM delegation_members WHERE team_id=? AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE' ORDER BY member_type,name").bind(teamId).all(),
+    db().prepare("SELECT r.id room_id,r.number,r.capacity,r.room_type,dm.id member_id,dm.name member_name FROM rooms r LEFT JOIN room_assignments ra ON ra.room_id=r.id LEFT JOIN delegation_members dm ON dm.id=ra.member_id AND dm.team_id=? AND COALESCE(dm.role,'')!='REFEREE' AND COALESCE(dm.member_type,'')!='REFEREE' WHERE r.team_id IS NULL OR r.team_id=? ORDER BY r.number,dm.name").bind(teamId, teamId).all(),
     db().prepare("SELECT single_room_supplement,fixed_tournament_costs FROM tournaments WHERE active=1 LIMIT 1").first(),
     db().prepare("SELECT * FROM finance_settings WHERE id='default'").first(),
   ]);
@@ -601,8 +601,8 @@ async function buildOnboardingStatuses(teamIds: string[]) {
   const placeholders = teamIds.map(() => "?").join(",");
   const [teamRows, memberRows, assignmentRows, invoiceRows, paymentRows, settings, tournament] = await Promise.all([
     db().prepare(`SELECT * FROM teams WHERE id IN (${placeholders}) ORDER BY name`).bind(...teamIds).all(),
-    db().prepare(`SELECT id,team_id,name,member_type,player_role,classification_points FROM delegation_members WHERE team_id IN (${placeholders}) ORDER BY team_id,member_type,name`).bind(...teamIds).all(),
-    db().prepare(`SELECT ra.member_id,dm.team_id FROM room_assignments ra JOIN delegation_members dm ON dm.id=ra.member_id WHERE dm.team_id IN (${placeholders})`).bind(...teamIds).all(),
+    db().prepare(`SELECT id,team_id,name,member_type,player_role,classification_points FROM delegation_members WHERE team_id IN (${placeholders}) AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE' ORDER BY team_id,member_type,name`).bind(...teamIds).all(),
+    db().prepare(`SELECT ra.member_id,dm.team_id FROM room_assignments ra JOIN delegation_members dm ON dm.id=ra.member_id WHERE dm.team_id IN (${placeholders}) AND COALESCE(dm.role,'')!='REFEREE' AND COALESCE(dm.member_type,'')!='REFEREE'`).bind(...teamIds).all(),
     db().prepare(`SELECT id,team_id,invoice_type,total_amount,due_at,status FROM invoices WHERE team_id IN (${placeholders}) AND status!='cancelled' ORDER BY issued_at`).bind(...teamIds).all(),
     db().prepare(`SELECT invoice_id,team_id,amount FROM finance_payments WHERE team_id IN (${placeholders})`).bind(...teamIds).all(),
     db().prepare("SELECT price_per_person,deposit_percentage FROM finance_settings WHERE id='default'").first<any>(),
@@ -1248,7 +1248,7 @@ async function syncAccommodation(teamId: string) {
   await ensureScheduleSchema();
   const settings: any = await db().prepare("SELECT fixed_tournament_costs,single_room_supplement FROM tournaments WHERE active=1 LIMIT 1").first();
   const assignments = (await db()
-    .prepare("SELECT ra.room_id FROM room_assignments ra JOIN delegation_members m ON m.id=ra.member_id WHERE m.team_id=?")
+    .prepare("SELECT ra.room_id FROM room_assignments ra JOIN delegation_members m ON m.id=ra.member_id WHERE m.team_id=? AND COALESCE(m.role,'')!='REFEREE' AND COALESCE(m.member_type,'')!='REFEREE'")
     .bind(teamId)
     .all()).results as any[];
   const baseCost = Number(settings?.fixed_tournament_costs || 0);
@@ -1788,7 +1788,7 @@ export async function GET(
         if (member.member_type === "COACH" || (member.member_type === "STAFF" && (member.staff_role === "HEAD_COACH" || (member.staff_role === "ASSISTANT_COACH" && settings?.assistant_coach_eligible !== 0)))) return [{ ...member, category: "BEST_COACH" }];
         return [];
       });
-      const referees: any = (await db().prepare("SELECT id,name,'REFEREE' member_type,NULL team_id,NULL team_name FROM users WHERE role='REFEREE' AND active=1 UNION ALL SELECT id,name,member_type,team_id,NULL team_name FROM delegation_members WHERE member_type='REFEREE' AND privacy_consent=1").all()).results;
+      const referees: any = (await db().prepare("SELECT id,name,'REFEREE' member_type,NULL team_id,NULL team_name FROM users WHERE role='REFEREE' AND active=1").all()).results;
       const votes: any = (await db().prepare("SELECT category,candidate_id,COUNT(*) votes FROM mvp_votes WHERE tournament_id=? GROUP BY category,candidate_id").bind(tournament?.id || "").all()).results;
       const voteSummary = votes.reduce((result: Record<string, Record<string, number>>, vote: any) => { (result[vote.category] ||= {})[vote.candidate_id] = Number(vote.votes || 0); return result; }, {});
       const voted: any = await db().prepare("SELECT COUNT(DISTINCT referee_id) count FROM mvp_votes WHERE tournament_id=?").bind(tournament?.id || "").first();
@@ -1904,8 +1904,8 @@ export async function GET(
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
       const team: any = await db().prepare("SELECT * FROM teams WHERE id=?").bind(parts[1]).first();
       if (!team) return out({ error: "Team not found" }, 404);
-      const members = await list("delegation_members", "WHERE team_id=? ORDER BY role,number,name", [team.id]);
-      const rooms = (await db().prepare("SELECT r.number,r.capacity,m.name FROM room_assignments ra JOIN rooms r ON r.id=ra.room_id JOIN delegation_members m ON m.id=ra.member_id WHERE m.team_id=? ORDER BY r.number,m.name").bind(team.id).all()).results as any[];
+      const members = await list("delegation_members", "WHERE team_id=? AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE' ORDER BY role,number,name", [team.id]);
+      const rooms = (await db().prepare("SELECT r.number,r.capacity,m.name FROM room_assignments ra JOIN rooms r ON r.id=ra.room_id JOIN delegation_members m ON m.id=ra.member_id WHERE m.team_id=? AND COALESCE(m.role,'')!='REFEREE' AND COALESCE(m.member_type,'')!='REFEREE' ORDER BY r.number,m.name").bind(team.id).all()).results as any[];
       const lines = ["PCF BATTLE · TEAM INFORMATION", "", team.name, `Group: ${team.group_id || "-"}`, `Contact person: ${team.contact_person || "-"}`, `Email: ${team.contact_email || "-"}`, `Phone: ${team.phone || "-"}`, `WhatsApp: ${team.whatsapp || "-"}`, `Address: ${team.address || "-"}`, `Website: ${team.website || "-"}`, `Invoice requested: ${team.invoice_requested ? "Yes" : "No"}`, "", "DELEGATION OVERVIEW", ...members.map((member: any) => `${member.role}  #${member.number ?? "-"}  ${member.name}${member.dob ? `  | DOB: ${member.dob}` : ""}${member.classification_points ? `  | Classification: ${member.classification_points}` : ""}${member.player_role ? `  | Role: ${member.player_role}` : ""}`), "", "ROOM ALLOCATION", ...(rooms.length ? rooms.map((room: any) => `Room ${room.number}  ·  ${room.name}`) : ["No rooms assigned"]), "", `Generated: ${new Date().toLocaleString("en-BE")}`];
       return new NextResponse(simplePdf(lines), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${team.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-team-info.pdf"`, "Cache-Control": "private, no-store" } });
     }
@@ -1946,7 +1946,7 @@ export async function GET(
         list("tournaments", "ORDER BY active DESC,start_date DESC", [], "id,name,start_date,end_date,city,country,active,registration_mode,registration_enabled,live_enabled,show_tournament,show_referees,show_livestream,livestream_url,show_teams,show_matches,show_standings,show_brackets,show_statistics,show_about,show_gallery,gallery_url,public_message,opening_hours,hotel_name,hotel_address,hotel_image,hotel_checkin,hotel_checkout,hotel_accessibility_info,hotel_info,venue_name,venue_address,venue_image,parking_info,accessibility_info,catering_info,award_info,visitor_info,format_rules,pcf_battle_info,fixed_tournament_costs,single_room_supplement"),
         list("teams", "", [], "id,name,color,logo,team_photo,group_id"),
         db().prepare(
-          "SELECT id,name,country,photo,NULL team_id,'USER' source FROM users WHERE role='REFEREE' AND active=1 UNION ALL SELECT dm.id,dm.name,NULL country,CASE WHEN dm.photo_consent=1 THEN dm.photo ELSE NULL END photo,dm.team_id,'DELEGATION' source FROM delegation_members dm WHERE dm.role='REFEREE' AND dm.privacy_consent=1 AND dm.id NOT IN (SELECT id FROM users) ORDER BY name",
+          "SELECT id,name,country,photo,NULL team_id,'USER' source FROM users WHERE role='REFEREE' AND active=1 ORDER BY name",
         ).all().then((result: any) => result.results),
       ]);
       const payload = { tournaments, teams, referees };
@@ -2031,7 +2031,7 @@ export async function GET(
         safe("schedule", db().prepare("SELECT id,tournament_id,item_type,match_id,label,match_date,start_time,duration_minutes,court,sort_order,active,created_at,updated_at FROM schedule_items WHERE active=1 AND tournament_id=(SELECT id FROM tournaments WHERE active=1 LIMIT 1) ORDER BY sort_order,id").all().then((r: any) => r.results), []),
         safe("referees", db()
           .prepare(
-            "SELECT id,name,country,photo,NULL team_id,'USER' source FROM users WHERE role='REFEREE' AND active=1 UNION ALL SELECT dm.id,dm.name,NULL country,CASE WHEN dm.photo_consent=1 THEN dm.photo ELSE NULL END photo,dm.team_id,'DELEGATION' source FROM delegation_members dm WHERE dm.role='REFEREE' AND dm.privacy_consent=1 AND dm.id NOT IN (SELECT id FROM users) ORDER BY name",
+            "SELECT id,name,country,photo,NULL team_id,'USER' source FROM users WHERE role='REFEREE' AND active=1 ORDER BY name",
           )
           .all()
           .then((r: any) => r.results), []),
@@ -2331,7 +2331,7 @@ export async function GET(
       const rows = (
         await db()
           .prepare(
-            "SELECT id,name,country,photo,NULL team_id,'USER' source FROM users WHERE role='REFEREE' AND active=1 UNION ALL SELECT dm.id,dm.name,NULL country,CASE WHEN dm.photo_consent=1 THEN dm.photo ELSE NULL END photo,dm.team_id,'DELEGATION' source FROM delegation_members dm WHERE dm.role='REFEREE' AND dm.privacy_consent=1 AND dm.id NOT IN (SELECT id FROM users) ORDER BY name",
+            "SELECT id,name,country,photo,NULL team_id,'USER' source FROM users WHERE role='REFEREE' AND active=1 ORDER BY name",
           )
           .all()
       ).results;
@@ -2339,8 +2339,8 @@ export async function GET(
     }
     if (path === "delegation") {
       const matchId = String(req.nextUrl.searchParams.get("matchId") || "");
-      if (!matchId && permit(u, ["ADMIN"])) return out(await list("delegation_members"));
-      if (!matchId && permit(u, ["TEAM"])) return out(await list("delegation_members", "WHERE team_id=?", [u.teamId]));
+      if (!matchId && permit(u, ["ADMIN"])) return out(await list("delegation_members", "WHERE COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'"));
+      if (!matchId && permit(u, ["TEAM"])) return out(await list("delegation_members", "WHERE team_id=? AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'", [u.teamId]));
       if (!permit(u, ["ADMIN", "SCOREBOARD"])) return out({ error: u ? "Forbidden" : "Unauthorized" }, u ? 403 : 401);
       if (!matchId) return out({ error: "Select a match to view its roster" }, 422);
       const match: any = await db().prepare("SELECT home_team_id,away_team_id FROM matches WHERE id=?").bind(matchId).first();
@@ -2372,7 +2372,10 @@ export async function GET(
             : "ORDER BY number",
           u.role === "TEAM" ? [u.teamId] : [],
         ),
-        where = u.role === "TEAM" ? "WHERE m.team_id=?" : "",
+        where =
+          u.role === "TEAM"
+            ? "WHERE m.team_id=? AND COALESCE(m.role,'')!='REFEREE' AND COALESCE(m.member_type,'')!='REFEREE'"
+            : "WHERE COALESCE(m.role,'')!='REFEREE' AND COALESCE(m.member_type,'')!='REFEREE'",
         values = u.role === "TEAM" ? [u.teamId] : [],
         a = (
           await db()
@@ -2408,7 +2411,7 @@ export async function GET(
         teams: any[] = await list("teams", "ORDER BY name"),
         matches: any[] = await list("matches", tournament ? "WHERE tournament_id=?" : "WHERE 1=0", tournament ? [tournament.id] : []),
         scheduleItems: any[] = tournament ? await list("schedule_items", "WHERE tournament_id=? AND active=1 ORDER BY sort_order", [tournament.id]) : [],
-        members: any[] = await list("delegation_members"),
+        members: any[] = await list("delegation_members", "WHERE COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'"),
         issues: string[] = [];
       if (!tournament) issues.push("No public tournament edition is active");
       if (teams.length !== 8) issues.push(`${teams.length}/8 participating teams configured`);
@@ -2448,10 +2451,12 @@ export async function GET(
     if (path === "stats") {
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
       const stats: any = {};
-      for (const t of ["teams", "matches", "delegation_members", "rooms"])
+      for (const t of ["teams", "matches", "delegation_members", "rooms"]) {
         stats[t] =
-          (await db().prepare(`SELECT COUNT(*) c FROM ${t}`).first<any>())?.c ||
-          0;
+          t === "delegation_members"
+            ? (await db().prepare("SELECT COUNT(*) c FROM delegation_members WHERE COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'").first<any>())?.c || 0
+            : (await db().prepare(`SELECT COUNT(*) c FROM ${t}`).first<any>())?.c || 0;
+      }
       stats.goals =
         (
           await db()
@@ -2467,8 +2472,8 @@ export async function GET(
       await ensureScheduleSchema();
       await ensureFinanceSchema();
       const [memberResult, roomResult, pricing, teamResult, matchResult] = await Promise.all([
-        db().prepare("SELECT * FROM delegation_members WHERE team_id=?").bind(u.teamId).all(),
-        db().prepare("SELECT ra.room_id,ra.member_id,r.number,m.name FROM room_assignments ra JOIN rooms r ON r.id=ra.room_id JOIN delegation_members m ON m.id=ra.member_id WHERE m.team_id=?").bind(u.teamId).all(),
+        db().prepare("SELECT * FROM delegation_members WHERE team_id=? AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'").bind(u.teamId).all(),
+        db().prepare("SELECT ra.room_id,ra.member_id,r.number,m.name FROM room_assignments ra JOIN rooms r ON r.id=ra.room_id JOIN delegation_members m ON m.id=ra.member_id WHERE m.team_id=? AND COALESCE(m.role,'')!='REFEREE' AND COALESCE(m.member_type,'')!='REFEREE'").bind(u.teamId).all(),
         db().prepare("SELECT fixed_tournament_costs,single_room_supplement FROM tournaments WHERE active=1 LIMIT 1").first(),
         db().prepare("SELECT * FROM teams WHERE id=?").bind(u.teamId).first(),
         db().prepare("SELECT * FROM matches WHERE home_team_id=? OR away_team_id=?").bind(u.teamId, u.teamId).all(),
@@ -2552,8 +2557,8 @@ export async function GET(
         return out({ error: "Forbidden" }, 403);
       }
       if (table === "delegation_members") {
-        if (u.role === "TEAM") return out(await list(table, "WHERE team_id=?", [u.teamId]));
-        if (u.role === "ADMIN") return out(await list(table));
+        if (u.role === "TEAM") return out(await list(table, "WHERE team_id=? AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'", [u.teamId]));
+        if (u.role === "ADMIN") return out(await list(table, "WHERE COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'"));
         return out({ error: "Forbidden" }, 403);
       }
       // Every role's match list carries referee_names (the match cards show them);
@@ -2675,7 +2680,7 @@ export async function POST(
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
       const tournament: any = await db().prepare("SELECT id FROM tournaments WHERE active=1 LIMIT 1").first();
       if (!tournament) return out({ error: "No active tournament" }, 409);
-      const officials = (await db().prepare("SELECT id,wheelchair_user FROM delegation_members WHERE role='REFEREE' ORDER BY name").all()).results as any[];
+      const officials = (await db().prepare("SELECT id,0 AS wheelchair_user FROM users WHERE role='REFEREE' AND active=1 ORDER BY name").all()).results as any[];
       if (officials.length < 2) return out({ error: "At least two referees are required" }, 422);
       const matches = (await db().prepare("SELECT id,referee_ids FROM matches WHERE tournament_id=? ORDER BY match_date,start_time,id").bind(tournament.id).all()).results as any[];
       const assignments: { id: string; referee_ids: string[] }[] = [];
@@ -2896,7 +2901,7 @@ export async function POST(
       if (!settings?.enabled) return out({ error: "MVP voting is not open" }, 409);
       const category = String(body.category || ""), candidateId = String(body.candidate_id || "");
       const allowed: any = category === "BEST_REFEREE"
-        ? await db().prepare("SELECT id FROM users WHERE id=? AND role='REFEREE' AND active=1 UNION ALL SELECT id FROM delegation_members WHERE id=? AND member_type='REFEREE'").bind(candidateId, candidateId).first()
+        ? await db().prepare("SELECT id FROM users WHERE id=? AND role='REFEREE' AND active=1").bind(candidateId).first()
         : await db().prepare("SELECT id FROM delegation_members WHERE id=? AND member_type IN ('PLAYER','STAFF')").bind(candidateId).first();
       if (!allowed || !["BEST_KEEPER","BEST_T_STICK","BEST_HANDSTICK_UNDER_3","BEST_HANDSTICK_3_PLUS","BEST_COACH","BEST_REFEREE"].includes(category)) return out({ error: "Invalid MVP candidate" }, 422);
       const existing: any = await db().prepare("SELECT id FROM mvp_votes WHERE tournament_id=? AND referee_id=? AND category=?").bind(tournament.id, u.id, category).first();
@@ -3495,10 +3500,11 @@ export async function POST(
       if (!permit(u, ["ADMIN", "TEAM"]))
         return out({ error: "Forbidden" }, 403);
       const member = await db()
-        .prepare("SELECT team_id FROM delegation_members WHERE id=?")
+        .prepare("SELECT team_id,role,member_type FROM delegation_members WHERE id=?")
         .bind(body.memberId)
         .first<any>();
-      if (!member) return out({ error: "Member not found" }, 404);
+      if (!member || member.role === "REFEREE" || member.member_type === "REFEREE")
+        return out({ error: "Member not found" }, 404);
       if (u.role === "TEAM" && member.team_id !== u.teamId)
         return out({ error: "You can only assign your own delegation" }, 403);
       if (!body.roomId) {
@@ -3521,7 +3527,7 @@ export async function POST(
           (
             await db()
               .prepare(
-                "SELECT COUNT(*) c FROM room_assignments WHERE room_id=?",
+                "SELECT COUNT(*) c FROM room_assignments ra JOIN delegation_members dm ON dm.id=ra.member_id WHERE ra.room_id=? AND COALESCE(dm.role,'')!='REFEREE' AND COALESCE(dm.member_type,'')!='REFEREE'",
               )
               .bind(body.roomId)
               .first<any>()
@@ -3808,15 +3814,14 @@ export async function POST(
       body.classification_points = body.classification_points === "" || body.classification_points === undefined ? null : Number(body.classification_points);
       if (u.role === "TEAM" && body.photo && !isOwnedUploadReference(body.photo, u.id))
         return out({ error: "Upload a new photo before assigning it to a delegation member" }, 403);
-      if (!["PLAYER", "COACH", "STAFF", "REFEREE", "TEAM_MANAGER", "ASSISTANT"].includes(body.member_type)) return out({ error: "Choose a valid delegation role" }, 422);
+      if (!["PLAYER", "COACH", "STAFF", "TEAM_MANAGER", "ASSISTANT"].includes(body.member_type)) return out({ error: "Choose a valid delegation role" }, 422);
       if (body.member_type === "PLAYER" && !["KEEPER", "T_STICK", "HANDSTICK"].includes(body.player_role)) return out({ error: "Players require a valid playing role" }, 422);
       if (["COACH", "STAFF", "TEAM_MANAGER", "ASSISTANT"].includes(body.member_type)) { body.player_role = null; body.classification_points = null; body.staff_role = body.member_type; body.custom_staff_role = null; }
-      if (body.member_type === "REFEREE") { body.player_role = null; body.staff_role = null; body.classification_points = null; }
       const total =
           (
             await db()
               .prepare(
-                "SELECT COUNT(*) c FROM delegation_members WHERE team_id=?",
+                "SELECT COUNT(*) c FROM delegation_members WHERE team_id=? AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'",
               )
               .bind(body.team_id)
               .first<any>()
@@ -4128,10 +4133,9 @@ export async function PUT(
     body.player_role = body.player_role ? String(body.player_role).toUpperCase() : null;
     body.staff_role = body.staff_role ? String(body.staff_role).toUpperCase() : null;
     body.classification_points = body.classification_points === "" || body.classification_points === undefined ? null : Number(body.classification_points);
-    if (!["PLAYER", "COACH", "STAFF", "REFEREE", "TEAM_MANAGER", "ASSISTANT"].includes(body.member_type)) return out({ error: "Choose a valid delegation role" }, 422);
+    if (!["PLAYER", "COACH", "STAFF", "TEAM_MANAGER", "ASSISTANT"].includes(body.member_type)) return out({ error: "Choose a valid delegation role" }, 422);
     if (body.member_type === "PLAYER" && !["KEEPER", "T_STICK", "HANDSTICK"].includes(body.player_role)) return out({ error: "Players require a valid playing role" }, 422);
     if (["COACH", "STAFF", "TEAM_MANAGER", "ASSISTANT"].includes(body.member_type)) { body.player_role = null; body.classification_points = null; body.staff_role = body.member_type; body.custom_staff_role = null; }
-    if (body.member_type === "REFEREE") { body.player_role = null; body.staff_role = null; body.classification_points = null; }
     if (body.role === "PLAYER") {
       const current: any = await db()
           .prepare("SELECT team_id,role FROM delegation_members WHERE id=?")
