@@ -10770,3 +10770,31 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
     max-width:none !important;
   }
 }
+
+
+/* Individual consent choices and their explanations in the delegation wizard. */
+.member-editor-dialog .wizard-consent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.member-editor-dialog .wizard-consent-option {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+.member-editor-dialog .wizard-consent-option .visibility-switch {
+  min-height: 76px;
+}
+.member-editor-dialog .wizard-consent-description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+@media (max-width: 700px) {
+  .member-editor-dialog .wizard-consent-grid {
+    grid-template-columns: 1fr;
+  }
+}
