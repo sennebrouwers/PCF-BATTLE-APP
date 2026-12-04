@@ -5052,7 +5052,7 @@ function Delegation({
                       offLabel="Not granted"
                     />
                     <p className="wizard-consent-description">
-                      This permission allows the organisation to display this member’s name and results in public tournament content, such as player lists and statistics where relevant. It is separate from permission to publish a photo.
+                      This permission allows the organisation to display this member’s name and results in public tournament content, such as player lists and statistics where relevant.
                     </p>
                   </div>
                   <div className="wizard-consent-option">
@@ -5066,7 +5066,7 @@ function Delegation({
                       offLabel="Not granted"
                     />
                     <p className="wizard-consent-description">
-                      This permission allows the organisation to display this member’s portrait in public PCF Battle tournament content. Select Granted only if the member or their parent or guardian, where applicable, agrees. If granted, the next step requires a portrait photo (an existing portrait can be kept); if not, the photo step is skipped.
+                      This permission allows the organisation to display this member’s portrait in public PCF Battle tournament content.
                     </p>
                   </div>
                 </div>
