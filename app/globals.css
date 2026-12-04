@@ -4184,7 +4184,7 @@ header nav a.active:after {
 }
 .automatic-selections {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 14px;
   margin-top: 22px;
   padding-top: 20px;
