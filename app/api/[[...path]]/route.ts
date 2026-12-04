@@ -4067,16 +4067,18 @@ export async function PUT(
   }
   if (!rid || !resources[table] || !u) return out({ error: "Forbidden" }, 403);
   let originalMemberTeamId: string | null = null;
+  let previousMemberPhoto: string | null = null;
   if (u.role === "TEAM") {
     if (table === "teams" && rid !== u.teamId)
       return out({ error: "Forbidden" }, 403);
     if (table === "delegation_members") {
       const member = await db()
-        .prepare("SELECT team_id FROM delegation_members WHERE id=?")
+        .prepare("SELECT team_id,photo FROM delegation_members WHERE id=?")
         .bind(rid)
         .first<any>();
       if (member?.team_id !== u.teamId) return out({ error: "Forbidden" }, 403);
       originalMemberTeamId = String(member.team_id);
+      previousMemberPhoto = String(member.photo || "") || null;
       if (body.team_id !== undefined && String(body.team_id) !== originalMemberTeamId)
         return out({ error: "You cannot move a delegation member to another team" }, 403);
     } else if (table !== "teams") return out({ error: "Forbidden" }, 403);
@@ -4101,9 +4103,10 @@ export async function PUT(
     if ((body.home_team_id || current?.home_team_id) && (body.away_team_id || current?.away_team_id) && (body.home_team_id || current?.home_team_id) === (body.away_team_id || current?.away_team_id)) return out({ error: "A team cannot play against itself" }, 422);
   }
   if (table === "delegation_members" && originalMemberTeamId === null) {
-    const member: any = await db().prepare("SELECT team_id FROM delegation_members WHERE id=?").bind(rid).first();
+    const member: any = await db().prepare("SELECT team_id,photo FROM delegation_members WHERE id=?").bind(rid).first();
     if (!member) return out({ error: "Delegation member not found" }, 404);
     originalMemberTeamId = String(member.team_id);
+    previousMemberPhoto = String(member.photo || "") || null;
   }
   if (table === "users" && body.password !== undefined) {
     if (String(body.password).length < 8 || String(body.password).length > 256)
@@ -4346,6 +4349,14 @@ export async function PUT(
       await syncAccommodation(teamId);
       await invalidateTeamConfirmationAfterEdit(teamId);
     }
+  }
+  if (
+    table === "delegation_members" &&
+    previousMemberPhoto &&
+    body.photo !== undefined &&
+    String(body.photo || "").trim() !== previousMemberPhoto
+  ) {
+    await removeUnreferencedBlob(previousMemberPhoto);
   }
   await log(u, "UPDATE", table, rid, {
     changedFields: cols.filter((field) => field !== "password").sort(),
