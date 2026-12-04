@@ -811,14 +811,19 @@ function VisibilityField({
   defaultValue = 1,
   onLabel = "Visible",
   offLabel = "Hidden",
+  checked: controlledChecked,
+  onValueChange,
 }: {
   label: string;
   name: string;
   defaultValue?: number;
   onLabel?: string;
   offLabel?: string;
+  checked?: boolean;
+  onValueChange?: (checked: boolean) => void;
 }) {
-  const [checked, setChecked] = useState(defaultValue !== 0);
+  const [localChecked, setLocalChecked] = useState(Number(defaultValue) !== 0);
+  const checked = controlledChecked ?? localChecked;
   return (
     <label className="visibility-switch">
       <span>
@@ -832,7 +837,11 @@ function VisibilityField({
         role="switch"
         aria-checked={checked}
         aria-label={`${label}: ${checked ? onLabel : offLabel}`}
-        onClick={() => setChecked((value) => !value)}
+        onClick={() => {
+          const next = !checked;
+          if (controlledChecked === undefined) setLocalChecked(next);
+          onValueChange?.(next);
+        }}
       >
         <span aria-hidden="true" />
       </button>
@@ -4763,24 +4772,43 @@ function Delegation({
       "PLAYER" | "COACH" | "STAFF" | "TEAM_MANAGER" | "ASSISTANT" | ""
     >(""),
     [memberStep, setMemberStep] = useState(1),
+    [privacyConsent, setPrivacyConsent] = useState(false),
+    [photoConsent, setPhotoConsent] = useState(false),
     [busy, setBusy] = useState(false),
     [memberStepValid, setMemberStepValid] = useState(false),
     [memberRevision, setMemberRevision] = useState(0);
   const saveLock = useRef(false);
   const memberFormRef = useRef<HTMLFormElement>(null);
+  const consentStep = admin ? 5 : 4;
+  const photoStep = consentStep + 1;
+  const notesStep = photoConsent ? photoStep + 1 : photoStep;
+  const totalMemberSteps = notesStep;
+  const memberWizardSteps = [
+    ...(admin ? [{ step: 1, label: "Team" }] : []),
+    { step: admin ? 2 : 1, label: "Full name" },
+    { step: admin ? 3 : 2, label: "Date of birth" },
+    { step: admin ? 4 : 3, label: "Member type" },
+    { step: consentStep, label: "Consent" },
+    ...(photoConsent ? [{ step: photoStep, label: "Photo" }] : []),
+    { step: notesStep, label: "Notes" },
+  ];
   function readMemberStepValidity() {
     const form = memberFormRef.current;
     if (!form) return;
     const value = (name: string) => String(new FormData(form).get(name) || "").trim();
-    const effectiveStep = admin ? memberStep : memberStep;
+    const effectiveStep = memberStep;
+    const photoInput = form.elements.namedItem("photo_file") as HTMLInputElement | null;
     let valid = true;
     if (effectiveStep === 1 && admin) valid = Boolean(value("team_id"));
     if (effectiveStep === (admin ? 2 : 1)) valid = Boolean(value("name"));
     if (effectiveStep === (admin ? 3 : 2)) valid = Boolean(value("dob"));
     if (effectiveStep === (admin ? 4 : 3)) valid = Boolean(value("role")) && (memberType !== "PLAYER" || Boolean(value("number")));
+    if (effectiveStep === consentStep) valid = true;
+    if (photoConsent && effectiveStep === photoStep) valid = Boolean(editing?.photo || photoInput?.files?.length);
+    if (effectiveStep === notesStep) valid = true;
     setMemberStepValid(valid);
   }
-  useEffect(() => { readMemberStepValidity(); }, [memberStep, memberType, editing, memberRevision]);
+  useEffect(() => { readMemberStepValidity(); }, [memberStep, memberType, editing, memberRevision, photoConsent]);
   const shown = members.data.filter(
       (m) =>
         (team === "all" || m.team_id === team) &&
@@ -4791,22 +4819,35 @@ function Delegation({
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saveLock.current || busy) return;
+    const formData = new FormData(e.currentTarget);
+    const photoConsentGranted = String(formData.get("photo_consent") || "0") === "1";
+    const submittedPortrait = formData.get("photo_file");
+    if (
+      photoConsentGranted &&
+      !editing?.photo &&
+      (!(submittedPortrait instanceof File) || submittedPortrait.size === 0)
+    ) {
+      toast.error("Add a portrait photo or change photo publication consent to Not granted.");
+      return;
+    }
     saveLock.current = true;
     setBusy(true);
-    const b: any = Object.fromEntries(new FormData(e.currentTarget));
+    const b: any = Object.fromEntries(formData);
     // Keep the controlled member-type selector as the single source of truth.
     b.role = memberType;
     b.member_type = memberType;
     const portraitFile = b.photo_file;
     delete b.photo_file;
-    if (portraitFile instanceof File && portraitFile.size) {
-      b.photo = (await uploadFile(portraitFile)).url;
-    } else if (editing?.photo) {
-      b.photo = editing.photo;
-    }
     if (b.number) b.number = Number(b.number);
     else b.number = null;
     try {
+      if (!photoConsentGranted) {
+        b.photo = null;
+      } else if (portraitFile instanceof File && portraitFile.size) {
+        b.photo = (await uploadFile(portraitFile)).url;
+      } else if (editing?.photo) {
+        b.photo = editing.photo;
+      }
       editing?.id
         ? await api(`/delegation/${editing.id}`, {
             method: "PUT",
@@ -4840,6 +4881,8 @@ function Delegation({
           className="btn primary"
           onClick={() => {
             setMemberType("");
+            setPrivacyConsent(false);
+            setPhotoConsent(false);
             setMemberStep(1);
             setEditing(null);
           }}
@@ -4902,6 +4945,8 @@ function Delegation({
                         : "COACH"
                       : "STAFF";
                   setMemberType(type);
+                  setPrivacyConsent(Number(m.privacy_consent ?? 0) === 1);
+                  setPhotoConsent(Number(m.photo_consent ?? 0) === 1);
                   setMemberStep(1);
                   setEditing(m);
                 }}
@@ -4956,18 +5001,32 @@ function Delegation({
         <form ref={memberFormRef} className="portal-form wizard-form" onInput={() => { setMemberRevision((value) => value + 1); readMemberStepValidity(); }} onChange={() => { setMemberRevision((value) => value + 1); readMemberStepValidity(); }} onSubmit={save}>
           <p className="wizard-subtitle">Add a new member to your team delegation.</p>
           <div className="wizard-topbar wizard-progress-bar" aria-label="Delegation member progress">
-            {(admin ? ["Team","Full name","Date of birth","Member type","Photo","Notes","Consent"] : ["Full name","Date of birth","Member type","Photo","Notes","Consent"]).map((label, index) => { if ((!memberType && ["Playing role","Shirt number","Linked player","Classification"].includes(label)) || (memberType !== "PLAYER" && ["Playing role","Shirt number","Classification"].includes(label)) || (memberType !== "ASSISTANT" && label === "Linked player")) return null; return (
-              <button type="button" key={label} disabled={index + 1 > memberStep + 1 || (index + 1 === memberStep + 1 && !memberStepValid)} className={memberStep === index + 1 ? "active" : memberStep > index + 1 ? "complete" : ""} onClick={() => { if (index + 1 <= memberStep + 1 && (index + 1 !== 1 || admin) && (index + 1 <= memberStep || memberStepValid)) setMemberStep(index + 1); }}>
+            {memberWizardSteps.map(({ step, label }, index) => (
+              <button
+                type="button"
+                key={label}
+                disabled={step > memberStep + 1 || (step === memberStep + 1 && !memberStepValid)}
+                className={memberStep === step ? "active" : memberStep > step ? "complete" : ""}
+                onClick={() => {
+                  if (
+                    step <= memberStep + 1 &&
+                    (step !== 1 || admin) &&
+                    (step <= memberStep || memberStepValid)
+                  ) {
+                    setMemberStep(step);
+                  }
+                }}
+              >
                 <span>{index + 1}</span>{label}
               </button>
-            ); })}
+            ))}
           </div>
           <div className="wizard-content">
             <div className="wizard-content-inner">
               <div className="wizard-question">
                 <div className="wizard-question-icon"><UserRoundCog /></div>
-                <h3>{memberStep === (admin ? 1 : 1) ? (admin ? "Which team is this member joining?" : "What is their full name?") : memberStep === (admin ? 2 : 1) ? "What is their full name?" : memberStep === (admin ? 3 : 2) ? "What is their date of birth?" : memberStep === (admin ? 4 : 3) ? "What is their member type?" : "Add the relevant details"}</h3>
-                <p>Enter the information for this team member.</p>
+                <h3>{admin && memberStep === 1 ? "Which team is this member joining?" : memberStep === (admin ? 2 : 1) ? "What is their full name?" : memberStep === (admin ? 3 : 2) ? "What is their date of birth?" : memberStep === (admin ? 4 : 3) ? "What is their member type?" : memberStep === consentStep ? "What permissions has this person given?" : photoConsent && memberStep === photoStep ? "Add a portrait photo" : "Add the relevant details"}</h3>
+                <p>{memberStep === consentStep ? "Record both permissions for this individual. Their choices apply only to them." : "Enter the information for this team member."}</p>
               </div>
               {admin && <div hidden={memberStep !== 1}><Field label="Team" name="team_id" children={<select name="team_id" defaultValue={editing?.team_id || (team === "all" ? "" : team)} required><option value="">Choose team</option>{teams.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>} /></div>}
               <div hidden={memberStep !== (admin ? 2 : 1)}><Field label="Full name" name="name" defaultValue={editing?.name} placeholder="e.g. John Doe" required /></div>
@@ -4980,9 +5039,50 @@ function Delegation({
                 {memberType === "ASSISTANT" && <Field label="Linked player (optional)" name="assistant_player_id" children={<select name="assistant_player_id" defaultValue={editing?.assistant_player_id || ""}><option value="">No linked player</option>{players.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}</select>} />}
                 {memberType === "PLAYER" && <Field label="Classification points (optional)" name="classification_points" type="number" defaultValue={editing?.classification_points ?? ""} placeholder="e.g. 2.5" min={0.5} max={4.5} step={0.5} />}
               </div>
-              <div hidden={memberStep !== (admin ? 5 : 4)}><Field label="Portrait photo (optional)" name="photo_file" type="file" /></div>
-              <div hidden={memberStep !== (admin ? 6 : 5)} className="wizard-final-fields"><Field label="Dietary requirements (optional)" name="dietary" defaultValue={editing?.dietary} placeholder="e.g. Vegetarian" /><Field label="Notes (optional)" name="notes" defaultValue={editing?.notes} placeholder="Add any relevant information" /></div>
-              <div hidden={memberStep !== (admin ? 7 : 6)} className="wizard-consent-step"><div className="wizard-consent-grid"><VisibilityField label="Privacy consent" name="privacy_consent" defaultValue={editing?.privacy_consent ?? 0} onLabel="Granted" offLabel="Not granted" /><VisibilityField label="Photo publication consent" name="photo_consent" defaultValue={editing?.photo_consent ?? 0} onLabel="Granted" offLabel="Not granted" /></div></div>
+              <div hidden={memberStep !== consentStep} className="wizard-consent-step">
+                <div className="wizard-consent-grid">
+                  <div className="wizard-consent-option">
+                    <VisibilityField
+                      label="Privacy consent"
+                      name="privacy_consent"
+                      defaultValue={Number(editing?.privacy_consent ?? 0)}
+                      checked={privacyConsent}
+                      onValueChange={setPrivacyConsent}
+                      onLabel="Granted"
+                      offLabel="Not granted"
+                    />
+                    <p className="wizard-consent-description">
+                      This permission controls whether this member’s name and results can appear in public tournament content, including player lists and statistics. It is separate from permission to publish a photo.
+                    </p>
+                  </div>
+                  <div className="wizard-consent-option">
+                    <VisibilityField
+                      label="Photo publication consent"
+                      name="photo_consent"
+                      defaultValue={Number(editing?.photo_consent ?? 0)}
+                      checked={photoConsent}
+                      onValueChange={setPhotoConsent}
+                      onLabel="Granted"
+                      offLabel="Not granted"
+                    />
+                    <p className="wizard-consent-description">
+                      This permission allows the organisation to display this member’s portrait in public PCF Battle tournament content. Select Granted only if the member or their parent or guardian, where applicable, agrees. If granted, upload a portrait in the next step; if not, the photo step is skipped.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div hidden={memberStep !== photoStep || !photoConsent}>
+                <Field
+                  label="Portrait photo"
+                  name="photo_file"
+                  type="file"
+                  required={photoConsent && !editing?.photo}
+                />
+                {editing?.photo && photoConsent && (
+                  <p className="wizard-help">A portrait is already saved. Upload a new file only if you want to replace it.</p>
+                )}
+              </div>
+              <div hidden={memberStep !== notesStep} className="wizard-final-fields"><Field label="Dietary requirements (optional)" name="dietary" defaultValue={editing?.dietary} placeholder="e.g. Vegetarian" /><Field label="Notes (optional)" name="notes" defaultValue={editing?.notes} placeholder="Add any relevant information" /></div>
             </div>
           </div>
           <div className="wizard-footer">
@@ -4991,7 +5091,7 @@ function Delegation({
                 {memberStep > 1 && <button type="button" className="btn" onClick={() => setMemberStep((step) => step - 1)}>Back</button>}
               </div>
               <div className="wizard-footer-next">
-                {memberStep < (admin ? 7 : 6) ? <button type="button" className="btn primary" disabled={!memberStepValid} onClick={() => setMemberStep((step) => step + 1)}>Next</button> : <FormButtons busy={busy} onCancel={() => setEditing(undefined)} />}
+                {memberStep < totalMemberSteps ? <button type="button" className="btn primary" disabled={!memberStepValid} onClick={() => setMemberStep((step) => step + 1)}>Next</button> : <FormButtons busy={busy} onCancel={() => setEditing(undefined)} />}
               </div>
             </div>
           </div>
