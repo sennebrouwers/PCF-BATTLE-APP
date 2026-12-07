@@ -6705,7 +6705,7 @@ function TeamPaymentsSimple({
     depositAmount = Number(pricing.deposit || deposit?.total_amount || 0),
     balanceAmount = Number(pricing.balance || balance?.total_amount || 0),
     depositComplete = depositPaid >= depositAmount && depositAmount > 0,
-    balanceComplete = balanceAmount > 0 && balancePaid >= balanceAmount,
+    balanceComplete = balanceAmount === 0 || balancePaid >= balanceAmount,
     dueDate = deposit?.due_at || null,
     finalDueDate =
       balance?.due_at ||
@@ -6715,24 +6715,9 @@ function TeamPaymentsSimple({
         date.setDate(date.getDate() + days);
         return date.toISOString().slice(0, 10);
       })();
-  const bankTransferDetails = (
-    invoiceNumber: string | null | undefined,
-    fallbackReference: string,
-  ) =>
-    settings.iban ? (
-      <dl>
-        <dt>Account holder</dt>
-        <dd>{settings.legal_name || "Team Belgium Powerchair Hockey VZW"}</dd>
-        <dt>Bank name</dt>
-        <dd>{settings.bank_name || "—"}</dd>
-        <dt>IBAN</dt>
-        <dd>{settings.iban}</dd>
-        <dt>BIC</dt>
-        <dd>{settings.bic || "—"}</dd>
-        <dt>Reference</dt>
-        <dd>{invoiceNumber || fallbackReference}</dd>
-      </dl>
-    ) : null;
+  const totalAmount = Number(pricing.total || depositAmount + balanceAmount),
+    totalPaid = depositPaid + balancePaid,
+    outstandingTotal = Math.max(0, totalAmount - totalPaid);
   const paymentOpen = status === "approved_payment_open" && Boolean(deposit);
   const phase = !paymentOpen
     ? status === "awaiting_admin"
@@ -6745,32 +6730,95 @@ function TeamPaymentsSimple({
       : balanceComplete
         ? "complete"
         : "balance";
+  const copyPaymentDetail = async (value: string, label: string) => {
+    try {
+      if (!navigator.clipboard?.writeText)
+        throw new Error("Clipboard access is unavailable");
+      await navigator.clipboard.writeText(value);
+      toast.success(label + " copied");
+    } catch {
+      toast.error("Could not copy " + label.toLowerCase());
+    }
+  };
+  const bankTransferDetails = (
+    invoiceNumber: string | null | undefined,
+    fallbackReference: string,
+  ) => {
+    if (!settings.iban)
+      return (
+        <p className="team-payment-muted">
+          Bank transfer details are currently unavailable. Please contact PCF
+          BATTLE.
+        </p>
+      );
+    const reference = invoiceNumber || fallbackReference;
+    return (
+      <>
+        <dl>
+          <dt>Account holder</dt>
+          <dd>{settings.legal_name || "Team Belgium Powerchair Hockey VZW"}</dd>
+          <dt>Bank name</dt>
+          <dd>{settings.bank_name || "—"}</dd>
+          <dt>IBAN</dt>
+          <dd>{settings.iban}</dd>
+          <dt>BIC</dt>
+          <dd>{settings.bic || "—"}</dd>
+          <dt>Reference</dt>
+          <dd>{reference}</dd>
+        </dl>
+        <div className="payment-copy-actions">
+          <button
+            className="payment-copy-button"
+            type="button"
+            onClick={() => void copyPaymentDetail(settings.iban, "IBAN")}
+          >
+            Copy IBAN
+          </button>
+          <button
+            className="payment-copy-button"
+            type="button"
+            onClick={() => void copyPaymentDetail(reference, "Reference")}
+          >
+            Copy reference
+          </button>
+        </div>
+      </>
+    );
+  };
   const step = (
     key: string,
     label: string,
     detail: string,
     state: "done" | "current" | "locked",
   ) => (
-    <div className={`payment-step ${state}`}>
+    <div className={"payment-step " + state}>
       <span className="payment-step-marker">
         {state === "done" ? "✓" : key}
       </span>
       <div>
-        <b>{label === "Admin approval" ? "Registration Review" : label}</b>
+        <b>{label}</b>
         <small>{detail}</small>
       </div>
     </div>
   );
+  const confirmationState =
+    status === "approved_payment_open" ? "done" : "current";
+  const confirmationDetail =
+    status === "approved_payment_open"
+      ? "Approved"
+      : status === "awaiting_admin"
+        ? "Submitted and awaiting PCF BATTLE approval"
+        : "Review and submit your team confirmation";
   return (
     <section className="team-payments-simple">
       <div className="team-payment-hero">
         <div>
           <span className="eyebrow">PCF BATTLE payment</span>
           <h2>Your payment plan</h2>
-          <p>Follow the steps below. Your next action is always highlighted.</p>
+          <p>Three milestones: team confirmation, deposit, and balance.</p>
         </div>
         <span
-          className={`status-pill ${phase === "complete" ? "confirmed" : phase === "review" || phase === "payment_setup" ? "pending" : "confirmed"}`}
+          className={"status-pill " + (phase === "complete" ? "confirmed" : "pending")}
         >
           {phase === "complete"
             ? "Completed"
@@ -6786,34 +6834,11 @@ function TeamPaymentsSimple({
         </span>
       </div>
       <div className="payment-progress" aria-label="Payment progress">
-        {step(
-          "1",
-          "Review",
-          "Check your tournament information",
-          status !== "information_incomplete" ? "done" : "current",
-        )}
+        {step("1", "Team confirmation", confirmationDetail, confirmationState)}
         {step(
           "2",
-          "Confirm",
-          "Tell us everything is correct",
-          status === "awaiting_admin" || status === "approved_payment_open"
-            ? "done"
-            : "current",
-        )}
-        {step(
-          "3",
-          "Admin approval",
-          "PCF BATTLE verifies the costs",
-          status === "approved_payment_open"
-            ? "done"
-            : status === "awaiting_admin"
-              ? "current"
-              : "locked",
-        )}
-        {step(
-          "4",
-          "Deposit",
-          fmtMoney(depositAmount),
+          "30% deposit",
+          fmtMoney(depositAmount) + " · due " + fmtDate(dueDate),
           phase === "deposit"
             ? "current"
             : phase === "balance" || phase === "complete"
@@ -6821,20 +6846,14 @@ function TeamPaymentsSimple({
               : "locked",
         )}
         {step(
-          "5",
-          "Remaining balance",
-          fmtMoney(balanceAmount),
+          "3",
+          "70% balance",
+          fmtMoney(balanceAmount) + " · due " + fmtDate(finalDueDate),
           phase === "balance"
             ? "current"
             : phase === "complete"
               ? "done"
               : "locked",
-        )}
-        {step(
-          "6",
-          "Completed",
-          "All payments received",
-          phase === "complete" ? "done" : "locked",
         )}
       </div>
       {!paymentOpen ? (
@@ -6848,7 +6867,7 @@ function TeamPaymentsSimple({
           </h3>
           <p>
             {status === "awaiting_admin"
-              ? "Payment will open as soon as PCF BATTLE approves the submitted costs."
+              ? "Once approved, your team can continue to the Payments section."
               : status === "approved_payment_open"
                 ? "Your costs are approved. PCF BATTLE is preparing the deposit payment request."
                 : "Complete the Review & confirm step first. No payment is available until Admin has approved your submission."}
@@ -6856,45 +6875,53 @@ function TeamPaymentsSimple({
         </div>
       ) : (
         <>
-          <div className="team-payment-total">
-            <span>Approved participation cost</span>
-            <strong>{fmtMoney(pricing.total || 0)}</strong>
-            <small>
-              {approval.members?.length || 0} delegation members ·{" "}
-              {fmtMoney(pricing.unitPrice || 0)} per person ·{" "}
-              {pricing.singleRoomCount || 0} single-room supplement(s)
-            </small>
-          </div>
-          <div className="team-payment-breakdown">
+          <div className="team-payment-breakdown payment-summary">
             <article>
-              <small>Participation fee</small>
-              <b>{fmtMoney(pricing.participantSubtotal || 0)}</b>
+              <small>Approved total</small>
+              <b>{fmtMoney(totalAmount)}</b>
               <span>
-                {approval.members?.length || 0} ×{" "}
-                {fmtMoney(pricing.unitPrice || 0)}
+                {approval.members?.length || 0} delegation members ·{" "}
+                {fmtMoney(pricing.unitPrice || 0)} per person
               </span>
-            </article>
-            <article>
-              <small>Single-room supplements</small>
-              <b>{fmtMoney(pricing.accommodationSupplement || 0)}</b>
-              <span>{pricing.singleRoomCount || 0} room(s)</span>
+              {Number(pricing.singleRoomCount || 0) > 0 && (
+                <span>
+                  {pricing.singleRoomCount} single-room supplement(s)
+                </span>
+              )}
             </article>
             <article>
               <small>Total paid</small>
-              <b>{fmtMoney(depositPaid)}</b>
-              <span>Recorded by PCF BATTLE</span>
+              <b>{fmtMoney(totalPaid)}</b>
+              <span>Across the deposit and balance</span>
+            </article>
+            <article>
+              <small>Still due</small>
+              <b>{fmtMoney(outstandingTotal)}</b>
+              <span>Remaining amount</span>
             </article>
           </div>
+          <details className="payment-cost-breakdown">
+            <summary>View cost breakdown</summary>
+            <div className="payment-cost-breakdown-content">
+              <span>
+                Participation fee <b>{fmtMoney(pricing.participantSubtotal || 0)}</b>
+              </span>
+              <span>
+                Single-room supplements{" "}
+                <b>{fmtMoney(pricing.accommodationSupplement || 0)}</b>
+              </span>
+            </div>
+          </details>
           <section
-            className={`team-payment-card payment-stage-card ${phase === "deposit" ? "current" : depositComplete ? "completed" : ""}`}
+            className={"team-payment-card payment-stage-card " + (phase === "deposit" ? "current" : depositComplete ? "completed" : "")}
           >
             <div className="team-payment-card-head">
               <div>
-                <span className="eyebrow">Step 4</span>
-                <h3>Deposit</h3>
+                <span className="eyebrow">Milestone 2</span>
+                <h3>30% deposit</h3>
               </div>
               <span
-                className={`status-pill ${depositComplete ? "confirmed" : "pending"}`}
+                className={"status-pill " + (depositComplete ? "confirmed" : "pending")}
               >
                 {depositComplete
                   ? "Paid"
@@ -6923,23 +6950,23 @@ function TeamPaymentsSimple({
               <div className="bank-transfer-box">
                 <h4>How to pay the deposit</h4>
                 <p>
-                  Choose your preferred payment method. Online payment can be
-                  connected later; bank transfer details are shown below.
+                  Transfer the 30% deposit using the details below. Include the
+                  invoice reference with your payment.
                 </p>
                 {bankTransferDetails(deposit?.invoice_number, "PCF-BATTLE-DEPOSIT")}
               </div>
             )}
           </section>
           <section
-            className={`team-payment-card payment-stage-card ${phase === "balance" ? "current" : balanceComplete ? "completed" : "locked"}`}
+            className={"team-payment-card payment-stage-card " + (phase === "balance" ? "current" : balanceComplete ? "completed" : !depositComplete ? "locked" : "")}
           >
             <div className="team-payment-card-head">
               <div>
-                <span className="eyebrow">Step 5</span>
-                <h3>Remaining balance</h3>
+                <span className="eyebrow">Milestone 3</span>
+                <h3>70% balance</h3>
               </div>
               <span
-                className={`status-pill ${balanceComplete ? "confirmed" : depositComplete ? "pending" : "pending"}`}
+                className={"status-pill " + (balanceComplete ? "confirmed" : "pending")}
               >
                 {balanceComplete
                   ? "Paid"
@@ -6966,14 +6993,20 @@ function TeamPaymentsSimple({
                 <b>{fmtMoney(Math.max(0, balanceAmount - balancePaid))}</b>
               </span>
             </div>
-            {depositComplete && balance && !balanceComplete && balanceAmount > 0 && (
+            {!depositComplete && balanceAmount > 0 && (
+              <p className="team-payment-muted balance-lock-note">
+                The 70% balance payment becomes available once PCF BATTLE has
+                recorded your 30% deposit.
+              </p>
+            )}
+            {depositComplete && !balanceComplete && balanceAmount > 0 && (
               <div className="bank-transfer-box">
-                <h4>How to pay the remaining balance</h4>
+                <h4>How to pay the 70% balance</h4>
                 <p>
-                  Your 30% deposit has been paid. Transfer the remaining 70% to
-                  the account below and include the invoice reference.
+                  Your 30% deposit is recorded. Transfer the remaining balance
+                  to the account below and include this payment reference.
                 </p>
-                {bankTransferDetails(balance.invoice_number, "PCF-BATTLE-BALANCE")}
+                {bankTransferDetails(balance?.invoice_number, "PCF-BATTLE-BALANCE")}
               </div>
             )}
           </section>
@@ -6982,7 +7015,6 @@ function TeamPaymentsSimple({
     </section>
   );
 }
-
 function Payments({ refresh }: { refresh: number }) {
   const payments = useData("/payments", refresh),
     teams = useData("/teams", refresh),
