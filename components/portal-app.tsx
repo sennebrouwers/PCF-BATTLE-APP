@@ -360,6 +360,35 @@ const fmtDate = (s: unknown) =>
     : "—";
 const matchStamp = (match: Row) =>
   `${match.match_date || "9999-12-31"}T${match.start_time || "23:59"}`;
+function getInvoiceBalances(finance: Row | undefined) {
+  const paidByInvoice = new Map<string, number>();
+  for (const payment of Array.isArray(finance?.payments) ? finance.payments : []) {
+    const invoiceId = String(payment.invoice_id || "");
+    if (invoiceId) paidByInvoice.set(invoiceId, (paidByInvoice.get(invoiceId) || 0) + Number(payment.amount || 0));
+  }
+  return (Array.isArray(finance?.invoices) ? finance.invoices : [])
+    .filter((invoice: Row) => invoice.status !== "cancelled")
+    .map((invoice: Row) => {
+      const paid = paidByInvoice.get(String(invoice.id)) || 0;
+      return { ...invoice, paid, remaining: Math.max(0, Number(invoice.total_amount || 0) - paid) };
+    });
+}
+function isInvoiceOverdue(invoice: Row) {
+  const dueDate = String(invoice.due_at || "").slice(0, 10);
+  const today = new Date();
+  const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+  return dueDate.length === 10 && dueDate < todayKey && Number(invoice.remaining || 0) > 0.009;
+}
+function humanizeAuditAction(value: unknown) {
+  const words = String(value || "").replaceAll("_", " ").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return "updated";
+  const verbs: Record<string, string> = { create: "created", update: "updated", delete: "deleted", approve: "approved", select: "selected", send: "sent", reset: "reset" };
+  words[0] = verbs[words[0]] || words[0];
+  return words.join(" ");
+}
+function humanizeAuditEntity(value: unknown) {
+  return String(value || "record").replaceAll("_", " ").replace(/\s+/g, " ").trim().toLowerCase();
+}
 const sortMatches = (a: Row, b: Row) =>
   matchStamp(a).localeCompare(matchStamp(b));
 
@@ -1317,7 +1346,7 @@ function Admin({
   onOpenGameControl: () => void;
   onNavigate: (page: string) => void;
 }) {
-  if (active === "dashboard") return <Dashboard refresh={refresh} />;
+  if (active === "dashboard") return <Dashboard refresh={refresh} onNavigate={onNavigate} />;
   if (active === "operations")
     return (
       <OperationsHub refresh={refresh} onOpenGameControl={onOpenGameControl} />
@@ -2162,118 +2191,134 @@ function TeamReview({
   );
 }
 
-function Dashboard({ refresh }: { refresh: number }) {
+function Dashboard({
+  refresh,
+  onNavigate,
+}: {
+  refresh: number;
+  onNavigate: (page: string) => void;
+}) {
   const stats = useData<Row>("/stats", refresh),
-    audit = useData("/audit", refresh),
-    matches = useData("/matches", refresh, true),
-    teams = useData("/teams", refresh),
-    payments = useData("/payments", refresh);
-  const s = (stats as any).data;
-  const paymentTotal = payments.data.reduce(
-      (a, p) => a + Number(p.amount || 0),
-      0,
-    ),
-    outstanding = payments.data
-      .filter((p) => p.status !== "paid")
-      .reduce((a, p) => a + Number(p.amount || 0), 0);
-  const live = matches.data.find((m) => m.status === "live");
+    teams = useData<Row[]>("/teams", refresh),
+    finance = useData<Row>("/finance", refresh),
+    onboarding = useData<Row[]>("/team-onboardings", refresh);
+  const invoices = getInvoiceBalances(finance.data as Row);
+  const unpaidInvoices = invoices.filter((invoice: Row) => invoice.remaining > 0.009);
+  const overdueInvoices = unpaidInvoices.filter(isInvoiceOverdue);
+  const outstandingTotal = unpaidInvoices.reduce((sum: number, invoice: Row) => sum + invoice.remaining, 0);
+  const overdueTotal = overdueInvoices.reduce((sum: number, invoice: Row) => sum + invoice.remaining, 0);
+  const nextDue = unpaidInvoices.filter((invoice: Row) => invoice.due_at).sort((a: Row, b: Row) => String(a.due_at).localeCompare(String(b.due_at)))[0];
+  const awaitingReview = teams.data.filter((team: Row) => team.review_status === "awaiting_admin");
+  const readinessRows = onboarding.data || [];
+  const readyCount = readinessRows.filter((item: Row) => Boolean(item.stages?.find((stage: Row) => stage.key === "ready")?.done)).length;
+  const teamNames = awaitingReview.slice(0, 3).map((team: Row) => team.name).join(", ");
+  const extraReviewCount = Math.max(0, awaitingReview.length - 3);
+  const reviewGrammar = awaitingReview.length === 1 ? "team confirmation is" : "team confirmations are";
+  const actionItems = [
+    {
+      id: "review",
+      title: "Registration review",
+      value: teams.loading ? "—" : String(awaitingReview.length),
+      status: teams.loading ? "Loading" : awaitingReview.length ? "Awaiting review" : "Up to date",
+      detail: teams.loading
+        ? "Checking for team confirmations that need approval."
+        : awaitingReview.length
+          ? `${awaitingReview.length} ${reviewGrammar} waiting for approval${teamNames ? `: ${teamNames}` : ""}${extraReviewCount ? ` and ${extraReviewCount} more` : ""}.`
+          : "No team confirmations are waiting for approval.",
+      button: "Open Registration Review",
+      page: "confirmations",
+      icon: ClipboardCheck,
+      tone: awaitingReview.length ? "has-attention" : "is-clear",
+    },
+    {
+      id: "finance",
+      title: "Outstanding invoices",
+      value: finance.loading ? "—" : String(unpaidInvoices.length),
+      status: finance.loading ? "Loading" : overdueInvoices.length ? `${overdueInvoices.length} overdue` : unpaidInvoices.length ? "Payment due" : "Up to date",
+      detail: finance.loading
+        ? "Checking invoice balances and due dates."
+        : overdueInvoices.length
+          ? `${fmtMoney(overdueTotal)} is overdue. ${fmtMoney(outstandingTotal)} remains outstanding in total.`
+          : unpaidInvoices.length
+            ? `${fmtMoney(outstandingTotal)} remains outstanding${nextDue ? ` · next due ${fmtDate(nextDue.due_at)}` : ""}.`
+            : "All issued invoices are paid.",
+      button: "Open Finance",
+      page: "costs",
+      icon: CircleDollarSign,
+      tone: overdueInvoices.length ? "has-attention" : unpaidInvoices.length ? "is-progress" : "is-clear",
+    },
+    {
+      id: "readiness",
+      title: "Tournament readiness",
+      value: onboarding.loading ? "—" : `${readyCount}/${readinessRows.length}`,
+      status: onboarding.loading ? "Loading" : readinessRows.length > 0 && readyCount === readinessRows.length ? "All teams ready" : "Preparation in progress",
+      detail: onboarding.loading
+        ? "Checking each team's onboarding stages."
+        : readinessRows.length
+          ? `${readyCount} of ${readinessRows.length} teams are tournament-ready. Final preparation is due 1 April 2027.`
+          : "No team onboarding records are available.",
+      button: "Review team readiness",
+      page: "operations",
+      icon: Shield,
+      tone: readyCount < readinessRows.length ? "is-progress" : "is-clear",
+    },
+  ] as const;
+  const summary = [
+    ["Teams in portal", stats.loading ? "—" : stats.data?.teams ?? teams.data.length],
+    ["Total rooms", stats.loading ? "—" : stats.data?.rooms ?? "—"],
+    ["Matches in tournament", stats.loading ? "—" : stats.data?.matches ?? "—"],
+  ];
   return (
-    <>
-      <div className="cards">
-        {[
-          ["Teams", s.teams ?? "—", "registered", Users],
-          ["Matches", s.matches ?? "—", "scheduled and played", Swords],
-          ["Members", s.delegation_members ?? "—", "delegation", Shield],
-          ["Goals", s.goals ?? "—", "finished matches", Trophy],
-          ["Rooms", s.rooms ?? "—", "available", Hotel],
-          [
-            "Outstanding",
-            fmtMoney(outstanding),
-            `of ${fmtMoney(paymentTotal)}`,
-            CircleDollarSign,
-          ],
-        ].map(([l, v, sub, Icon]: any) => (
-          <article key={l}>
-            <span>
-              <Icon />
-            </span>
-            <div>
-              <small>{l}</small>
-              <b>{v}</b>
-              <em>{sub}</em>
-            </div>
-          </article>
-        ))}
-      </div>
-      <div className="dashgrid">
-        <section className="panel">
-          <div className="panelhead">
-            <h3>Live match</h3>
-          </div>
-          {live ? (
-            <MatchCard
-              match={live}
-              teams={teams.data}
-              editable
-              onChanged={matches.load}
-            />
-          ) : (
-            <Empty text="No match is live" />
-          )}
-        </section>
-        <section className="panel">
-          <div className="panelhead">
-            <div>
-              <h3>Recent activity</h3>
-              <small>Latest changes across the tournament</small>
-            </div>
-          </div>
-          {audit.data.slice(0, 6).map((a) => (
-            <div className="activity" key={a.id}>
-              <i />
-              <span>
-                {a.action.replaceAll("_", " ")} · {a.entity_type}
-                <small>
-                  {a.actor_name} · {fmtDate(a.created_at)}
-                </small>
-              </span>
-            </div>
-          ))}
-          {!audit.data.length && <Empty text="No activity recorded yet" />}
-        </section>
-      </div>
-      <section className="panel dashboard-next">
+    <div className="admin-dashboard">
+      <section className="panel dashboard-next-actions">
         <div className="panelhead">
           <div>
-            <h3>Next matches</h3>
-            <small>Keep the next three fixtures close at hand</small>
+            <h3>Next actions</h3>
+            <small>Start with approvals, payment follow-up and team readiness.</small>
           </div>
         </div>
-        {matches.data
-          .filter((m: Row) => m.status !== "finished")
-          .sort(sortMatches)
-          .slice(0, 3)
-          .map((m: Row) => (
-            <div className="next-match" key={m.id}>
-              <span>
-                <b>{m.start_time || "TBD"}</b>
-                <small>
-                  {m.match_date ? `${fmtDate(m.match_date)} · ` : ""}
-                  {m.court || "Court TBD"}
-                </small>
-              </span>
-              <strong>
-                {teamName(teams.data, m.home_team_id)} <i>vs</i>{" "}
-                {teamName(teams.data, m.away_team_id)}
-              </strong>
-              <Badge>{m.status}</Badge>
-            </div>
-          ))}
-        {!matches.data.filter((m: Row) => m.status !== "finished").length && (
-          <Empty text="No upcoming matches" />
-        )}
+        <div className="dashboard-action-grid">
+          {actionItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <article
+                className={`dashboard-action-card ${item.tone}`}
+                key={item.id}
+              >
+                <span className="dashboard-action-icon"><Icon aria-hidden="true" /></span>
+                <div className="dashboard-action-content">
+                  <span className="dashboard-action-status">{item.status}</span>
+                  <h4>{item.title}</h4>
+                  <p>{item.detail}</p>
+                </div>
+                <div className="dashboard-action-controls">
+                  <strong>{item.value}</strong>
+                  <button className="btn secondary" type="button" onClick={() => onNavigate(item.page)}>
+                    {item.button}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </section>
-    </>
+      <section className="panel dashboard-snapshot">
+        <div className="panelhead">
+          <div>
+            <h3>Tournament snapshot</h3>
+            <small>Match control and the day timeline are in Operations.</small>
+          </div>
+        </div>
+        <div className="dashboard-snapshot-grid">
+          {summary.map(([label, value]) => (
+            <article key={label}>
+              <small>{label}</small>
+              <strong>{value}</strong>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -2286,9 +2331,8 @@ function OperationsHub({
 }) {
   const matches = useData("/matches", refresh, true),
     teams = useData("/teams", refresh),
-    members = useData("/delegation", refresh),
-    rooms = useData("/rooms", refresh),
-    payments = useData("/payments", refresh),
+    finance = useData<Row>("/finance", refresh),
+    onboarding = useData<Row[]>("/team-onboardings", refresh),
     audit = useData("/audit", refresh),
     checks = useData<HealthCheck>("/tournament-checks", refresh),
     [focusMode, setFocusMode] = useState(false),
@@ -2296,44 +2340,29 @@ function OperationsHub({
     scheduled = [...matches.data]
       .filter((m: Row) => m.status !== "finished")
       .sort(sortMatches),
-    teamChecks = teams.data.map((team: Row) => {
-      const delegation = members.data.filter((m: Row) => m.team_id === team.id),
-        players = delegation.filter((m: Row) => m.role === "PLAYER"),
-        assignedRooms = rooms.data.filter((r: Row) => r.team_id === team.id),
-        invoice = payments.data.filter((p: Row) => p.team_id === team.id),
-        missing = [
-          !team.logo && "logo",
-          !team.team_photo && "team photo",
-          !team.contact_person && "contact",
-          players.length === 0 && "players",
-          delegation.length === 0 && "delegation",
-          assignedRooms.length === 0 && "rooms",
-          invoice.length === 0 && "payment record",
-          delegation.some((member: Row) => !member.privacy_consent) &&
-            "privacy consent",
-          delegation.some(
-            (member: Row) =>
-              member.member_type === "PLAYER" &&
-              !member.player_role,
-          ) && "player role",
-        ].filter(Boolean);
-      return { team, delegation, players, assignedRooms, invoice, missing };
-    }),
+    invoiceRows = getInvoiceBalances(finance.data as Row),
+    outstandingInvoices = invoiceRows.filter((invoice: Row) => invoice.remaining > 0.009),
+    overdueInvoices = outstandingInvoices.filter(isInvoiceOverdue),
+    teamChecks = (onboarding.data || []).map((status: Row) => ({
+      team: status.team,
+      status,
+      ready: Boolean(status.stages?.find((stage: Row) => stage.key === "ready")?.done),
+    })),
     alerts = [
       ...(checks.data?.issues || []),
+      ...teams.data
+        .filter((team: Row) => team.review_status === "awaiting_admin")
+        .map((team: Row) => `${team.name}: registration review awaiting approval`),
       ...teamChecks
-        .filter((x: any) => x.missing.length)
-        .map((x: any) => `${x.team.name}: ${x.missing.join(", ")}`),
+        .filter((item: Row) => item.status.current === "Final preparation" && !item.ready)
+        .map((item: Row) => `${item.team.name}: final preparation due 1 April 2027`),
       ...matches.data
-        .filter((m: Row) => (m.referee_ids || []).length !== 2)
-        .map((m: Row) => `${m.start_time || "TBD"}: match needs two referees`),
-      ...payments.data
-        .filter((p: Row) => p.status === "overdue")
-        .map((p: Row) => `${p.team_name || "Team"}: payment overdue`),
+        .filter((match: Row) => match.status !== "finished" && (match.referee_ids || []).length !== 2)
+        .map((match: Row) => `${match.start_time || "TBD"}: match needs two referees`),
+      ...overdueInvoices
+        .map((invoice: Row) => `${invoice.team_name || "Team"}: invoice ${invoice.invoice_number || ""} overdue (${fmtMoney(invoice.remaining)})`),
     ],
-    due = payments.data
-      .filter((p: Row) => p.status !== "paid")
-      .reduce((sum: number, p: Row) => sum + Number(p.amount || 0), 0);
+    due = outstandingInvoices.reduce((sum: number, invoice: Row) => sum + invoice.remaining, 0);
   useEffect(() => {
     try {
       setFocusMode(
@@ -2403,14 +2432,13 @@ function OperationsHub({
           <b>{alerts.length}</b>
         </article>
         <article>
-          <small>Outstanding</small>
+          <small>Outstanding invoices</small>
           <b>{fmtMoney(due)}</b>
         </article>
         <article>
-          <small>Teams ready</small>
+          <small>Tournament-ready teams</small>
           <b>
-            {teamChecks.filter((x: any) => !x.missing.length).length}/
-            {teams.data.length}
+            {onboarding.loading ? "—" : `${teamChecks.filter((item: Row) => item.ready).length}/${teamChecks.length}`}
           </b>
         </article>
       </div>
@@ -2486,34 +2514,28 @@ function OperationsHub({
           <div>
             <h3>Team readiness</h3>
             <small>
-              Registration, selection, accommodation and finance in one view
+              Track each team's current onboarding stage and tournament-ready status.
             </small>
           </div>
         </div>
         <div className="readiness-grid">
-          {teamChecks.map((item: any) => {
-            const complete = 8 - item.missing.length;
-            return (
-              <article key={item.team.id}>
-                <TeamMark team={item.team} />
-                <span>
-                  <b>{item.team.name}</b>
-                  <small>
-                    {item.players.length} players · {item.delegation.length}{" "}
-                    members · {item.assignedRooms.length} rooms
-                  </small>
-                  <em>
-                    {item.missing.length
-                      ? `Missing: ${item.missing.join(", ")}`
-                      : "Ready"}
-                  </em>
-                </span>
-                <strong>
-                  {Math.max(0, Math.round((complete / 8) * 100))}%
-                </strong>
-              </article>
-            );
-          })}
+          {teamChecks.length ? teamChecks.map((item: Row) => (
+            <article key={item.team.id} className={item.ready ? "team-readiness-ready" : "team-readiness-incomplete"}>
+              <TeamMark team={item.team} />
+              <span>
+                <b>{item.team.name}</b>
+                <small>
+                  {item.status.review?.members || 0} members · {item.status.review?.issues || 0} setup issues · {item.status.review?.unassigned || 0} without a room · {item.status.review?.needsMissing || 0} with incomplete needs{item.status.review?.emergencyContactMissing ? " · emergency contact missing" : ""}
+                </small>
+                <em>
+                  {item.ready
+                    ? "All onboarding steps complete"
+                    : `${item.status.current || "In progress"} · ${item.status.action || "Review team progress"}`}
+                </em>
+              </span>
+              <strong>{item.ready ? "Ready" : "In progress"}</strong>
+            </article>
+          )) : <Empty text={onboarding.loading ? "Loading team readiness" : "No teams to display"} />}
         </div>
       </section>
       <section className="panel">
@@ -2527,9 +2549,9 @@ function OperationsHub({
           <div className="activity" key={entry.id}>
             <i />
             <span>
-              {entry.action.replaceAll("_", " ")} · {entry.entity_type}
+              {entry.actor_name || "Admin"} {humanizeAuditAction(entry.action)}
               <small>
-                {entry.actor_name} · {fmtDate(entry.created_at)}
+                {humanizeAuditEntity(entry.entity_type)} · {fmtDate(entry.created_at)}
               </small>
             </span>
           </div>
