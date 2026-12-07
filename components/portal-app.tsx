@@ -2505,7 +2505,7 @@ function OperationsHub({
           <div>
             <h3>Team readiness</h3>
             <small>
-              Registration, selection, accommodation and finance in one view
+              Track each team's current onboarding stage and tournament-ready status.
             </small>
           </div>
         </div>
@@ -2516,7 +2516,7 @@ function OperationsHub({
               <span>
                 <b>{item.team.name}</b>
                 <small>
-                  {item.status.review?.members || 0} members · {item.status.review?.unassigned || 0} without a room
+                  {item.status.review?.members || 0} members · {item.status.review?.unassigned || 0} without a room · {item.status.review?.needsMissing || 0} with missing needs{item.status.review?.emergencyContactMissing ? " · emergency contact missing" : ""}
                 </small>
                 <em>
                   {item.ready
