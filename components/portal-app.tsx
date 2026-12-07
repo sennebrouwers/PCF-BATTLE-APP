@@ -1366,13 +1366,7 @@ function Admin({
   if (active === "mvp") return <MvpVoting refresh={refresh} admin />;
   if (active === "rooms") return <RoomsPanelV2 refresh={refresh} admin />;
   if (active === "invites") return <Invites refresh={refresh} />;
-  if (active === "costs")
-    return (
-      <>
-        <AdminFinanceSimple refresh={refresh} />
-        <FinanceSettingsPanel refresh={refresh} />
-      </>
-    );
+  if (active === "costs") return <AdminFinanceSimple refresh={refresh} />;
   if (active === "sponsors") return <SponsorPanel refresh={refresh} />;
   if (active === "links") return <ResourcePanel refresh={refresh} />;
   if (active === "users") return <UsersPanel refresh={refresh} />;
@@ -6911,24 +6905,273 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
     teams = useData<Row[]>("/teams", refresh),
     reviews = useData<Row[]>("/team-reviews", refresh),
     [editing, setEditing] = useState<Row | null>(null),
-    [tab, setTab] = useState<"overview" | "history">("overview");
-  const invoices = (finance.data?.invoices || []).filter((invoice: Row) => invoice.status !== "cancelled"),
+    [tab, setTab] = useState<"accounts" | "invoices" | "payments" | "settings">("accounts"),
+    [accountSearch, setAccountSearch] = useState(""),
+    [accountFilter, setAccountFilter] = useState<"all" | "needs_review" | "overdue" | "due_soon" | "outstanding">("all"),
+    [invoiceSearch, setInvoiceSearch] = useState(""),
+    [invoiceFilter, setInvoiceFilter] = useState<"all" | "outstanding" | "overdue" | "paid">("all"),
+    [invoiceTeamFilter, setInvoiceTeamFilter] = useState("all"),
+    [invoiceTypeFilter, setInvoiceTypeFilter] = useState("all"),
+    [invoiceDateFrom, setInvoiceDateFrom] = useState(""),
+    [invoiceDateTo, setInvoiceDateTo] = useState(""),
+    [paymentSearch, setPaymentSearch] = useState(""),
+    [paymentTeamFilter, setPaymentTeamFilter] = useState("all"),
+    [paymentMethodFilter, setPaymentMethodFilter] = useState("all"),
+    [paymentDateFrom, setPaymentDateFrom] = useState(""),
+    [paymentDateTo, setPaymentDateTo] = useState(""),
+    [busyTeam, setBusyTeam] = useState<string | null>(null);
+
+  const invoices = getInvoiceBalances(finance.data).filter(
+      (invoice: Row) => invoice.status !== "cancelled",
+    ),
     payments = finance.data?.payments || [],
-    invoiced = invoices.reduce(
-      (sum, invoice) => sum + Number(invoice.total_amount || 0),
-      0,
-    ),
-    received = payments.reduce(
-      (sum, payment) => sum + Number(payment.amount || 0),
-      0,
-    ),
-    outstanding = Math.max(0, invoiced - received),
+    today = new Date(),
+    todayKey = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, "0"),
+      String(today.getDate()).padStart(2, "0"),
+    ].join("-"),
+    dueSoonDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 60),
+    dueSoonKey = [
+      dueSoonDate.getFullYear(),
+      String(dueSoonDate.getMonth() + 1).padStart(2, "0"),
+      String(dueSoonDate.getDate()).padStart(2, "0"),
+    ].join("-"),
     waiting = reviews.data.filter(
       (team: Row) => team.review_status === "awaiting_admin",
-    ).length,
-    approved = reviews.data.filter(
-      (team: Row) => team.review_status === "approved_payment_open",
     ).length;
+
+  const accountRows = reviews.data.map((review: Row) => {
+    const team =
+        teams.data.find((item: Row) => item.id === review.id) || review,
+      teamInvoices = invoices.filter(
+        (invoice: Row) => invoice.team_id === review.id,
+      ),
+      deposit = teamInvoices.find(
+        (invoice: Row) => invoice.invoice_type === "DEPOSIT",
+      ),
+      balance = teamInvoices.find(
+        (invoice: Row) => invoice.invoice_type === "BALANCE",
+      ),
+      adjustments = teamInvoices.filter((invoice: Row) =>
+        ["ROOM_ADJUSTMENT", "ROOM_CREDIT"].includes(invoice.invoice_type),
+      ),
+      teamPaid = payments
+        .filter((payment: Row) =>
+          teamInvoices.some((invoice: Row) => invoice.id === payment.invoice_id),
+        )
+        .reduce(
+          (sum: number, payment: Row) => sum + Number(payment.amount || 0),
+          0,
+        ),
+      netInvoiceTotal = teamInvoices.reduce(
+        (sum: number, invoice: Row) =>
+          sum + Number(invoice.total_amount || 0),
+        0,
+      ),
+      accountOutstanding = Math.max(0, netInvoiceTotal - teamPaid),
+      overdueInvoices = teamInvoices.filter((invoice: Row) =>
+        isInvoiceOverdue(invoice),
+      ),
+      dueSoonInvoices = teamInvoices.filter((invoice: Row) => {
+        const dueDate = String(invoice.due_at || "").slice(0, 10);
+        return dueDate >= todayKey && dueDate <= dueSoonKey && invoice.remaining > 0.009;
+      }),
+      rawOverdue = overdueInvoices.reduce(
+        (sum: number, invoice: Row) => sum + Number(invoice.remaining || 0),
+        0,
+      ),
+      effectiveOverdue = Math.min(accountOutstanding, rawOverdue),
+      rawDueSoon = dueSoonInvoices.reduce(
+        (sum: number, invoice: Row) => sum + Number(invoice.remaining || 0),
+        0,
+      ),
+      effectiveDueSoon = Math.min(
+        Math.max(0, accountOutstanding - effectiveOverdue),
+        rawDueSoon,
+      ),
+      overdueCount = effectiveOverdue > 0.009 ? overdueInvoices.length : 0,
+      dueSoonCount = effectiveDueSoon > 0.009 ? dueSoonInvoices.length : 0,
+      adjustmentNet = adjustments.reduce(
+        (sum: number, invoice: Row) =>
+          sum + Number(invoice.total_amount || 0),
+        0,
+      ),
+      state = review.review_status || "information_incomplete",
+      paymentTarget = [
+        deposit,
+        balance,
+        ...adjustments.filter(
+          (invoice: Row) => Number(invoice.total_amount || 0) > 0,
+        ),
+      ].find(
+        (invoice: Row | undefined) =>
+          invoice && Number(invoice.remaining || 0) > 0.009,
+      ),
+      actionAmount = paymentTarget
+        ? Math.round(
+            Math.min(Number(paymentTarget.remaining || 0), accountOutstanding) *
+              100,
+          ) / 100
+        : 0;
+    let status = "Not submitted";
+    let statusTone = "neutral";
+    if (state === "awaiting_admin") {
+      status = "Needs approval";
+      statusTone = "needs-action";
+    } else if (state === "approved_payment_open") {
+      if (accountOutstanding <= 0.009 && teamInvoices.length) {
+        status = "Paid";
+        statusTone = "paid";
+      } else if (overdueCount > 0) {
+        status = "Overdue";
+        statusTone = "overdue";
+      } else if (accountOutstanding > 0.009) {
+        status = "Payment due";
+        statusTone = "needs-action";
+      } else {
+        status = "Invoice not issued";
+        statusTone = "neutral";
+      }
+    } else if (state === "changes_requested") {
+      status = "Changes requested";
+      statusTone = "neutral";
+    } else if (state !== "information_incomplete") {
+      status = String(state).replaceAll("_", " ");
+      status = status.charAt(0).toUpperCase() + status.slice(1);
+      statusTone = "neutral";
+    }
+    return {
+      review,
+      team,
+      teamInvoices,
+      deposit,
+      balance,
+      adjustments,
+      adjustmentNet,
+      accountOutstanding,
+      effectiveOverdue,
+      effectiveDueSoon,
+      overdueCount,
+      dueSoonCount,
+      paymentTarget,
+      actionAmount,
+      status,
+      statusTone,
+      financialComplete:
+        teamInvoices.length > 0 && accountOutstanding <= 0.009,
+    };
+  });
+
+  const outstanding = accountRows.reduce(
+      (sum: number, account: Row) => sum + account.accountOutstanding,
+      0,
+    ),
+    overdueAmount = accountRows.reduce(
+      (sum: number, account: Row) => sum + account.effectiveOverdue,
+      0,
+    ),
+    dueSoonAmount = accountRows.reduce(
+      (sum: number, account: Row) => sum + account.effectiveDueSoon,
+      0,
+    ),
+    overdueTeamCount = accountRows.filter(
+      (account: Row) => account.effectiveOverdue > 0.009,
+    ).length,
+    dueSoonTeamCount = accountRows.filter(
+      (account: Row) => account.effectiveDueSoon > 0.009,
+    ).length,
+    outstandingTeamCount = accountRows.filter(
+      (account: Row) => account.accountOutstanding > 0.009,
+    ).length;
+
+  const visibleAccounts = accountRows.filter((account: Row) => {
+    const search = accountSearch.trim().toLowerCase();
+    const matchesSearch =
+      !search ||
+      String(account.team.name || account.review.name || "")
+        .toLowerCase()
+        .includes(search);
+    const matchesFilter =
+      accountFilter === "all" ||
+      (accountFilter === "needs_review" &&
+        account.review.review_status === "awaiting_admin") ||
+      (accountFilter === "overdue" && account.overdueCount > 0) ||
+      (accountFilter === "due_soon" && account.dueSoonCount > 0) ||
+      (accountFilter === "outstanding" &&
+        account.accountOutstanding > 0.009);
+    return matchesSearch && matchesFilter;
+  });
+  const visibleInvoices = invoices
+    .filter((invoice: Row) => {
+      const search = invoiceSearch.trim().toLowerCase();
+      const matchesSearch =
+        !search ||
+        [
+          invoice.invoice_number,
+          invoice.team_name,
+          invoice.invoice_type,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(search);
+      const matchesFilter =
+        invoiceFilter === "all" ||
+        (invoiceFilter === "outstanding" && invoice.remaining > 0.009) ||
+        (invoiceFilter === "overdue" && isInvoiceOverdue(invoice)) ||
+        (invoiceFilter === "paid" &&
+          Number(invoice.total_amount || 0) > 0 &&
+          invoice.remaining <= 0.009);
+      const matchesTeam =
+        invoiceTeamFilter === "all" ||
+        String(invoice.team_id) === invoiceTeamFilter;
+      const matchesType =
+        invoiceTypeFilter === "all" ||
+        invoice.invoice_type === invoiceTypeFilter;
+      const dueDate = String(invoice.due_at || "").slice(0, 10);
+      const matchesDate =
+        (!invoiceDateFrom || (dueDate && dueDate >= invoiceDateFrom)) &&
+        (!invoiceDateTo || (dueDate && dueDate <= invoiceDateTo));
+      return matchesSearch && matchesFilter && matchesTeam && matchesType && matchesDate;
+    })
+    .sort((a: Row, b: Row) =>
+      String(a.due_at || "9999-12-31").localeCompare(
+        String(b.due_at || "9999-12-31"),
+      ),
+    );
+  const visiblePayments = payments.filter((payment: Row) => {
+    const teamName =
+      payment.team_name ||
+      teams.data.find((team: Row) => team.id === payment.team_id)?.name ||
+      "";
+    const matchesSearch = [
+      teamName,
+      payment.invoice_number,
+      payment.method,
+      payment.reference,
+      payment.note,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(paymentSearch.trim().toLowerCase());
+    const teamId = String(payment.team_id || "");
+    const method = String(payment.method || "BANK_TRANSFER");
+    const receivedDate = String(payment.received_at || "").slice(0, 10);
+    return (
+      matchesSearch &&
+      (paymentTeamFilter === "all" || teamId === paymentTeamFilter) &&
+      (paymentMethodFilter === "all" || method === paymentMethodFilter) &&
+      (!paymentDateFrom || (receivedDate && receivedDate >= paymentDateFrom)) &&
+      (!paymentDateTo || (receivedDate && receivedDate <= paymentDateTo))
+    );
+  });
+  const teamOptions = teams.data.slice().sort((a: Row, b: Row) =>
+    String(a.name || "").localeCompare(String(b.name || "")),
+  );
+  const paymentMethods = Array.from(
+    new Set(payments.map((payment: Row) => String(payment.method || "BANK_TRANSFER"))),
+  ).sort();
+
   async function record(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     try {
@@ -6941,13 +7184,14 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
           ?.invoice_number ||
         "";
       body.idempotency_key = crypto.randomUUID();
-      setEditing(null);
       await api("/finance/record-payment", {
         method: "POST",
         body: JSON.stringify(body),
       });
+      setEditing(null);
       toast.success("Payment recorded");
       finance.load();
+      reviews.load();
     } catch (error: unknown) {
       toast.error(errorMessage(error));
     }
@@ -6968,372 +7212,23 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
       }
     });
   }, [editing]);
-  async function resetPayments() {
-    const password = window.prompt(
-      "Enter an admin password to reset all payment records",
-    );
-    if (!password) return;
+  async function approveReview(review: Row) {
+    setBusyTeam(review.id);
     try {
-      const result = await api("/finance/reset", {
+      await api("/team-review/admin", {
         method: "POST",
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ team_id: review.id, action: "approve" }),
       });
-      toast.success(
-        `${Number(result.deleted?.invoices || 0) + Number(result.deleted?.financePayments || 0) + Number(result.deleted?.legacyPayments || 0)} payment records reset`,
-      );
+      toast.success("Team confirmation approved and payment opened");
+      reviews.load();
       finance.load();
     } catch (error: unknown) {
       toast.error(errorMessage(error));
+    } finally {
+      setBusyTeam(null);
     }
   }
-  return (
-    <section className="admin-finance-simple">
-      <div className="admin-finance-header">
-        <div>
-          <span className="eyebrow">Finance</span>
-          <h2>Payment journey</h2>
-          <p>
-            Team confirmation → Registration Review → Deposit → Remaining balance → Final preparation → Tournament Ready.
-          </p>
-        </div>
-        <Confirm
-          title="Reset all payment records?"
-          text="This permanently deletes invoices, recorded finance payments and legacy payment records. This cannot be undone."
-          onConfirm={resetPayments}
-        >
-          <button className="btn danger" type="button">
-            Reset payment data
-          </button>
-        </Confirm>
-      </div>
-      <div className="admin-finance-cards">
-        <article>
-          <small>Waiting for Admin review</small>
-          <b>{waiting}</b>
-        </article>
-        <article>
-          <small>Payment opened</small>
-          <b>{approved}</b>
-        </article>
-        <article>
-          <small>Received</small>
-          <b>{fmtMoney(received)}</b>
-        </article>
-        <article>
-          <small>Outstanding</small>
-          <b>{fmtMoney(outstanding)}</b>
-        </article>
-      </div>
-      <div className="admin-finance-tabs">
-        <button
-          className={tab === "overview" ? "active" : ""}
-          onClick={() => setTab("overview")}
-        >
-          Payment journey
-        </button>
-        <button
-          className={tab === "history" ? "active" : ""}
-          onClick={() => setTab("history")}
-        >
-          Payment history
-        </button>
-      </div>
-      {tab === "overview" && (
-        <section className="panel">
-          <div className="panelhead">
-            <div>
-              <h3>Team payment status</h3>
-              <small>
-                Approve submissions and follow each team through the same steps
-                as the Team Portal.
-              </small>
-            </div>
-          </div>
-          <div className="admin-payment-team-list">
-            {reviews.data.map((review: Row) => {
-              const team =
-                  teams.data.find((item: Row) => item.id === review.id) ||
-                  review,
-                rows = invoices.filter(
-                  (invoice) => invoice.team_id === review.id && invoice.status !== "cancelled",
-                ),
-                deposit = rows.find(
-                  (invoice) =>
-                    invoice.invoice_type === "DEPOSIT" &&
-                    invoice.status !== "cancelled",
-                ),
-                balance = rows.find(
-                  (invoice) =>
-                    invoice.invoice_type === "BALANCE" &&
-                    invoice.status !== "cancelled",
-                ),
-                paid = payments
-                  .filter((payment) => payment.invoice_id === deposit?.id)
-                  .reduce(
-                    (sum, payment) => sum + Number(payment.amount || 0),
-                    0,
-                  ),
-                total = Number(deposit?.total_amount || 0),
-                balanceTotal = Number(balance?.total_amount || 0),
-                balancePaid = payments
-                  .filter((payment) => payment.invoice_id === balance?.id)
-                  .reduce(
-                    (sum, payment) => sum + Number(payment.amount || 0),
-                    0,
-                  ),
-                depositComplete = total > 0 && paid >= total,
-                adjustments = rows.filter((invoice) => ["ROOM_ADJUSTMENT", "ROOM_CREDIT"].includes(invoice.invoice_type)),
-                teamPaid = payments.filter((payment) => rows.some((invoice) => invoice.id === payment.invoice_id)).reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
-                netInvoiceTotal = rows.reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0),
-                accountOutstanding = Math.max(0, netInvoiceTotal - teamPaid),
-                balancePaymentOutstanding = Math.min(Math.max(0, balanceTotal - balancePaid), accountOutstanding),
-                financialComplete = rows.length > 0 && teamPaid >= netInvoiceTotal,
-                adjustmentOutstanding = adjustments.some((invoice) => invoice.invoice_type === "ROOM_ADJUSTMENT" && payments.filter((payment) => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) < Number(invoice.total_amount || 0)),
-                state = review.review_status || "information_incomplete",
-                label =
-                  state === "awaiting_admin"
-                    ? "Approve submission"
-                    : state === "approved_payment_open"
-                      ? financialComplete
-                        ? "Completed"
-                        : adjustmentOutstanding
-                          ? "Room adjustment due"
-                          : depositComplete
-                            ? "Remaining balance due"
-                            : total
-                              ? "Deposit due"
-                              : "Payment opened"
-                      : state === "changes_requested"
-                        ? "Changes requested"
-                        : "Not submitted";
-              return (
-                <article
-                  className={`admin-payment-team${financialComplete ? " completed" : ""}`}
-                  key={review.id}
-                >
-                  <div className="admin-payment-team-head">
-                    <TeamMark team={team} />
-                    <div>
-                      <h4>{team.name || review.name}</h4>
-                      <small>{label}</small>
-                    </div>
-                    <Badge>{label}</Badge>
-                  </div>
-                  <div className="admin-payment-mini-progress">
-                    <span
-                      className={
-                        state !== "information_incomplete" ? "done" : "current"
-                      }
-                    >
-                      1 <b>Review</b>
-                    </span>
-                    <span
-                      className={
-                        state === "awaiting_admin" ||
-                        state === "approved_payment_open"
-                          ? "done"
-                          : "current"
-                      }
-                    >
-                      2 <b>Confirm</b>
-                    </span>
-                    <span
-                      className={
-                        state === "approved_payment_open"
-                          ? "done"
-                          : state === "awaiting_admin"
-                            ? "current"
-                            : "locked"
-                      }
-                    >
-                      3 <b>Admin approval</b>
-                    </span>
-                    <span
-                      className={
-                        state === "approved_payment_open"
-                          ? depositComplete
-                            ? "done"
-                            : "current"
-                          : "locked"
-                      }
-                    >
-                      4 <b>Deposit</b>
-                    </span>
-                    <span
-                      className={
-                        state === "approved_payment_open"
-                          ? financialComplete
-                            ? "done"
-                            : depositComplete
-                              ? "current"
-                              : "locked"
-                          : "locked"
-                      }
-                    >
-                      5 <b>Remaining balance</b>
-                    </span>
-                    <span
-                      className={
-                        state === "approved_payment_open" && financialComplete
-                          ? "done"
-                          : "locked"
-                      }
-                    >
-                      6 <b>Completed</b>
-                    </span>
-                  </div>
-                  <div className="admin-payment-team-bottom">
-                    {deposit && (
-                      <span>
-                        <small>Deposit</small>
-                        <b>{fmtMoney(total)}</b>
-                        <em>Paid {fmtMoney(paid)}</em>
-                      </span>
-                    )}
-                    {balance && (
-                      <span className="admin-payment-balance-summary">
-                        <small>Remaining balance</small>
-                        <b>Due date {fmtDate(balance.due_at)}</b>
-                        <em>
-                          Paid {fmtMoney(balancePaid)} · Outstanding {fmtMoney(Math.max(0, balanceTotal - balancePaid))}
-                        </em>
-                      </span>
-                    )}
-                    {adjustments.map((invoice) => {
-                      const adjustmentPaid = payments.filter((payment) => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-                      const credit = invoice.invoice_type === "ROOM_CREDIT" || Number(invoice.total_amount || 0) < 0;
-                      return <span key={invoice.id}>
-                        <small>{credit ? "Rooming credit note" : "Rooming adjustment invoice"} · {invoice.invoice_number}</small>
-                        <b>{fmtMoney(Math.abs(Number(invoice.total_amount || 0)))}</b>
-                        <em>{credit ? (teamPaid > netInvoiceTotal ? "Credit balance — arrange refund or carry forward" : "Reduces the team balance") : financialComplete ? "Settled on the team account" : `Paid ${fmtMoney(adjustmentPaid)} · Outstanding ${fmtMoney(Math.max(0, Number(invoice.total_amount || 0) - adjustmentPaid))}`}</em>
-                      </span>;
-                    })}
-                    {state === "awaiting_admin" && (
-                      <button
-                        className="btn primary"                        onClick={async () => {
-                          try {
-                            await api("/team-review/admin", {
-                              method: "POST",
-                              body: JSON.stringify({
-                                team_id: review.id,
-                                action: "approve",
-                              }),
-                            });
-                            toast.success("Costs approved and payment opened");
-                            reviews.load();
-                            finance.load();
-                          } catch (error: unknown) {
-                            toast.error(errorMessage(error));
-                          }
-                        }}
-                      >
-                        Approve & open payment
-                      </button>
-                    )}
-                    {state === "approved_payment_open" &&
-                      deposit &&
-                      paid < total && (
-                        <button
-                          className="btn"
-                          onClick={() =>
-                            setEditing({
-                              form: "payment",
-                              invoice_id: deposit.id,
-                              outstanding: Math.max(0, total - paid),
-                            })
-                          }
-                        >
-                          Record payment
-                        </button>
-                      )}
-                    {state === "approved_payment_open" &&
-                      depositComplete &&
-                      balance &&
-                      balancePaymentOutstanding > 0 && (
-                        <button
-                          className="btn"
-                          onClick={() =>
-                            setEditing({
-                              form: "payment",
-                              invoice_id: balance.id,
-                              outstanding: balancePaymentOutstanding,
-                            })
-                          }
-                        >
-                          Record balance payment
-                        </button>
-                      )}
-                    {state === "approved_payment_open" && adjustments.filter((invoice) => invoice.invoice_type === "ROOM_ADJUSTMENT" && Number(invoice.total_amount || 0) > 0).map((invoice) => {
-                      const adjustmentPaid = payments.filter((payment) => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-                      const accountOutstanding = Math.max(0, netInvoiceTotal - teamPaid);
-                      const outstanding = Math.min(Math.max(0, Number(invoice.total_amount || 0) - adjustmentPaid), accountOutstanding);
-                      return outstanding > 0 ? <button className="btn" key={invoice.id} onClick={() => setEditing({ form: "payment", invoice_id: invoice.id, outstanding })}>Record room adjustment payment</button> : null;
-                    })}
-                  </div>
-                </article>
-              );
-            })}
-            {!reviews.data.length && <Empty text="No team submissions yet" />}
-          </div>
-        </section>
-      )}
-      {tab === "history" && (
-        <section className="panel">
-          <div className="panelhead">
-            <h3>Payment history</h3>
-          </div>
-          <div className="portal-table">
-            {payments.map((payment) => (
-              <div className="portal-row payment-row" key={payment.id}>
-                <span>
-                  <b>{payment.team_name || payment.invoice_number}</b>
-                  <small>
-                    {payment.method} · {payment.reference || "No reference"}
-                  </small>
-                </span>
-                <b>{fmtMoney(payment.amount)}</b>
-                <span>{fmtDate(payment.received_at)}</span>
-              </div>
-            ))}
-            {!payments.length && <Empty text="No payments recorded" />}
-          </div>
-        </section>
-      )}
-      {editing?.form === "payment" && (
-        <Modal
-          title="Record payment"
-          open
-          onOpenChange={() => setEditing(null)}        >
-          <form className="portal-form" onSubmit={record}>            <input type="hidden" name="invoice_id" value={editing.invoice_id} />
-            <Field
-              label="Amount"              name="amount"
-              type="number"
-              defaultValue={editing.outstanding}
-              required
-            />
-            <Field              label="Method"
-              name="method"
-              children={                <select name="method">
-                  <option value="BANK_TRANSFER">Bank transfer</option>
-                  <option value="ONLINE">Online</option>                  <option value="CASH">Cash</option>
-                </select>
-              }            />
-            <Field label="Payment reference" name="reference" />
-            <Field              label="Date received"
-              name="received_at"
-              type="date"              required
-            />
-            <Field label="Internal note" name="note" />            <FormButtons busy={false} onCancel={() => setEditing(null)} />
-          </form>
-        </Modal>
-      )}
-    </section>
-  );
-}
-
-function FinanceSettingsPanel({ refresh }: { refresh: number }) {
-  const finance = useData<{ settings?: Row }>("/finance", refresh);
-  async function save(e: FormEvent<HTMLFormElement>) {
+  async function saveSettings(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     try {
       await api("/finance/settings", {
@@ -7346,58 +7241,811 @@ function FinanceSettingsPanel({ refresh }: { refresh: number }) {
       toast.error(errorMessage(error));
     }
   }
-  const settings = finance.data?.settings || {};
+  async function resetPayments() {
+    const password = window.prompt(
+      "Enter an admin password to reset all payment records",
+    );
+    if (!password) return;
+    try {
+      const result = await api("/finance/reset", {
+        method: "POST",
+        body: JSON.stringify({ password }),
+      });
+      toast.success(
+        String(
+          Number(result.deleted?.invoices || 0) +
+            Number(result.deleted?.financePayments || 0) +
+            Number(result.deleted?.legacyPayments || 0),
+        ) + " payment records reset",
+      );
+      finance.load();
+      reviews.load();
+    } catch (error: unknown) {
+      toast.error(errorMessage(error));
+    }
+  }
+  function openAccounts(filter: typeof accountFilter) {
+    setTab("accounts");
+    setAccountFilter(filter);
+    setAccountSearch("");
+  }
+  function invoiceTypeLabel(type: string) {
+    const labels: Record<string, string> = {
+      DEPOSIT: String(depositPercentage) + "% deposit",
+      BALANCE: String(balancePercentage) + "% balance",
+      ROOM_ADJUSTMENT: "Room adjustment",
+      ROOM_CREDIT: "Room credit",
+      PARTICIPATION: "Participation",
+    };
+    return labels[type] || String(type || "Invoice").replaceAll("_", " ");
+  }
+  function invoiceStatus(invoice: Row) {
+    if (
+      invoice.invoice_type === "ROOM_CREDIT" ||
+      Number(invoice.total_amount || 0) < 0
+    )
+      return { label: "Credit note", tone: "credit" };
+    if (invoice.remaining <= 0.009)
+      return { label: "Paid", tone: "paid" };
+    if (isInvoiceOverdue(invoice))
+      return { label: "Overdue", tone: "overdue" };
+    return { label: "Outstanding", tone: "needs-action" };
+  }
+  function localToday() {
+    const date = new Date();
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+  }
+
+  const settings = finance.data?.settings || {},
+    depositPercentage = Number(settings.deposit_percentage || 30),
+    balancePercentage = 100 - depositPercentage,
+    unpaidDepositCount = invoices.filter(
+      (invoice: Row) =>
+        invoice.invoice_type === "DEPOSIT" &&
+        !["paid", "cancelled"].includes(invoice.status),
+    ).length,
+    unpaidBalanceCount = invoices.filter(
+      (invoice: Row) =>
+        invoice.invoice_type === "BALANCE" &&
+        !["paid", "cancelled"].includes(invoice.status),
+    ).length;
+
   return (
-    <section className="panel admin-finance-settings">
-      <div className="panelhead">
+    <section className="admin-finance-simple">
+      <div className="admin-finance-header">
         <div>
-          <span className="eyebrow">Finance settings</span>
-          <h3>Bank transfer details</h3>
-          <small>
-            These details are shown to teams in the Team Portal payment
-            instructions.
-          </small>
+          <span className="eyebrow">Administration</span>
+          <h2>Finance</h2>
+          <p>
+            Review team confirmations, track invoices, and record payments.
+          </p>
         </div>
       </div>
-      <form className="portal-form" onSubmit={save}>
-        <Field
-          label="30% deposit due date"
-          name="deposit_due_date"
-          type="date"
-          defaultValue={settings.deposit_due_date || "2027-02-01"}
-          required
-        />
-        <Field
-          label="70% balance due date"
-          name="final_due_date"
-          type="date"
-          defaultValue={settings.final_due_date || "2027-03-01"}
-          required
-        />
-        <p className="form-help wide">
-          These fixed deadlines appear on invoices and in the Team Portal.
-          Changing them updates all unpaid invoices.
-        </p>
-        <Field
-          label="IBAN"
-          name="iban"
-          defaultValue={settings.iban || ""}
-          required
-        />
-        <Field
-          label="Bank name"
-          name="bank_name"
-          defaultValue={settings.bank_name || ""}
-          required
-        />
-        <Field label="BIC" name="bic" defaultValue={settings.bic || ""} />
-        <Field
-          label="Legal organization name"
-          name="legal_name"
-          defaultValue={settings.legal_name || ""}
-        />
-        <FormButtons busy={false} onCancel={() => undefined} />
-      </form>
+
+      <div className="admin-finance-cards">
+        <button
+          type="button"
+          className="admin-finance-stat"
+          onClick={() => openAccounts("needs_review")}
+        >
+          <small>Needs approval</small>
+          <b>{waiting}</b>
+          <span>Team confirmations waiting for review</span>
+        </button>
+        <button
+          type="button"
+          className="admin-finance-stat"
+          onClick={() => openAccounts("overdue")}
+        >
+          <small>Overdue</small>
+          <b>{fmtMoney(overdueAmount)}</b>
+          <span>{overdueTeamCount} team accounts with overdue balances</span>
+        </button>
+        <button
+          type="button"
+          className="admin-finance-stat"
+          onClick={() => openAccounts("due_soon")}
+        >
+          <small>Due within 60 days</small>
+          <b>{fmtMoney(dueSoonAmount)}</b>
+          <span>{dueSoonTeamCount} team accounts coming due</span>
+        </button>
+        <button
+          type="button"
+          className="admin-finance-stat"
+          onClick={() => openAccounts("outstanding")}
+        >
+          <small>Outstanding</small>
+          <b>{fmtMoney(outstanding)}</b>
+          <span>{outstandingTeamCount} team accounts with a balance</span>
+        </button>
+      </div>
+
+      <nav className="admin-finance-tabs" aria-label="Finance views">
+        {([
+          ["accounts", "Team accounts"],
+          ["invoices", "Invoices"],
+          ["payments", "Payment history"],
+          ["settings", "Settings"],
+        ] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={tab === key}
+            className={tab === key ? "active" : ""}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {tab === "accounts" && (
+        <section className="panel admin-finance-view">
+          <div className="panelhead">
+            <div>
+              <h3>Team accounts</h3>
+              <small>
+                Check the next payment action, balances, due dates, and room adjustments by team.
+              </small>
+            </div>
+          </div>
+          <div className="admin-finance-toolbar">
+            <label className="admin-finance-search">
+              <Search size={17} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search team accounts"
+                placeholder="Search teams"
+                value={accountSearch}
+                onChange={(event) => setAccountSearch(event.target.value)}
+              />
+            </label>
+            <label className="admin-finance-filter">
+              <span>Show</span>
+              <select
+                aria-label="Filter team accounts"
+                value={accountFilter}
+                onChange={(event) =>
+                  setAccountFilter(event.target.value as typeof accountFilter)
+                }
+              >
+                <option value="all">All teams</option>
+                <option value="needs_review">Needs approval</option>
+                <option value="overdue">Overdue</option>
+                <option value="due_soon">Due within 60 days</option>
+                <option value="outstanding">Outstanding balance</option>
+              </select>
+            </label>
+          </div>
+          <div className="admin-finance-table-scroll">
+            <table className="admin-finance-table">
+              <caption className="sr-only">
+                Team payment accounts, balances, due dates, and available actions
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Team</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">{depositPercentage}% deposit</th>
+                  <th scope="col">{balancePercentage}% balance</th>
+                  <th scope="col">Room adjustments</th>
+                  <th scope="col">Outstanding</th>
+                  <th scope="col">Next action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleAccounts.map((account: Row) => (
+                  <tr key={account.review.id}>
+                    <td>
+                      <div className="admin-finance-team-cell">
+                        <TeamMark team={account.team} />
+                        <b>{account.team.name || account.review.name}</b>
+                      </div>
+                    </td>
+                    <td>
+                      <span
+                        className={
+                          "admin-finance-status " + account.statusTone
+                        }
+                      >
+                        {account.status}
+                      </span>
+                      {account.overdueCount > 0 && (
+                        <small className="admin-finance-cell-note">
+                          {account.overdueCount} overdue invoice
+                          {account.overdueCount === 1 ? "" : "s"}
+                        </small>
+                      )}
+                    </td>
+                    <td>
+                      {account.deposit ? (
+                        <>
+                          <b>
+                            {fmtMoney(account.deposit.paid)} /{" "}
+                            {fmtMoney(account.deposit.total_amount)}
+                          </b>
+                          <small>
+                            Due {fmtDate(account.deposit.due_at)}
+                          </small>
+                        </>
+                      ) : (
+                        <small>No deposit invoice</small>
+                      )}
+                    </td>
+                    <td>
+                      {account.balance ? (
+                        <>
+                          <b>
+                            {fmtMoney(account.balance.paid)} /{" "}
+                            {fmtMoney(account.balance.total_amount)}
+                          </b>
+                          <small>
+                            Due {fmtDate(account.balance.due_at)}
+                          </small>
+                        </>
+                      ) : (
+                        <small>Not issued yet</small>
+                      )}
+                    </td>
+                    <td>
+                      {account.adjustments.length ? (
+                        <>
+                          <b>{fmtMoney(account.adjustmentNet)}</b>
+                          <small>
+                            {account.adjustments.length} invoice
+                            {account.adjustments.length === 1 ? "" : "s"} or credit
+                          </small>
+                        </>
+                      ) : (
+                        <small>None</small>
+                      )}
+                    </td>
+                    <td>
+                      <b>{fmtMoney(account.accountOutstanding)}</b>
+                      <small>
+                        {account.financialComplete
+                          ? "Account settled"
+                          : account.overdueCount
+                            ? "Payment overdue"
+                            : "Still to pay"}
+                      </small>
+                    </td>
+                    <td>
+                      {account.review.review_status === "awaiting_admin" ? (
+                        <button
+                          type="button"
+                          className="btn primary admin-finance-row-action"
+                          disabled={busyTeam === account.review.id}
+                          onClick={() => approveReview(account.review)}
+                        >
+                          {busyTeam === account.review.id
+                            ? "Approving…"
+                            : "Approve & open payment"}
+                        </button>
+                      ) : account.paymentTarget && account.actionAmount > 0.009 ? (
+                        <button
+                          type="button"
+                          className="btn admin-finance-row-action"
+                          onClick={() =>
+                            setEditing({
+                              form: "payment",
+                              invoice_id: account.paymentTarget.id,
+                              outstanding: account.actionAmount,
+                            })
+                          }
+                        >
+                          Record payment
+                        </button>
+                      ) : (
+                        <span className="admin-finance-no-action">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {!visibleAccounts.length && (
+                  <tr>
+                    <td colSpan={7}>
+                      <p className="admin-finance-empty">
+                        {accountRows.length
+                          ? "No teams match this search or filter."
+                          : "No team confirmations have been submitted yet."}
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {tab === "invoices" && (
+        <section className="panel admin-finance-view">
+          <div className="panelhead">
+            <div>
+              <h3>Invoices and credit notes</h3>
+              <small>Search the full invoice list and see paid and unpaid balances.</small>
+            </div>
+          </div>
+          <div className="admin-finance-toolbar">
+            <label className="admin-finance-search">
+              <Search size={17} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search invoices"
+                placeholder="Search teams or invoice numbers"
+                value={invoiceSearch}
+                onChange={(event) => setInvoiceSearch(event.target.value)}
+              />
+            </label>
+            <label className="admin-finance-filter">
+              <span>Status</span>
+              <select
+                aria-label="Filter invoices by status"
+                value={invoiceFilter}
+                onChange={(event) =>
+                  setInvoiceFilter(event.target.value as typeof invoiceFilter)
+                }
+              >
+                <option value="all">All invoices</option>
+                <option value="outstanding">Outstanding</option>
+                <option value="overdue">Overdue</option>
+                <option value="paid">Paid</option>
+              </select>
+            </label>
+            <label className="admin-finance-filter">
+              <span>Team</span>
+              <select
+                aria-label="Filter invoices by team"
+                value={invoiceTeamFilter}
+                onChange={(event) => setInvoiceTeamFilter(event.target.value)}
+              >
+                <option value="all">All teams</option>
+                {teamOptions.map((team: Row) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="admin-finance-filter">
+              <span>Type</span>
+              <select
+                aria-label="Filter invoices by type"
+                value={invoiceTypeFilter}
+                onChange={(event) => setInvoiceTypeFilter(event.target.value)}
+              >
+                <option value="all">All types</option>
+                <option value="DEPOSIT">{depositPercentage}% deposit</option>
+                <option value="BALANCE">{balancePercentage}% balance</option>
+                <option value="ROOM_ADJUSTMENT">Room adjustment</option>
+                <option value="ROOM_CREDIT">Room credit</option>
+                <option value="PARTICIPATION">Participation</option>
+              </select>
+            </label>
+            <label className="admin-finance-date-filter">
+              <span>Due from</span>
+              <input
+                type="date"
+                aria-label="Invoices due from"
+                value={invoiceDateFrom}
+                onChange={(event) => setInvoiceDateFrom(event.target.value)}
+              />
+            </label>
+            <label className="admin-finance-date-filter">
+              <span>Due to</span>
+              <input
+                type="date"
+                aria-label="Invoices due to"
+                value={invoiceDateTo}
+                onChange={(event) => setInvoiceDateTo(event.target.value)}
+              />
+            </label>
+          </div>
+          <div className="admin-finance-table-scroll">
+            <table className="admin-finance-table admin-finance-invoice-table">
+              <caption className="sr-only">
+                Invoices, credit notes, and outstanding amounts
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Team / invoice</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Due date</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Paid</th>
+                  <th scope="col">Outstanding</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleInvoices.map((invoice: Row) => {
+                  const status = invoiceStatus(invoice),
+                    teamOutstanding =
+                      accountRows.find(
+                        (account: Row) => account.review.id === invoice.team_id,
+                      )?.accountOutstanding ?? invoice.remaining,
+                    recordableAmount =
+                      Math.round(
+                        Math.min(
+                          Number(invoice.remaining || 0),
+                          Number(teamOutstanding || 0),
+                        ) * 100,
+                      ) / 100;
+                  return (
+                    <tr key={invoice.id}>
+                      <td>
+                        <b>{invoice.team_name || "Team"}</b>
+                        <small>{invoice.invoice_number}</small>
+                      </td>
+                      <td>{invoiceTypeLabel(invoice.invoice_type)}</td>
+                      <td>{fmtDate(invoice.due_at)}</td>
+                      <td>{fmtMoney(invoice.total_amount)}</td>
+                      <td>{fmtMoney(invoice.paid)}</td>
+                      <td>
+                        {invoice.invoice_type === "ROOM_CREDIT" ||
+                        Number(invoice.total_amount || 0) < 0
+                          ? "—"
+                          : fmtMoney(invoice.remaining)}
+                      </td>
+                      <td>
+                        <span
+                          className={
+                            "admin-finance-status " + status.tone
+                          }
+                        >
+                          {status.label}
+                        </span>
+                      </td>
+                      <td>
+                        {recordableAmount > 0.009 &&
+                        Number(invoice.total_amount || 0) > 0 ? (
+                          <button
+                            type="button"
+                            className="btn admin-finance-row-action"
+                            onClick={() =>
+                              setEditing({
+                                form: "payment",
+                                invoice_id: invoice.id,
+                                outstanding: recordableAmount,
+                              })
+                            }
+                          >
+                            Record payment
+                          </button>
+                        ) : (
+                          <span className="admin-finance-no-action">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!visibleInvoices.length && (
+                  <tr>
+                    <td colSpan={8}>
+                      <p className="admin-finance-empty">
+                        {invoices.length
+                          ? "No invoices match this search or filter."
+                          : "No invoices have been issued yet."}
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {tab === "payments" && (
+        <section className="panel admin-finance-view">
+          <div className="panelhead">
+            <div>
+              <h3>Payment history</h3>
+              <small>Recorded payments, references, and receipt dates.</small>
+            </div>
+          </div>
+          <div className="admin-finance-toolbar">
+            <label className="admin-finance-search">
+              <Search size={17} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search payment history"
+                placeholder="Search teams, invoices, or references"
+                value={paymentSearch}
+                onChange={(event) => setPaymentSearch(event.target.value)}
+              />
+            </label>
+            <label className="admin-finance-filter">
+              <span>Team</span>
+              <select
+                aria-label="Filter payments by team"
+                value={paymentTeamFilter}
+                onChange={(event) => setPaymentTeamFilter(event.target.value)}
+              >
+                <option value="all">All teams</option>
+                {teamOptions.map((team: Row) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="admin-finance-filter">
+              <span>Method</span>
+              <select
+                aria-label="Filter payments by method"
+                value={paymentMethodFilter}
+                onChange={(event) => setPaymentMethodFilter(event.target.value)}
+              >
+                <option value="all">All methods</option>
+                {paymentMethods.map((method: string) => (
+                  <option key={method} value={method}>
+                    {method.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="admin-finance-date-filter">
+              <span>Received from</span>
+              <input
+                type="date"
+                aria-label="Payments received from"
+                value={paymentDateFrom}
+                onChange={(event) => setPaymentDateFrom(event.target.value)}
+              />
+            </label>
+            <label className="admin-finance-date-filter">
+              <span>Received to</span>
+              <input
+                type="date"
+                aria-label="Payments received to"
+                value={paymentDateTo}
+                onChange={(event) => setPaymentDateTo(event.target.value)}
+              />
+            </label>
+          </div>
+          <div className="admin-finance-table-scroll">
+            <table className="admin-finance-table admin-finance-payment-table">
+              <caption className="sr-only">
+                Recorded payment history
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Received</th>
+                  <th scope="col">Team</th>
+                  <th scope="col">Invoice</th>
+                  <th scope="col">Method</th>
+                  <th scope="col">Reference / note</th>
+                  <th scope="col">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visiblePayments.map((payment: Row) => (
+                  <tr key={payment.id}>
+                    <td>{fmtDate(payment.received_at)}</td>
+                    <td>
+                      {payment.team_name ||
+                        teams.data.find(
+                          (team: Row) => team.id === payment.team_id,
+                        )?.name ||
+                        "Team"}
+                    </td>
+                    <td>{payment.invoice_number || "—"}</td>
+                    <td>{String(payment.method || "—").replaceAll("_", " ")}</td>
+                    <td>
+                      <b>{payment.reference || "No reference"}</b>
+                      {payment.note && <small>{payment.note}</small>}
+                    </td>
+                    <td>
+                      <b>{fmtMoney(payment.amount)}</b>
+                    </td>
+                  </tr>
+                ))}
+                {!visiblePayments.length && (
+                  <tr>
+                    <td colSpan={6}>
+                      <p className="admin-finance-empty">
+                        {payments.length
+                          ? "No payments match this search."
+                          : "No payments have been recorded yet."}
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {tab === "settings" && (
+        <section className="admin-finance-settings-view">
+          <section className="panel">
+            <div className="panelhead">
+              <div>
+                <h3>Finance settings</h3>
+                <small>
+                  Set prices, payment deadlines, invoice details, and bank transfer information.
+                </small>
+              </div>
+            </div>
+            {finance.data?.settings ? (
+              <form
+                key={String(settings.updated_at || "finance-settings")}
+                className="portal-form admin-finance-settings-form"
+                onSubmit={saveSettings}
+              >
+                <input
+                  type="hidden"
+                  name="deposit_due_days"
+                  value={settings.deposit_due_days || 30}
+                />
+                <input
+                  type="hidden"
+                  name="final_due_days"
+                  value={settings.final_due_days || 30}
+                />
+                <Field
+                  label="Price per person"
+                  name="price_per_person"
+                  type="number"
+                  min={0.01}
+                  step={0.01}
+                  defaultValue={settings.price_per_person || 325}
+                  required
+                />
+                <Field
+                  label="Deposit percentage"
+                  name="deposit_percentage"
+                  type="number"
+                  min={1}
+                  max={99}
+                  step={1}
+                  defaultValue={settings.deposit_percentage || 30}
+                  required
+                />
+                <Field
+                  label={String(depositPercentage) + "% deposit due date"}
+                  name="deposit_due_date"
+                  type="date"
+                  defaultValue={settings.deposit_due_date || "2027-02-01"}
+                  required
+                />
+                <Field
+                  label={String(balancePercentage) + "% balance due date"}
+                  name="final_due_date"
+                  type="date"
+                  defaultValue={settings.final_due_date || "2027-03-01"}
+                  required
+                />
+                <p className="form-help wide">
+                  Saving a changed deadline updates all unpaid invoices of that type:
+                  {" "}{unpaidDepositCount} deposit invoice
+                  {unpaidDepositCount === 1 ? "" : "s"} and{" "}
+                  {unpaidBalanceCount} balance invoice
+                  {unpaidBalanceCount === 1 ? "" : "s"} currently unpaid.
+                </p>
+                <Field
+                  label="Legal organization name"
+                  name="legal_name"
+                  defaultValue={settings.legal_name || ""}
+                />
+                <Field
+                  label="Invoice address"
+                  name="address"
+                  defaultValue={settings.address || ""}
+                />
+                <Field
+                  label="VAT number"
+                  name="vat_number"
+                  defaultValue={settings.vat_number || ""}
+                />
+                <Field
+                  label="Finance contact email"
+                  name="email"
+                  type="email"
+                  defaultValue={settings.email || ""}
+                />
+                <Field
+                  label="IBAN"
+                  name="iban"
+                  defaultValue={settings.iban || ""}
+                  required
+                />
+                <Field
+                  label="Bank name"
+                  name="bank_name"
+                  defaultValue={settings.bank_name || ""}
+                  required
+                />
+                <Field
+                  label="BIC"
+                  name="bic"
+                  defaultValue={settings.bic || ""}
+                />
+                <div className="form-actions">
+                  <button type="reset" className="btn">
+                    Reset changes
+                  </button>
+                  <button type="submit" className="btn primary">
+                    Save settings
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <p className="admin-finance-empty">Loading finance settings…</p>
+            )}
+          </section>
+          <section className="panel admin-finance-danger-zone">
+            <div>
+              <h3>Danger zone</h3>
+              <p>
+                Resetting payment data permanently deletes invoices and payment history.
+                This action cannot be undone.
+              </p>
+            </div>
+            <Confirm
+              title="Reset all payment records?"
+              text="This permanently deletes invoices, recorded finance payments and legacy payment records. This cannot be undone."
+              onConfirm={resetPayments}
+            >
+              <button className="btn danger" type="button">
+                Reset payment data
+              </button>
+            </Confirm>
+          </section>
+        </section>
+      )}
+
+      {editing?.form === "payment" && (
+        <Modal
+          title="Record payment"
+          open
+          onOpenChange={() => setEditing(null)}
+        >
+          <form className="portal-form" onSubmit={record}>
+            <input type="hidden" name="invoice_id" value={editing.invoice_id} />
+            <p className="form-help wide">
+              Outstanding amount: {fmtMoney(editing.outstanding)}. You can enter a partial payment.
+            </p>
+            <Field
+              label="Amount received (€)"
+              name="amount"
+              type="number"
+              min={0.01}
+              step={0.01}
+              defaultValue={editing.outstanding}
+              required
+            />
+            <Field
+              label="Method"
+              name="method"
+              children={
+                <select name="method">
+                  <option value="BANK_TRANSFER">Bank transfer</option>
+                </select>
+              }
+            />
+            <Field label="Payment reference" name="reference" />
+            <Field
+              label="Date received"
+              name="received_at"
+              type="date"
+              defaultValue={localToday()}
+              required
+            />
+            <Field label="Internal note" name="note" />
+            <FormButtons busy={false} onCancel={() => setEditing(null)} />
+          </form>
+        </Modal>
+      )}
     </section>
   );
 }
