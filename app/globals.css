@@ -10827,3 +10827,16 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 .team-logistics-fields .portal-field{min-width:0}
 .team-logistics-actions{margin-top:2px}
 @media(max-width:760px){.team-logistics-fields{grid-template-columns:1fr}.team-logistics-deadline{align-self:flex-start}}
+
+ 
+/* Per-member details overview */
+.member-details-overview{display:grid;gap:12px;max-height:calc(100dvh - 180px);overflow-y:auto;padding:2px 6px 12px 0}
+.member-details-grid{gap:12px;padding-top:4px}
+.member-details-grid>span{min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2,#f8fafc)}
+.member-details-grid small{color:var(--muted)}
+.member-details-grid b{white-space:pre-wrap;overflow-wrap:anywhere}
+.member-details-grid .wide{grid-column:1/-1}
+.member-details-portrait{display:flex;align-items:flex-start}
+.member-details-portrait img{width:128px;height:128px;object-fit:cover;border:1px solid var(--line);border-radius:12px}
+.member-details-actions{justify-content:flex-end;margin-top:4px}
+@media(max-width:600px){.member-details-grid{grid-template-columns:1fr}.member-details-grid .wide{grid-column:auto}}
