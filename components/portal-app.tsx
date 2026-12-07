@@ -379,6 +379,16 @@ function isInvoiceOverdue(invoice: Row) {
   const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
   return dueDate.length === 10 && dueDate < todayKey && Number(invoice.remaining || 0) > 0.009;
 }
+function humanizeAuditAction(value: unknown) {
+  const words = String(value || "").replaceAll("_", " ").trim().toLowerCase().split(/\\s+/).filter(Boolean);
+  if (!words.length) return "updated";
+  const verbs: Record<string, string> = { create: "created", update: "updated", delete: "deleted", approve: "approved", select: "selected", send: "sent", reset: "reset" };
+  words[0] = verbs[words[0]] || words[0];
+  return words.join(" ");
+}
+function humanizeAuditEntity(value: unknown) {
+  return String(value || "record").replaceAll("_", " ").replace(/\\s+/g, " ").trim().toLowerCase();
+}
 const sortMatches = (a: Row, b: Row) =>
   matchStamp(a).localeCompare(matchStamp(b));
 
@@ -2540,9 +2550,9 @@ function OperationsHub({
           <div className="activity" key={entry.id}>
             <i />
             <span>
-              {entry.action.replaceAll("_", " ")} · {entry.entity_type}
+              {entry.actor_name || "Admin"} {humanizeAuditAction(entry.action)}
               <small>
-                {entry.actor_name} · {fmtDate(entry.created_at)}
+                {humanizeAuditEntity(entry.entity_type)} · {fmtDate(entry.created_at)}
               </small>
             </span>
           </div>
