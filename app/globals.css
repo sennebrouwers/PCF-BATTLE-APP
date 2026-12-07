@@ -10836,7 +10836,7 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 .member-details-grid small{color:var(--muted)}
 .member-details-grid b{white-space:pre-wrap;overflow-wrap:anywhere}
 .member-details-grid .wide{grid-column:1/-1}
-.member-details-portrait{display:flex;align-items:flex-start}
+.member-details-portrait{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .member-details-portrait img{width:128px;height:128px;object-fit:cover;border:1px solid var(--line);border-radius:12px}
 .member-details-actions{justify-content:flex-end;margin-top:4px}
 @media(max-width:600px){.member-details-grid{grid-template-columns:1fr}.member-details-grid .wide{grid-column:auto}}

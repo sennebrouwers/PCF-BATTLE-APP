@@ -1652,17 +1652,7 @@ function AdminLogisticsOverview({ refresh }: { refresh: number }) {
               <span><small>Emergency contact</small><b>{team.emergency_contact_name || "Not provided"}</b></span>
               <span><small>Emergency phone</small><b>{team.emergency_contact_phone || "Not provided"}</b></span>
             </div>
-            <div className="portal-table admin-logistics-members">
-              {delegation.map((member: Row) => (
-                <div className="portal-row" key={member.id}>
-                  <span><b>{member.name}</b><small>{member.member_type || member.role}</small></span>
-                  <span><small>Room</small>{roomByMember.get(String(member.id)) || "Not assigned"}</span>
-                  <span><small>Dietary / allergies</small>{member.dietary || "Not provided"}</span>
-                  <span><small>Accessibility</small>{member.accessibility_needs || "Not provided"}</span>
-                </div>
-              ))}
-              {!delegation.length && <Empty text="No delegation members added yet" />}
-            </div>
+
           </section>
         );
       })}
@@ -4982,6 +4972,9 @@ function Delegation({
   const assistantPlayer = viewing?.assistant_player_id
     ? members.data.find((member: Row) => String(member.id) === String(viewing.assistant_player_id))
     : undefined;
+  const portraitDownloadName = viewing?.photo
+    ? `${String(viewing.name || "member").trim().replace(/[^a-z0-9_-]+/gi, "-") || "member"}-portrait.${(String(viewing.photo).match(/\.(jpg|jpeg|png|webp|gif)(?:[?#]|$)/i)?.[1] || "jpg").toLowerCase()}`
+    : "member-portrait.jpg";
   const memberDetails = viewing ? [
     ...(admin ? [{ label: "Team", value: teamName(teams.data, viewing.team_id) }] : []),
     { label: "Full name", value: displayMemberValue(viewing.name) },
@@ -5323,6 +5316,10 @@ function Delegation({
             {viewing.photo && Number(viewing.photo_consent ?? 0) === 1 && (
               <div className="member-details-portrait">
                 <img src={viewing.photo} alt={`Portrait of ${viewing.name}`} />
+                <a className="btn" href={viewing.photo} download={portraitDownloadName}>
+                  <Download aria-hidden="true" />
+                  Download portrait
+                </a>
               </div>
             )}
             <div className="review-detail-grid member-details-grid">
