@@ -6715,32 +6715,24 @@ function TeamPaymentsSimple({
         date.setDate(date.getDate() + days);
         return date.toISOString().slice(0, 10);
       })();
-  settings.bic = settings.bic || "—";
-  useEffect(() => {
-    if (!settings.bank_name && !settings.legal_name) return;
-    document
-      .querySelectorAll<HTMLElement>(".bank-transfer-box dl")
-      .forEach((list) => {
-        if (list.querySelector("[data-bank-account-name]")) return;
-        const holderLabel = document.createElement("dt");
-        holderLabel.dataset.bankAccountName = "true";
-        holderLabel.textContent = "Account holder";
-        const holderValue = document.createElement("dd");
-        holderValue.dataset.bankAccountName = "true";
-        holderValue.textContent =
-          settings.legal_name || "Team Belgium Powerchair Hockey VZW";
-        const bankLabel = document.createElement("dt");
-        bankLabel.dataset.bankAccountName = "true";
-        bankLabel.textContent = "Bank Name";
-        const bankValue = document.createElement("dd");
-        bankValue.dataset.bankAccountName = "true";
-        bankValue.textContent = settings.bank_name || "—";
-        list.insertBefore(bankLabel, list.firstChild);
-        list.insertBefore(bankValue, bankLabel.nextSibling);
-        list.insertBefore(holderLabel, list.firstChild);
-        list.insertBefore(holderValue, holderLabel.nextSibling);
-      });
-  }, [settings.bank_name, settings.legal_name]);
+  const bankTransferDetails = (
+    invoiceNumber: string | null | undefined,
+    fallbackReference: string,
+  ) =>
+    settings.iban ? (
+      <dl>
+        <dt>Account holder</dt>
+        <dd>{settings.legal_name || "Team Belgium Powerchair Hockey VZW"}</dd>
+        <dt>Bank name</dt>
+        <dd>{settings.bank_name || "—"}</dd>
+        <dt>IBAN</dt>
+        <dd>{settings.iban}</dd>
+        <dt>BIC</dt>
+        <dd>{settings.bic || "—"}</dd>
+        <dt>Reference</dt>
+        <dd>{invoiceNumber || fallbackReference}</dd>
+      </dl>
+    ) : null;
   const paymentOpen = status === "approved_payment_open" && Boolean(deposit);
   const phase = !paymentOpen
     ? status === "awaiting_admin"
@@ -6934,16 +6926,7 @@ function TeamPaymentsSimple({
                   Choose your preferred payment method. Online payment can be
                   connected later; bank transfer details are shown below.
                 </p>
-                {settings.iban && (
-                  <dl>
-                    <dt>IBAN</dt>
-                    <dd>{settings.iban}</dd>
-                    <dt>BIC</dt>
-                    <dd>{settings.bic || "—"}</dd>
-                    <dt>Reference</dt>
-                    <dd>{deposit?.invoice_number || "PCF-BATTLE-DEPOSIT"}</dd>
-                  </dl>
-                )}
+                {bankTransferDetails(deposit?.invoice_number, "PCF-BATTLE-DEPOSIT")}
               </div>
             )}
           </section>
@@ -6983,6 +6966,16 @@ function TeamPaymentsSimple({
                 <b>{fmtMoney(Math.max(0, balanceAmount - balancePaid))}</b>
               </span>
             </div>
+            {depositComplete && balance && !balanceComplete && balanceAmount > 0 && (
+              <div className="bank-transfer-box">
+                <h4>How to pay the remaining balance</h4>
+                <p>
+                  Your 30% deposit has been paid. Transfer the remaining 70% to
+                  the account below and include the invoice reference.
+                </p>
+                {bankTransferDetails(balance.invoice_number, "PCF-BATTLE-BALANCE")}
+              </div>
+            )}
           </section>
         </>
       )}
