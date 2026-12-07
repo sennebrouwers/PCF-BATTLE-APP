@@ -6152,10 +6152,26 @@ function SponsorPanel({ refresh }: { refresh: number }) {
       </div>
       <div className="sponsor-admin-grid">
         {sponsors.map((s: Row, i: number) => (
-          <article className="sponsor-admin-card" key={s.id}>
-            <picture>
-              <img src={s.url} alt={sponsorAlt(s.title, s.url)} />
-            </picture>
+          <article
+            className={
+              "sponsor-admin-card" + (s.dark_url ? " has-dark-logo" : "")
+            }
+            key={s.id}
+          >
+            <div className="sponsor-admin-preview">
+              <img
+                className="sponsor-admin-logo-light"
+                src={s.url}
+                alt={sponsorAlt(s.title, s.url)}
+              />
+              {s.dark_url && (
+                <img
+                  className="sponsor-admin-logo-dark"
+                  src={s.dark_url}
+                  alt=""
+                />
+              )}
+            </div>
             <div>
               <b>{s.title}</b>
               <small>{s.active ? "Visible" : "Hidden"}</small>
