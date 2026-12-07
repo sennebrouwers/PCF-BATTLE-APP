@@ -2432,14 +2432,13 @@ function OperationsHub({
           <b>{alerts.length}</b>
         </article>
         <article>
-          <small>Outstanding</small>
+          <small>Outstanding invoices</small>
           <b>{fmtMoney(due)}</b>
         </article>
         <article>
-          <small>Teams ready</small>
+          <small>Tournament-ready teams</small>
           <b>
-            {teamChecks.filter((item: Row) => item.ready).length}/
-            {teamChecks.length}
+            {onboarding.loading ? "—" : `${teamChecks.filter((item: Row) => item.ready).length}/${teamChecks.length}`}
           </b>
         </article>
       </div>
@@ -2526,7 +2525,7 @@ function OperationsHub({
               <span>
                 <b>{item.team.name}</b>
                 <small>
-                  {item.status.review?.members || 0} members · {item.status.review?.unassigned || 0} without a room · {item.status.review?.needsMissing || 0} with missing needs{item.status.review?.emergencyContactMissing ? " · emergency contact missing" : ""}
+                  {item.status.review?.members || 0} members · {item.status.review?.issues || 0} setup issues · {item.status.review?.unassigned || 0} without a room · {item.status.review?.needsMissing || 0} with incomplete needs{item.status.review?.emergencyContactMissing ? " · emergency contact missing" : ""}
                 </small>
                 <em>
                   {item.ready
