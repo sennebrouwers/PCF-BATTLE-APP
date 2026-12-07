@@ -3645,38 +3645,69 @@ body {
 .admin-finance-tabs button { border:0; border-radius:8px; padding:10px 15px; background:transparent; color:var(--muted); font-weight:800; cursor:pointer; }
 .admin-finance-tabs button.active { background:var(--surface); color:var(--ink); box-shadow:0 2px 8px color-mix(in srgb,var(--ink) 10%,transparent); }
 .admin-finance-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
-.admin-finance-cards article { display:grid; gap:7px; padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
-.admin-finance-cards small { color:var(--muted); }
-.admin-finance-cards b { font-size:25px; }
-.admin-finance-list { display:grid; gap:0; }
-.admin-finance-list article { display:flex; align-items:center; gap:14px; padding:15px 0; border-bottom:1px solid var(--line); }
-.admin-finance-list article:last-child { border-bottom:0; }
-.admin-finance-list article > span:nth-child(2) { display:grid; gap:4px; flex:1; min-width:0; }
-.admin-finance-list small { color:var(--muted); }
-.admin-finance-list strong { white-space:nowrap; }
-.admin-payment-team-list { display:grid; gap:14px; }
-.admin-payment-team { display:grid; gap:14px; padding:18px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
-.admin-payment-team-head { display:flex; align-items:center; gap:12px; }
-.admin-payment-team-head > div { flex:1; min-width:0; }
-.admin-payment-team-head h4 { margin:0 0 3px; }
-.admin-payment-team-head small { color:var(--muted); }
-.admin-payment-mini-progress { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; }
-.admin-payment-mini-progress span { padding:8px 9px; border-radius:9px; background:var(--surface-2); color:var(--muted); font-size:12px; }
-.admin-payment-mini-progress span.done { background:#f2fbf6; color:#16834b; border-color:#16834b; }
-.admin-payment-team.completed { border-color:#16834b; background:#f2fbf6; }
-:root[data-theme="dark"] .admin-payment-mini-progress span.done { background:#183b29; color:#8be0ae; border-color:#2f9b68; }
-:root[data-theme="dark"] .admin-payment-team.completed { border-color:#2f9b68; background:#183b29; color:#8be0ae; }
-.admin-payment-mini-progress span.current { border:1px solid color-mix(in srgb,var(--pink) 55%,var(--line)); color:var(--ink); }
-.admin-payment-mini-progress span.locked { opacity:.55; }
-.admin-payment-mini-progress b { display:block; margin-top:3px; font-size:13px; }
-.admin-payment-mini-progress span:nth-child(3) b { font-size:0; }
-.admin-payment-mini-progress span:nth-child(3) b::after { content:"Registration Review"; font-size:13px; }
-.admin-payment-team-bottom { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-.admin-payment-team-bottom > span { display:grid; gap:3px; min-width:150px; }
-.admin-payment-team-bottom small, .admin-payment-team-bottom em { color:var(--muted); font-size:12px; font-style:normal; }
-.admin-payment-team-bottom b { font-size:18px; }
-@media (max-width: 800px) { .admin-finance-cards { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-finance-header { align-items:flex-start; flex-direction:column; } .admin-finance-header .btn { width:100%; } }
-@media (max-width: 520px) { .admin-finance-tabs { width:100%; overflow:auto; } .admin-finance-tabs button { flex:1; white-space:nowrap; } .admin-finance-cards { grid-template-columns:1fr; } .admin-payment-mini-progress { grid-template-columns:1fr 1fr; } .admin-payment-team-head { align-items:flex-start; flex-wrap:wrap; } .admin-payment-team-head .portal-badge { margin-left:auto; } }
+@media (max-width: 800px) { .admin-finance-cards { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-finance-header { align-items:flex-start; flex-direction:column; } }
+.admin-finance-stat { display:grid; gap:7px; min-width:0; padding:18px 20px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); text-align:left; font:inherit; cursor:pointer; transition:border-color .15s ease, transform .15s ease; }
+.admin-finance-stat:hover { border-color:color-mix(in srgb,var(--pink) 55%,var(--line)); transform:translateY(-1px); }
+.admin-finance-stat:focus-visible { outline:3px solid var(--focus-ring); outline-offset:2px; }
+.admin-finance-stat small { color:var(--muted); font-weight:750; }
+.admin-finance-stat b { overflow-wrap:anywhere; font-size:clamp(20px,2.1vw,27px); }
+.admin-finance-stat span { color:var(--muted); font-size:12px; line-height:1.4; }
+.admin-finance-tabs { max-width:100%; overflow-x:auto; }
+.admin-finance-tabs button { white-space:nowrap; }
+.admin-finance-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:0 18px 14px; }
+.admin-finance-search { display:flex; align-items:center; gap:9px; flex:1 1 270px; min-width:210px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2); color:var(--muted); }
+.admin-finance-search input { width:100%; min-width:0; min-height:42px; border:0; outline:0; background:transparent; color:var(--ink); font:inherit; }
+.admin-finance-search input::placeholder { color:var(--muted); opacity:.85; }
+.admin-finance-filter { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; font-weight:700; }
+.admin-finance-filter select { min-height:42px; max-width:100%; padding:8px 32px 8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2); color:var(--ink); font:inherit; }
+.admin-finance-date-filter { display:grid; gap:4px; color:var(--muted); font-size:11px; font-weight:750; }
+.admin-finance-date-filter input { min-height:42px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2); color:var(--ink); font:inherit; }
+.admin-finance-date-filter input:focus, .admin-finance-filter select:focus { outline:2px solid color-mix(in srgb,var(--pink) 30%,transparent); border-color:var(--pink); }
+.admin-finance-table-scroll { width:100%; overflow-x:auto; }
+.admin-finance-table { width:100%; min-width:1040px; border-collapse:collapse; text-align:left; }
+.admin-finance-invoice-table { min-width:1000px; }
+.admin-finance-payment-table { min-width:850px; }
+.admin-finance-table th { padding:12px 14px; border-bottom:1px solid var(--line); background:var(--surface-2); color:var(--muted); font-size:12px; font-weight:800; white-space:nowrap; }
+.admin-finance-table td { min-width:105px; padding:13px 14px; border-bottom:1px solid var(--line); vertical-align:middle; font-size:13px; }
+.admin-finance-table tbody tr:last-child td { border-bottom:0; }
+.admin-finance-table tbody tr:hover { background:color-mix(in srgb,var(--surface-hover) 55%,transparent); }
+.admin-finance-table td b, .admin-finance-table td small { display:block; }
+.admin-finance-table td small { margin-top:4px; color:var(--muted); line-height:1.35; }
+.admin-finance-team-cell { display:flex; align-items:center; gap:10px; min-width:150px; }
+.admin-finance-team-cell b { max-width:220px; overflow-wrap:anywhere; }
+.admin-finance-team-cell .portal-mark { flex:0 0 38px; width:38px; height:38px; }
+.admin-finance-status { display:inline-flex; align-items:center; min-height:24px; padding:4px 8px; border:1px solid var(--line); border-radius:999px; background:var(--surface-2); color:var(--ink); font-size:11px; font-weight:800; line-height:1.2; white-space:nowrap; }
+.admin-finance-status.needs-action { border-color:#d98725; background:color-mix(in srgb,#f59e0b 13%,var(--surface)); color:#8a4c00; }
+.admin-finance-status.overdue { border-color:#df6673; background:color-mix(in srgb,#ef4444 12%,var(--surface)); color:#a51d2d; }
+.admin-finance-status.paid { border-color:#48a879; background:color-mix(in srgb,#22c55e 10%,var(--surface)); color:#17663c; }
+.admin-finance-status.credit { border-color:#8392a5; color:var(--muted); }
+:root[data-theme="dark"] .admin-finance-status.needs-action { color:#ffd18a; border-color:#9c6a25; }
+:root[data-theme="dark"] .admin-finance-status.overdue { color:#ffb4bc; border-color:#a44550; }
+:root[data-theme="dark"] .admin-finance-status.paid { color:#8be0ae; border-color:#2f9b68; }
+.admin-finance-cell-note { max-width:140px; }
+.admin-finance-row-action { min-width:145px; white-space:nowrap; }
+.admin-finance-no-action { color:var(--muted); }
+.admin-finance-empty { margin:0; padding:20px; color:var(--muted); text-align:center; }
+.admin-finance-settings-view { display:grid; gap:18px; }
+.admin-finance-settings-form .form-help { grid-column:1/-1; margin:0; padding:12px 14px; border-left:3px solid var(--pink); border-radius:8px; background:color-mix(in srgb,var(--pink) 7%,var(--surface)); color:var(--muted); line-height:1.5; }
+.admin-finance-danger-zone { display:flex; align-items:center; justify-content:space-between; gap:18px; border-color:color-mix(in srgb,#dc3545 45%,var(--line)); }
+.admin-finance-danger-zone h3 { margin:0 0 6px; }
+.admin-finance-danger-zone p { max-width:680px; margin:0; color:var(--muted); line-height:1.5; }
+.admin-finance-danger-zone .btn { flex:0 0 auto; }
+@media (max-width: 700px) {
+  .admin-finance-cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .admin-finance-stat { padding:14px; }
+  .admin-finance-toolbar { align-items:stretch; padding-right:12px; padding-left:12px; }
+  .admin-finance-search { flex-basis:100%; }
+  .admin-finance-filter { justify-content:space-between; }
+  .admin-finance-filter select { flex:1; }
+  .admin-finance-danger-zone { align-items:flex-start; flex-direction:column; }
+  .admin-finance-danger-zone .btn { width:100%; }
+}
+@media (max-width: 420px) {
+  .admin-finance-cards { grid-template-columns:1fr; }
+  .admin-finance-tabs button { padding:9px 11px; font-size:12px; }
+}
 .schedule-workspace { margin-bottom: 1rem; }
 .schedule-toolbar, .schedule-options { display: flex; flex-wrap: wrap; gap: .65rem; align-items: end; margin: 1rem 0; }
 .schedule-toolbar select, .schedule-options input { border: 1px solid #d4d4d8; border-radius: .6rem; padding: .55rem .7rem; background: #fff; }
@@ -11320,10 +11351,3 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 .member-details-portrait img{width:128px;height:128px;object-fit:cover;border:1px solid var(--line);border-radius:12px}
 .member-details-actions{justify-content:flex-end;margin-top:4px}
 @media(max-width:600px){.member-details-grid{grid-template-columns:1fr}.member-details-grid .wide{grid-column:auto}}
-
-
-
-
-
-/* Separate Finance settings from the Team payment status panel. */
-.admin-finance-settings{margin-top:20px}
