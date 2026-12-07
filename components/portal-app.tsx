@@ -116,6 +116,7 @@ const nav = {
     ["confirmations", "Registration Review", ClipboardList],
     ["mvp", "MVP voting", Trophy],
     ["rooms", "Rooms", Hotel],
+    ["logistics", "Logistics", CalendarDays],
     ["costs", "Finance", CircleDollarSign],
     ["sponsors", "Sponsors", Trophy],
     ["links", "Links", Link2],
@@ -128,6 +129,7 @@ const nav = {
     ["contacts", "Contacts", Phone],
     ["delegation", "Delegation", Users],
     ["rooms", "Rooms", Hotel],
+    ["logistics", "Logistics", CalendarDays],
     ["info", "Team Info", Shield],
     ["documents", "Documents", FileText],
     ["review", "Team Confirmation", ClipboardCheck],
@@ -1332,6 +1334,7 @@ function Admin({
     return <ConfirmationsOverview refresh={refresh} />;
   if (active === "mvp") return <MvpVoting refresh={refresh} admin />;
   if (active === "rooms") return <RoomsPanelV2 refresh={refresh} admin />;
+  if (active === "logistics") return <AdminLogisticsOverview refresh={refresh} />;
   if (active === "invites") return <Invites refresh={refresh} />;
   if (active === "costs")
     return (
@@ -1489,6 +1492,35 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
   );
 }
 
+const ONBOARDING_STAGE_GROUPS = [
+  { key: "setup", label: "Team setup", keys: ["setup"] },
+  { key: "roster", label: "Delegation & rooms", keys: ["delegation", "rooms"] },
+  {
+    key: "confirmation",
+    label: "Final confirmation",
+    keys: ["review", "confirmation", "registration_review"],
+  },
+  { key: "payments", label: "Payments", keys: ["deposit", "balance"] },
+  { key: "logistics", label: "Final logistics", keys: ["logistics"] },
+  { key: "ready", label: "Tournament Ready", keys: ["ready"] },
+];
+function groupOnboardingStages(stages: Row[]) {
+  return ONBOARDING_STAGE_GROUPS.map((group) => {
+    const items = group.keys
+      .map((key) => stages.find((stage: Row) => stage.key === key))
+      .filter(Boolean) as Row[];
+    const done = items.length === group.keys.length && items.every((stage) => stage.done);
+    return {
+      ...group,
+      done,
+      state: done
+        ? "completed"
+        : items.some((stage) => stage.state === "current")
+          ? "current"
+          : "upcoming",
+    };
+  });
+}
 function AdminOnboardingOverview({ refresh }: { refresh: number }) {
   const onboarding = useData<Row[]>("/team-onboardings", refresh);
   return (
@@ -1498,13 +1530,15 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
           <span className="eyebrow">Tournament lifecycle</span>
           <h3>Team onboarding</h3>
           <small>
-            Team setup → Delegation → Rooms → Review → Team Confirmation →
-            Registration Review → Deposit → Balance → Tournament Ready
+            Team setup → Delegation & rooms → Final confirmation →
+            Payments → Final logistics → Tournament Ready
           </small>
         </div>
       </div>
       <div className="admin-onboarding-list">
-        {onboarding.data.map((item: Row) => (
+        {onboarding.data.map((item: Row) => {
+          const groupedStages = groupOnboardingStages(item.stages || []);
+          return (
           <article key={item.team.id} className="admin-onboarding-team">
             <div className="admin-onboarding-team-name">
               <TeamMark team={item.team} />
@@ -1514,7 +1548,7 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
               </div>
             </div>
             <div className="admin-onboarding-stages">
-              {item.stages.map((stage: Row) => (
+              {groupedStages.map((stage: Row) => (
                 <span
                   className={
                     stage.done
@@ -1539,12 +1573,100 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
               </small>
             </div>
           </article>
-        ))}
+          );
+        })}
         {!onboarding.loading && !onboarding.data.length && (
           <Empty text="No teams found" />
         )}
       </div>
     </section>
+  );
+}
+
+function AdminLogisticsOverview({ refresh }: { refresh: number }) {
+  const teams = useData<Row[]>("/teams", refresh),
+    members = useData<Row[]>("/delegation", refresh),
+    rooms = useData<Row[]>("/rooms", refresh);
+  const roomByMember = new Map<string, string>();
+  for (const room of rooms.data) {
+    for (const assignment of room.assignments || []) {
+      roomByMember.set(
+        String(assignment.member_id),
+        String(room.number || "Room number pending"),
+      );
+    }
+  }
+  const hasValue = (value: unknown) => String(value || "").trim().length > 0;
+  const formatLeuvenTime = (value: unknown) =>
+    String(value || "").trim()
+      ? String(value).replace("T", " ")
+      : "Not provided";
+  return (
+    <div className="admin-logistics-overview">
+      <section className="panel">
+        <div className="panelhead">
+          <div>
+            <span className="eyebrow">Tournament preparation</span>
+            <h2>Final logistics</h2>
+            <small>Teams should complete these details by 1 April 2027.</small>
+          </div>
+        </div>
+        <p className="form-help">
+          Arrival, departure, transport and one emergency contact are recorded
+          per team. Dietary and accessibility needs are recorded for each
+          delegation member. Times are shown in Leuven local time.
+        </p>
+      </section>
+      {teams.data.map((team: Row) => {
+        const delegation = members.data.filter((member: Row) => member.team_id === team.id);
+        const assignedCount = delegation.filter((member: Row) => roomByMember.has(String(member.id))).length;
+        const complete = Boolean(
+          delegation.length &&
+          assignedCount === delegation.length &&
+          hasValue(team.arrival_at) &&
+          hasValue(team.arrival_transport) &&
+          hasValue(team.departure_at) &&
+          hasValue(team.departure_transport) &&
+          hasValue(team.emergency_contact_name) &&
+          hasValue(team.emergency_contact_phone) &&
+          delegation.every((member: Row) => hasValue(member.dietary) && hasValue(member.accessibility_needs)),
+        );
+        return (
+          <section className="panel admin-logistics-team" key={team.id}>
+            <div className="panelhead">
+              <div className="team-heading">
+                <TeamMark team={team} />
+                <div>
+                  <h3>{team.name}</h3>
+                  <small>{delegation.length} delegation member(s) · {assignedCount} room assignment(s)</small>
+                </div>
+              </div>
+              <Badge>{complete ? "Ready" : "Details missing"}</Badge>
+            </div>
+            <div className="review-detail-grid">
+              <span><small>Arrival (Leuven local time)</small><b>{formatLeuvenTime(team.arrival_at)}</b></span>
+              <span><small>Arrival transport</small><b>{team.arrival_transport || "Not provided"}</b></span>
+              <span><small>Departure (Leuven local time)</small><b>{formatLeuvenTime(team.departure_at)}</b></span>
+              <span><small>Departure transport</small><b>{team.departure_transport || "Not provided"}</b></span>
+              <span><small>Emergency contact</small><b>{team.emergency_contact_name || "Not provided"}</b></span>
+              <span><small>Emergency phone</small><b>{team.emergency_contact_phone || "Not provided"}</b></span>
+            </div>
+            <div className="portal-table admin-logistics-members">
+              {delegation.map((member: Row) => (
+                <div className="portal-row" key={member.id}>
+                  <span><b>{member.name}</b><small>{member.member_type || member.role}</small></span>
+                  <span><small>Room</small>{roomByMember.get(String(member.id)) || "Not assigned"}</span>
+                  <span><small>Dietary / allergies</small>{member.dietary || "Not provided"}</span>
+                  <span><small>Accessibility</small>{member.accessibility_needs || "Not provided"}</span>
+                </div>
+              ))}
+              {!delegation.length && <Empty text="No delegation members added yet" />}
+            </div>
+          </section>
+        );
+      })}
+      {!teams.loading && !teams.data.length && <Empty text="No teams found" />}
+    </div>
   );
 }
 
@@ -1814,7 +1936,7 @@ function TeamReview({
     <section className="review-page">
       <div className="review-hero panel">
         <div>
-          <span className="eyebrow">Team Confirmation</span>
+          <span className="eyebrow">Final team confirmation</span>
           <h2>Review & confirm</h2>
           <p>
             Check everything once before your information is sent to PCF BATTLE.
@@ -4766,6 +4888,7 @@ function Delegation({
 }) {
   const members = useData("/delegation", refresh),
     teams = useData("/teams", refresh),
+    finance = useData<Row>("/finance", refresh),
     [editing, setEditing] = useState<Row | null | undefined>(undefined),
     [team, setTeam] = useState("all"),
     [memberType, setMemberType] = useState<
@@ -4816,6 +4939,23 @@ function Delegation({
         m.member_type !== "REFEREE",
     ),
     players = shown.filter((m) => m.role === "PLAYER");
+  const depositInvoices = finance.data?.invoices?.filter(
+      (invoice: Row) =>
+        invoice.invoice_type === "DEPOSIT" && invoice.status !== "cancelled",
+    ) || [],
+    recordedPayments = finance.data?.payments || [],
+    lockedTeamIds = new Set(
+      depositInvoices
+        .filter((invoice: Row) => {
+          const paid = recordedPayments
+            .filter((payment: Row) => payment.invoice_id === invoice.id)
+            .reduce((sum: number, payment: Row) => sum + Number(payment.amount || 0), 0);
+          return invoice.status === "paid" || paid >= Number(invoice.total_amount || 0);
+        })
+        .map((invoice: Row) => String(invoice.team_id)),
+    ),
+    rosterLocked = (teamId: string) => lockedTeamIds.has(teamId),
+    currentTeamLocked = !admin && Boolean(teams.data[0]?.id && rosterLocked(teams.data[0].id));
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saveLock.current || busy) return;
@@ -4879,6 +5019,8 @@ function Delegation({
         </div>
         <button
           className="btn primary"
+          disabled={currentTeamLocked}
+          title={currentTeamLocked ? "Delegation size is locked after the deposit is paid." : undefined}
           onClick={() => {
             setMemberType("");
             setPrivacyConsent(false);
@@ -4890,6 +5032,15 @@ function Delegation({
           <Plus /> Add member
         </button>
       </div>
+      {!admin && currentTeamLocked && (
+        <div className="review-status-banner warning">
+          <strong>Delegation size is locked</strong>
+          <span>
+            You can update existing member details, including names. To add or
+            remove a person, please contact PCF BATTLE by email.
+          </span>
+        </div>
+      )}
       {admin && (
         <div className="filters">
           <select value={team} onChange={(e) => setTeam(e.target.value)}>
@@ -4963,7 +5114,7 @@ function Delegation({
                   members.load();
                 }}
               >
-                <button className="danger-link">Delete</button>
+                <button className="danger-link" disabled={!admin && rosterLocked(m.team_id)}>Delete</button>
               </Confirm>
             </div>
           </div>
@@ -5037,7 +5188,7 @@ function Delegation({
                 {memberType === "PLAYER" && <Field label="Playing role" name="player_role" children={<select name="player_role" defaultValue={editing?.player_role || "KEEPER"}><option value="KEEPER">Goalkeeper</option><option value="T_STICK">T-stick</option><option value="HANDSTICK">Handstick</option></select>} />}
                 {memberType === "PLAYER" && <Field label="Shirt number" name="number" type="number" defaultValue={editing?.number} placeholder="e.g. 10" required />}
                 {memberType === "ASSISTANT" && <Field label="Linked player (optional)" name="assistant_player_id" children={<select name="assistant_player_id" defaultValue={editing?.assistant_player_id || ""}><option value="">No linked player</option>{players.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}</select>} />}
-                {memberType === "PLAYER" && <Field label="Classification points (optional)" name="classification_points" type="number" defaultValue={editing?.classification_points ?? ""} placeholder="e.g. 2.5" min={0.5} max={4.5} step={0.5} />}
+                {memberType === "PLAYER" && <Field label="Classification points" name="classification_points" type="number" defaultValue={editing?.classification_points ?? ""} placeholder="e.g. 2.5" min={0.5} max={4.5} step={0.5} required />}
               </div>
               <div hidden={memberStep !== consentStep} className="wizard-consent-step">
                 <div className="wizard-consent-grid">
@@ -5082,7 +5233,17 @@ function Delegation({
                   <p className="wizard-help">A portrait is already saved. Upload a new file only if you want to replace it.</p>
                 )}
               </div>
-              <div hidden={memberStep !== notesStep} className="wizard-final-fields"><Field label="Dietary requirements (optional)" name="dietary" defaultValue={editing?.dietary} placeholder="e.g. Vegetarian" /><Field label="Notes (optional)" name="notes" defaultValue={editing?.notes} placeholder="Add any relevant information" /></div>
+              <div hidden={memberStep !== notesStep} className="wizard-final-fields">
+                <label className="portal-field wide">
+                  <span>Dietary requirements or allergies</span>
+                  <textarea name="dietary" rows={2} defaultValue={editing?.dietary || ""} placeholder="Enter requirements, or write None if there are none" />
+                </label>
+                <label className="portal-field wide">
+                  <span>Accessibility needs</span>
+                  <textarea name="accessibility_needs" rows={3} defaultValue={editing?.accessibility_needs || ""} placeholder="Describe any arrangements needed, or write None if there are none" />
+                </label>
+                <Field label="Notes (optional)" name="notes" defaultValue={editing?.notes} placeholder="Add any relevant information" />
+              </div>
             </div>
           </div>
           <div className="wizard-footer">
@@ -6219,7 +6380,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
     reviews = useData<Row[]>("/team-reviews", refresh),
     [editing, setEditing] = useState<Row | null>(null),
     [tab, setTab] = useState<"overview" | "history">("overview");
-  const invoices = finance.data?.invoices || [],
+  const invoices = (finance.data?.invoices || []).filter((invoice: Row) => invoice.status !== "cancelled"),
     payments = finance.data?.payments || [],
     invoiced = invoices.reduce(
       (sum, invoice) => sum + Number(invoice.total_amount || 0),
@@ -6300,7 +6461,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
           <span className="eyebrow">Finance</span>
           <h2>Payment journey</h2>
           <p>
-            Review → Confirm → Registration Review → Deposit → Remaining balance → Tournament Ready.
+            Team confirmation → Registration Review → Deposit → Remaining balance → Final logistics → Tournament Ready.
           </p>
         </div>
         <Confirm
@@ -6362,7 +6523,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                   teams.data.find((item: Row) => item.id === review.id) ||
                   review,
                 rows = invoices.filter(
-                  (invoice) => invoice.team_id === review.id,
+                  (invoice) => invoice.team_id === review.id && invoice.status !== "cancelled",
                 ),
                 deposit = rows.find(
                   (invoice) =>
@@ -6389,25 +6550,33 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                     0,
                   ),
                 depositComplete = total > 0 && paid >= total,
-                balanceComplete = balanceTotal > 0 && balancePaid >= balanceTotal,
+                adjustments = rows.filter((invoice) => ["ROOM_ADJUSTMENT", "ROOM_CREDIT"].includes(invoice.invoice_type)),
+                teamPaid = payments.filter((payment) => rows.some((invoice) => invoice.id === payment.invoice_id)).reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
+                netInvoiceTotal = rows.reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0),
+                accountOutstanding = Math.max(0, netInvoiceTotal - teamPaid),
+                balancePaymentOutstanding = Math.min(Math.max(0, balanceTotal - balancePaid), accountOutstanding),
+                financialComplete = rows.length > 0 && teamPaid >= netInvoiceTotal,
+                adjustmentOutstanding = adjustments.some((invoice) => invoice.invoice_type === "ROOM_ADJUSTMENT" && payments.filter((payment) => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount || 0), 0) < Number(invoice.total_amount || 0)),
                 state = review.review_status || "information_incomplete",
                 label =
                   state === "awaiting_admin"
                     ? "Approve submission"
                     : state === "approved_payment_open"
-                      ? balanceComplete
+                      ? financialComplete
                         ? "Completed"
-                        : depositComplete
-                          ? "Remaining balance due"
-                          : total
-                            ? "Deposit due"
-                          : "Payment opened"
+                        : adjustmentOutstanding
+                          ? "Room adjustment due"
+                          : depositComplete
+                            ? "Remaining balance due"
+                            : total
+                              ? "Deposit due"
+                              : "Payment opened"
                       : state === "changes_requested"
                         ? "Changes requested"
                         : "Not submitted";
               return (
                 <article
-                  className={`admin-payment-team${balanceComplete ? " completed" : ""}`}
+                  className={`admin-payment-team${financialComplete ? " completed" : ""}`}
                   key={review.id}
                 >
                   <div className="admin-payment-team-head">
@@ -6460,9 +6629,12 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                     </span>
                     <span
                       className={
-                        state === "approved_payment_open" &&
-                        balanceComplete
-                          ? "done"
+                        state === "approved_payment_open"
+                          ? financialComplete
+                            ? "done"
+                            : depositComplete
+                              ? "current"
+                              : "locked"
                           : "locked"
                       }
                     >
@@ -6470,7 +6642,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                     </span>
                     <span
                       className={
-                        state === "approved_payment_open" && balanceComplete
+                        state === "approved_payment_open" && financialComplete
                           ? "done"
                           : "locked"
                       }
@@ -6495,6 +6667,15 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                         </em>
                       </span>
                     )}
+                    {adjustments.map((invoice) => {
+                      const adjustmentPaid = payments.filter((payment) => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+                      const credit = invoice.invoice_type === "ROOM_CREDIT" || Number(invoice.total_amount || 0) < 0;
+                      return <span key={invoice.id}>
+                        <small>{credit ? "Rooming credit note" : "Rooming adjustment invoice"} · {invoice.invoice_number}</small>
+                        <b>{fmtMoney(Math.abs(Number(invoice.total_amount || 0)))}</b>
+                        <em>{credit ? (teamPaid > netInvoiceTotal ? "Credit balance — arrange refund or carry forward" : "Reduces the team balance") : financialComplete ? "Settled on the team account" : `Paid ${fmtMoney(adjustmentPaid)} · Outstanding ${fmtMoney(Math.max(0, Number(invoice.total_amount || 0) - adjustmentPaid))}`}</em>
+                      </span>;
+                    })}
                     {state === "awaiting_admin" && (
                       <button
                         className="btn primary"                        onClick={async () => {
@@ -6536,20 +6717,26 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                     {state === "approved_payment_open" &&
                       depositComplete &&
                       balance &&
-                      !balanceComplete && (
+                      balancePaymentOutstanding > 0 && (
                         <button
                           className="btn"
                           onClick={() =>
                             setEditing({
                               form: "payment",
                               invoice_id: balance.id,
-                              outstanding: Math.max(0, balanceTotal - balancePaid),
+                              outstanding: balancePaymentOutstanding,
                             })
                           }
                         >
                           Record balance payment
                         </button>
                       )}
+                    {state === "approved_payment_open" && adjustments.filter((invoice) => invoice.invoice_type === "ROOM_ADJUSTMENT" && Number(invoice.total_amount || 0) > 0).map((invoice) => {
+                      const adjustmentPaid = payments.filter((payment) => payment.invoice_id === invoice.id).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+                      const accountOutstanding = Math.max(0, netInvoiceTotal - teamPaid);
+                      const outstanding = Math.min(Math.max(0, Number(invoice.total_amount || 0) - adjustmentPaid), accountOutstanding);
+                      return outstanding > 0 ? <button className="btn" key={invoice.id} onClick={() => setEditing({ form: "payment", invoice_id: invoice.id, outstanding })}>Record room adjustment payment</button> : null;
+                    })}
                   </div>
                 </article>
               );
@@ -6642,6 +6829,24 @@ function FinanceSettingsPanel({ refresh }: { refresh: number }) {
       </div>
       <form className="portal-form" onSubmit={save}>
         <Field
+          label="30% deposit due date"
+          name="deposit_due_date"
+          type="date"
+          defaultValue={settings.deposit_due_date || "2027-02-01"}
+          required
+        />
+        <Field
+          label="70% balance due date"
+          name="final_due_date"
+          type="date"
+          defaultValue={settings.final_due_date || "2027-03-01"}
+          required
+        />
+        <p className="form-help wide">
+          These fixed deadlines appear on invoices and in the Team Portal.
+          Changing them updates all unpaid invoices.
+        </p>
+        <Field
           label="IBAN"
           name="iban"
           defaultValue={settings.iban || ""}
@@ -6688,6 +6893,11 @@ function TeamPaymentsSimple({
       (item: Row) =>
         item.invoice_type === "BALANCE" && item.status !== "cancelled",
     ),
+    adjustmentInvoices = invoices.filter(
+      (item: Row) =>
+        ["ROOM_ADJUSTMENT", "ROOM_CREDIT"].includes(item.invoice_type) &&
+        item.status !== "cancelled",
+    ),
     depositPayments = deposit
       ? payments.filter((payment: Row) => payment.invoice_id === deposit.id)
       : [],
@@ -6702,22 +6912,30 @@ function TeamPaymentsSimple({
       (sum: number, payment: Row) => sum + Number(payment.amount || 0),
       0,
     ),
-    depositAmount = Number(pricing.deposit || deposit?.total_amount || 0),
-    balanceAmount = Number(pricing.balance || balance?.total_amount || 0),
+    depositAmount = Number(deposit?.total_amount ?? pricing.deposit ?? 0),
+    balanceAmount = Number(balance?.total_amount ?? pricing.balance ?? 0),
     depositComplete = depositPaid >= depositAmount && depositAmount > 0,
-    balanceComplete = balanceAmount === 0 || balancePaid >= balanceAmount,
-    dueDate = deposit?.due_at || null,
+    creditAvailable = adjustmentInvoices.filter((invoice: Row) => invoice.invoice_type === "ROOM_CREDIT").reduce((sum: number, invoice: Row) => sum + Math.abs(Number(invoice.total_amount || 0)), 0),
+    dueDate = deposit?.due_at || settings.deposit_due_date || null,
     finalDueDate =
       balance?.due_at ||
+      settings.final_due_date ||
       (() => {
         const days = Number(settings.final_due_days || 30);
         const date = new Date();
         date.setDate(date.getDate() + days);
         return date.toISOString().slice(0, 10);
       })();
-  const totalAmount = Number(pricing.total || depositAmount + balanceAmount),
-    totalPaid = depositPaid + balancePaid,
-    outstandingTotal = Math.max(0, totalAmount - totalPaid);
+  const baseAmount = balance
+      ? depositAmount + balanceAmount
+      : Number(pricing.total || depositAmount + Number(pricing.balance || 0)),
+    totalAmount = Math.round((baseAmount + adjustmentInvoices.reduce((sum: number, invoice: Row) => sum + Number(invoice.total_amount || 0), 0) + Number.EPSILON) * 100) / 100,
+    visibleInvoiceIds = new Set([deposit?.id, balance?.id, ...adjustmentInvoices.map((invoice: Row) => invoice.id)].filter(Boolean)),
+    totalPaid = payments.filter((payment: Row) => visibleInvoiceIds.has(payment.invoice_id)).reduce((sum: number, payment: Row) => sum + Number(payment.amount || 0), 0),
+    balanceComplete = balanceAmount === 0 || balancePaid + creditAvailable >= balanceAmount,
+    accountComplete = totalPaid >= totalAmount,
+    outstandingTotal = Math.max(0, totalAmount - totalPaid),
+    creditBalance = Math.max(0, totalPaid - totalAmount);
   const paymentOpen = status === "approved_payment_open" && Boolean(deposit);
   const phase = !paymentOpen
     ? status === "awaiting_admin"
@@ -6727,7 +6945,7 @@ function TeamPaymentsSimple({
         : "review"
     : !depositComplete
       ? "deposit"
-      : balanceComplete
+      : accountComplete
         ? "complete"
         : "balance";
   const copyPaymentDetail = async (value: string, label: string) => {
@@ -6815,7 +7033,7 @@ function TeamPaymentsSimple({
         <div>
           <span className="eyebrow">PCF BATTLE payment</span>
           <h2>Your payment plan</h2>
-          <p>Three milestones: team confirmation, deposit, and balance.</p>
+          <p>Team confirmation, deposit, balance and any rooming price adjustment.</p>
         </div>
         <span
           className={"status-pill " + (phase === "complete" ? "confirmed" : "pending")}
@@ -6830,7 +7048,7 @@ function TeamPaymentsSimple({
                   ? "Payment being prepared"
                   : phase === "deposit"
                     ? "Deposit due"
-                    : "Balance due"}
+                    : "Balance or adjustment due"}
         </span>
       </div>
       <div className="payment-progress" aria-label="Payment progress">
@@ -6850,7 +7068,7 @@ function TeamPaymentsSimple({
           "70% balance",
           fmtMoney(balanceAmount) + " · due " + fmtDate(finalDueDate),
           phase === "balance"
-            ? "current"
+            ? balanceComplete ? "done" : "current"
             : phase === "complete"
               ? "done"
               : "locked",
@@ -6877,7 +7095,7 @@ function TeamPaymentsSimple({
         <>
           <div className="team-payment-breakdown payment-summary">
             <article>
-              <small>Approved total</small>
+              <small>Current total</small>
               <b>{fmtMoney(totalAmount)}</b>
               <span>
                 {approval.members?.length || 0} delegation members ·{" "}
@@ -6895,9 +7113,9 @@ function TeamPaymentsSimple({
               <span>Across the deposit and balance</span>
             </article>
             <article>
-              <small>Still due</small>
-              <b>{fmtMoney(outstandingTotal)}</b>
-              <span>Remaining amount</span>
+              <small>{creditBalance > 0 ? "Credit balance" : "Still due"}</small>
+              <b>{fmtMoney(creditBalance > 0 ? creditBalance : outstandingTotal)}</b>
+              <span>{creditBalance > 0 ? "Contact PCF BATTLE to arrange a refund or carry-forward" : "Remaining amount"}</span>
             </article>
           </div>
           <details className="payment-cost-breakdown">
@@ -6969,7 +7187,7 @@ function TeamPaymentsSimple({
                 className={"status-pill " + (balanceComplete ? "confirmed" : "pending")}
               >
                 {balanceComplete
-                  ? "Paid"
+                  ? balancePaid >= balanceAmount ? "Paid" : "Covered by credit"
                   : depositComplete
                     ? balanceAmount > 0
                       ? "Ready to pay"
@@ -7010,6 +7228,39 @@ function TeamPaymentsSimple({
               </div>
             )}
           </section>
+          {adjustmentInvoices.map((invoice: Row) => {
+            const invoicePaid = payments.filter((payment: Row) => payment.invoice_id === invoice.id).reduce((sum: number, payment: Row) => sum + Number(payment.amount || 0), 0);
+            const amount = Number(invoice.total_amount || 0);
+            const isCredit = invoice.invoice_type === "ROOM_CREDIT" || amount < 0;
+            const settled = isCredit || invoicePaid >= amount || accountComplete;
+            return (
+              <section className={"team-payment-card payment-stage-card " + (settled ? "completed" : "current")} key={invoice.id}>
+                <div className="team-payment-card-head">
+                  <div>
+                    <span className="eyebrow">{isCredit ? "Credit note" : "Additional invoice"}</span>
+                    <h3>Rooming price adjustment</h3>
+                  </div>
+                  <span className={"status-pill " + (settled ? "confirmed" : "pending")}>{isCredit ? "Credit issued" : settled ? "Settled" : invoicePaid ? "Partially paid" : "Due"}</span>
+                </div>
+                <div className="team-payment-amount">
+                  <span>{isCredit ? `Credit note · ${invoice.invoice_number}` : `Invoice · ${invoice.invoice_number}`}</span>
+                  <strong>{fmtMoney(Math.abs(amount))}</strong>
+                </div>
+                {isCredit ? (
+                  <p className="team-payment-muted">{creditBalance > 0 ? "This credit note has created a credit balance. Contact PCF BATTLE to arrange a refund or carry-forward." : "This credit note reduces the total amount still due for your team."}</p>
+                ) : (
+                  <>
+                    <div className="team-payment-meta">
+                      <span>Due date<b>{fmtDate(invoice.due_at || finalDueDate)}</b></span>
+                      <span>Paid<b>{fmtMoney(invoicePaid)}</b></span>
+                      <span>Outstanding<b>{fmtMoney(settled ? 0 : Math.max(0, amount - invoicePaid))}</b></span>
+                    </div>
+                    {!settled && invoicePaid < amount && <div className="bank-transfer-box"><h4>How to pay this adjustment</h4><p>Use the invoice reference below. Any issued credit note is reflected in the total amount still due.</p>{bankTransferDetails(invoice.invoice_number, "PCF-BATTLE-ROOM-ADJUSTMENT")}</div>}
+                  </>
+                )}
+              </section>
+            );
+          })}
         </>
       )}
     </section>
@@ -8355,6 +8606,160 @@ function ContactsPanel({
   );
 }
 
+function TeamLogistics({
+  refresh,
+  reload,
+  onNavigate,
+}: {
+  refresh: number;
+  reload: () => void;
+  onNavigate: (page: string) => void;
+}) {
+  const teams = useData("/teams", refresh),
+    members = useData("/delegation", refresh),
+    rooms = useData("/rooms", refresh),
+    team = teams.data[0],
+    [busy, setBusy] = useState(false);
+  if (!team) return <section className="panel">Loading logistics…</section>;
+  const assignedMemberIds = new Set(
+    rooms.data.flatMap((room: Row) =>
+      (room.assignments || []).map((assignment: Row) => String(assignment.member_id)),
+    ),
+  );
+  const unassigned = members.data.filter(
+    (member: Row) => !assignedMemberIds.has(String(member.id)),
+  );
+  const memberNeedsMissing = members.data.filter(
+    (member: Row) =>
+      !String(member.dietary || "").trim() ||
+      !String(member.accessibility_needs || "").trim(),
+  );
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const values = Object.fromEntries(new FormData(e.currentTarget));
+    setBusy(true);
+    try {
+      await api(`/teams/${team.id}`, {
+        method: "PUT",
+        body: JSON.stringify(values),
+      });
+      toast.success("Travel and emergency contact details saved");
+      reload();
+    } catch (error: unknown) {
+      toast.error(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="team-logistics-page">
+      <section className="panel">
+        <div className="panelhead">
+          <div>
+            <span className="eyebrow">Tournament preparation</span>
+            <h3>Travel & logistics</h3>
+            <small>Complete this information by 1 April 2027.</small>
+          </div>
+          <span className="status-pill pending">Due 1 April 2027</span>
+        </div>
+        <p className="form-help">
+          Enter arrival and departure times in Leuven local time. If there are
+          no dietary or accessibility requirements for a member, write “None”.
+        </p>
+        <form className="portal-form" onSubmit={save}>
+          <Field
+            label="Arrival date and time (Leuven local time)"
+            name="arrival_at"
+            type="datetime-local"
+            defaultValue={team.arrival_at || ""}
+            required
+          />
+          <Field
+            label="Arrival transport"
+            name="arrival_transport"
+            defaultValue={team.arrival_transport || ""}
+            placeholder="For example, train, coach or accessible minibus"
+            required
+          />
+          <Field
+            label="Departure date and time (Leuven local time)"
+            name="departure_at"
+            type="datetime-local"
+            defaultValue={team.departure_at || ""}
+            required
+          />
+          <Field
+            label="Departure transport"
+            name="departure_transport"
+            defaultValue={team.departure_transport || ""}
+            placeholder="For example, train, coach or accessible minibus"
+            required
+          />
+          <Field
+            label="Team emergency contact name"
+            name="emergency_contact_name"
+            defaultValue={team.emergency_contact_name || ""}
+            required
+          />
+          <Field
+            label="Team emergency contact phone"
+            name="emergency_contact_phone"
+            type="tel"
+            defaultValue={team.emergency_contact_phone || ""}
+            required
+          />
+          <div className="form-actions wide">
+            <button className="btn primary" disabled={busy}>
+              {busy ? "Saving…" : "Save logistics"}
+            </button>
+          </div>
+        </form>
+      </section>
+      <section className="panel">
+        <div className="panelhead">
+          <div>
+            <h3>Rooms, dietary & accessibility</h3>
+            <small>
+              {unassigned.length
+                ? `${unassigned.length} delegation member(s) still need a room.`
+                : "Everyone has a room assignment."}
+            </small>
+          </div>
+          <button className="btn" type="button" onClick={() => onNavigate("rooms")}>
+            Open Rooms
+          </button>
+        </div>
+        <p className="form-help">
+          {memberNeedsMissing.length
+            ? `${memberNeedsMissing.length} member(s) still need dietary and accessibility information. Update each member in Delegation and enter “None” where there are no needs.`
+            : "Dietary and accessibility details are complete for every member."}
+        </p>
+        <div className="portal-table">
+          {members.data.map((member: Row) => (
+            <div className="portal-row" key={member.id}>
+              <span>
+                <b>{member.name}</b>
+                <small>
+                  Dietary: {String(member.dietary || "").trim() || "Not provided"} ·
+                  Accessibility: {String(member.accessibility_needs || "").trim() || "Not provided"}
+                </small>
+              </span>
+              <span>
+                {assignedMemberIds.has(String(member.id)) ? "Room assigned" : "Room needed"}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="form-actions">
+          <button className="btn" type="button" onClick={() => onNavigate("delegation")}>
+            Update member needs
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function Team({
   active,
   refresh,
@@ -8373,6 +8778,7 @@ function Team({
   else if (active === "contacts") content = <ContactsPanel refresh={refresh} />;
   else if (active === "delegation") content = <Delegation refresh={refresh} />;
   else if (active === "rooms") content = <RoomsPanelV2 refresh={refresh} />;
+  else if (active === "logistics") content = <TeamLogistics refresh={refresh} reload={reload} onNavigate={onNavigate} />;
   else if (active === "info")
     content = <TeamInfoV2 refresh={refresh} reload={reload} accountEmail={accountEmail} />;
   else if (active === "documents") content = <Documents refresh={refresh} />;
@@ -8421,6 +8827,17 @@ function TeamOnboardingProgress({
   );
   const localRooms = Boolean(
     members.length && (teamData?.rooms || []).length >= members.length,
+  );
+  const localLogistics = Boolean(
+    localRooms &&
+    hasValue(localTeam.arrival_at) &&
+    hasValue(localTeam.arrival_transport) &&
+    hasValue(localTeam.departure_at) &&
+    hasValue(localTeam.departure_transport) &&
+    hasValue(localTeam.emergency_contact_name) &&
+    hasValue(localTeam.emergency_contact_phone) &&
+    members.length &&
+    members.every((member: Row) => hasValue(member.dietary) && hasValue(member.accessibility_needs)),
   );
   const reviewStatus = String(
     teamData?.team?.review_status || "information_incomplete",
@@ -8486,7 +8903,8 @@ function TeamOnboardingProgress({
     },
     { key: "deposit", label: "Deposit", state: "upcoming" },
     { key: "balance", label: "Remaining balance", state: "upcoming" },
-    { key: "ready", label: "Tournament Ready", state: "upcoming" },
+    { key: "logistics", label: "Final logistics", done: localLogistics, state: localLogistics ? "completed" : "upcoming" },
+    { key: "ready", label: "Tournament Ready", done: false, state: "upcoming" },
   ];
   const stageKeys = [
     "setup",
@@ -8497,6 +8915,7 @@ function TeamOnboardingProgress({
     "registration_review",
     "deposit",
     "balance",
+    "logistics",
     "ready",
   ];
   const serverStages = (data.stages || []).filter((stage: Row) =>
@@ -8504,6 +8923,10 @@ function TeamOnboardingProgress({
   );
   const stages = serverStages.length ? serverStages : fallbackStages;
   const current = stages.find((stage: Row) => stage.label === data.current);
+  const groupedStages = groupOnboardingStages(stages);
+  const currentGroup =
+    groupedStages.find((stage: Row) => stage.keys.includes(String(current?.key || ""))) ||
+    groupedStages.find((stage: Row) => !stage.done);
   const setupStage = stages.find((stage: Row) => stage.key === "setup");
   const depositOpen =
     data.status === "approved_payment_open" &&
@@ -8534,7 +8957,9 @@ function TeamOnboardingProgress({
               current?.key === "registration_review"
             ? "review"            : current?.key === "deposit" || current?.key === "balance"
               ? "finance"
-              : null;
+              : current?.key === "logistics"
+                ? "logistics"
+                : null;
   return (    <section
       className={`onboarding-shell panel${actionPage ? " is-clickable" : ""}`}
       aria-label="Tournament onboarding progress"
@@ -8556,11 +8981,11 @@ function TeamOnboardingProgress({
           </p>
         </div>
         <span className="onboarding-current">
-          {current?.label || "Team setup"}
+          {currentGroup?.label || "Team setup"}
         </span>
       </div>
       <div className="onboarding-stepper">
-        {stages.map((stage: Row, index: number) => (
+        {groupedStages.map((stage: Row, index: number) => (
           <div
             className={`onboarding-step ${stage.done ? "done" : stage.state === "current" ? "current" : "upcoming"}`}
             key={stage.key}
@@ -8650,6 +9075,7 @@ function TeamInfoV2({
   accountEmail: string;
 }) {
   const teams = useData("/teams", refresh),
+    finance = useData<Row>("/finance", refresh),
     team = teams.data[0],
     [busy, setBusy] = useState(false),
     [teamStep, setTeamStep] = useState(1),
@@ -8660,6 +9086,9 @@ function TeamInfoV2({
     [stepValid, setStepValid] = useState(false),
     [wizardRevision, setWizardRevision] = useState(0);
   const [reviewData, setReviewData] = useState<Record<string, string>>({});
+  const depositInvoice = (finance.data?.invoices || []).find((invoice: Row) => invoice.team_id === team?.id && invoice.invoice_type === "DEPOSIT" && invoice.status !== "cancelled");
+  const depositPaid = depositInvoice ? (finance.data?.payments || []).filter((payment: Row) => payment.invoice_id === depositInvoice.id).reduce((sum: number, payment: Row) => sum + Number(payment.amount || 0), 0) : 0;
+  const delegationLocked = Boolean(depositInvoice && Number(depositInvoice.total_amount || 0) > 0 && depositPaid >= Number(depositInvoice.total_amount || 0));
   const wizardFormRef = useRef<HTMLFormElement>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const teamSteps = [
@@ -8711,7 +9140,7 @@ function TeamInfoV2({
         Boolean(value("phone"));
     }
     if (teamStep === 5) {
-      const expected = Number(value("expected_delegation_size"));
+      const expected = delegationLocked ? Number(team?.expected_delegation_size) : Number(value("expected_delegation_size"));
       valid = Number.isInteger(expected) && expected >= 1 && expected <= 16;
     }
     if (teamStep === 6) {
@@ -8725,7 +9154,7 @@ function TeamInfoV2({
     }
     setStepValid(valid);
   }
-  useEffect(() => { readStepValidity(); }, [teamStep, invoiceRequested, wizardRevision, team, removeLogo, logoSelected]);
+  useEffect(() => { readStepValidity(); }, [teamStep, invoiceRequested, wizardRevision, team, removeLogo, logoSelected, delegationLocked]);
   function handleWizardInput() {
     const form = wizardFormRef.current;
     if (form) {
@@ -8752,7 +9181,7 @@ function TeamInfoV2({
       return;
     }
     const contactEmail = String(b.contact_email || "").trim();
-    const expectedDelegation = Number(b.expected_delegation_size);
+    const expectedDelegation = Number(b.expected_delegation_size ?? team.expected_delegation_size);
     const hasLogoFile = logoFile instanceof File && logoFile.size > 0;
     if ((!team.logo || removeLogo) && !hasLogoFile) {
       toast.error("A team logo is required. Upload one before saving.");
@@ -8821,7 +9250,8 @@ function TeamInfoV2({
               <Field label="Contact person" name="contact_person" defaultValue={team.contact_person} required />
               <Field label="Contact email" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
-              <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required />
+              <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" children={<input name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required disabled={delegationLocked} />} />
+          {delegationLocked && <p className="form-help wide">The delegation size is locked because the 30% deposit has been paid. Names can still be updated. Contact PCF BATTLE by email to request a count change.</p>}
                 </div>
           </div>
           <label className="portal-field wide checkbox-field">
@@ -8879,8 +9309,8 @@ function TeamInfoV2({
               <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
             </div>
             <div hidden={teamStep !== 5}>
-              <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required />
-              <p className="wizard-help">Enter the expected number of people in your delegation.</p>
+              <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" children={<input name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required disabled={delegationLocked} />} />
+              <p className="wizard-help">{delegationLocked ? "The expected delegation size is locked after the 30% deposit is paid. Contact PCF BATTLE by email to request a count change." : "Enter the expected number of people in your delegation."}</p>
             </div>
             <div hidden={teamStep !== 6} className="team-invoice-options-step">
               <label className="portal-field wide checkbox-field"><input name="invoice_requested" type="checkbox" value="1" checked={invoiceRequested} onChange={(event) => { setInvoiceRequested(event.target.checked); setWizardRevision((value) => value + 1); }} /><span>I would like to receive an invoice during payment for administration.</span></label>
