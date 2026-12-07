@@ -2510,7 +2510,7 @@ function OperationsHub({
           </div>
         </div>
         <div className="readiness-grid">
-          {teamChecks.map((item: Row) => (
+          {teamChecks.length ? teamChecks.map((item: Row) => (
             <article key={item.team.id} className={item.ready ? "team-readiness-ready" : "team-readiness-incomplete"}>
               <TeamMark team={item.team} />
               <span>
@@ -2526,7 +2526,7 @@ function OperationsHub({
               </span>
               <strong>{item.ready ? "Ready" : "In progress"}</strong>
             </article>
-          ))}
+          )) : <Empty text={onboarding.loading ? "Loading team readiness" : "No teams to display"} />}
         </div>
       </section>
       <section className="panel">
