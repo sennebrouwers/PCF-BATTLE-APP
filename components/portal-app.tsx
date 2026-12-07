@@ -360,6 +360,25 @@ const fmtDate = (s: unknown) =>
     : "—";
 const matchStamp = (match: Row) =>
   `${match.match_date || "9999-12-31"}T${match.start_time || "23:59"}`;
+function getInvoiceBalances(finance: Row | undefined) {
+  const paidByInvoice = new Map<string, number>();
+  for (const payment of Array.isArray(finance?.payments) ? finance.payments : []) {
+    const invoiceId = String(payment.invoice_id || "");
+    if (invoiceId) paidByInvoice.set(invoiceId, (paidByInvoice.get(invoiceId) || 0) + Number(payment.amount || 0));
+  }
+  return (Array.isArray(finance?.invoices) ? finance.invoices : [])
+    .filter((invoice: Row) => invoice.status !== "cancelled")
+    .map((invoice: Row) => {
+      const paid = paidByInvoice.get(String(invoice.id)) || 0;
+      return { ...invoice, paid, remaining: Math.max(0, Number(invoice.total_amount || 0) - paid) };
+    });
+}
+function isInvoiceOverdue(invoice: Row) {
+  const dueDate = String(invoice.due_at || "").slice(0, 10);
+  const today = new Date();
+  const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+  return dueDate.length === 10 && dueDate < todayKey && Number(invoice.remaining || 0) > 0.009;
+}
 const sortMatches = (a: Row, b: Row) =>
   matchStamp(a).localeCompare(matchStamp(b));
 
@@ -1317,7 +1336,7 @@ function Admin({
   onOpenGameControl: () => void;
   onNavigate: (page: string) => void;
 }) {
-  if (active === "dashboard") return <Dashboard refresh={refresh} />;
+  if (active === "dashboard") return <Dashboard refresh={refresh} onNavigate={onNavigate} />;
   if (active === "operations")
     return (
       <OperationsHub refresh={refresh} onOpenGameControl={onOpenGameControl} />
@@ -2162,118 +2181,133 @@ function TeamReview({
   );
 }
 
-function Dashboard({ refresh }: { refresh: number }) {
+function Dashboard({
+  refresh,
+  onNavigate,
+}: {
+  refresh: number;
+  onNavigate: (page: string) => void;
+}) {
   const stats = useData<Row>("/stats", refresh),
-    audit = useData("/audit", refresh),
-    matches = useData("/matches", refresh, true),
-    teams = useData("/teams", refresh),
-    payments = useData("/payments", refresh);
-  const s = (stats as any).data;
-  const paymentTotal = payments.data.reduce(
-      (a, p) => a + Number(p.amount || 0),
-      0,
-    ),
-    outstanding = payments.data
-      .filter((p) => p.status !== "paid")
-      .reduce((a, p) => a + Number(p.amount || 0), 0);
-  const live = matches.data.find((m) => m.status === "live");
+    teams = useData<Row[]>("/teams", refresh),
+    finance = useData<Row>("/finance", refresh),
+    onboarding = useData<Row[]>("/team-onboardings", refresh);
+  const invoices = getInvoiceBalances(finance.data as Row);
+  const unpaidInvoices = invoices.filter((invoice: Row) => invoice.remaining > 0.009);
+  const overdueInvoices = unpaidInvoices.filter(isInvoiceOverdue);
+  const outstandingTotal = unpaidInvoices.reduce((sum: number, invoice: Row) => sum + invoice.remaining, 0);
+  const overdueTotal = overdueInvoices.reduce((sum: number, invoice: Row) => sum + invoice.remaining, 0);
+  const nextDue = unpaidInvoices.filter((invoice: Row) => invoice.due_at).sort((a: Row, b: Row) => String(a.due_at).localeCompare(String(b.due_at)))[0];
+  const awaitingReview = teams.data.filter((team: Row) => team.review_status === "awaiting_admin");
+  const readinessRows = onboarding.data || [];
+  const readyCount = readinessRows.filter((item: Row) => Boolean(item.stages?.find((stage: Row) => stage.key === "ready")?.done)).length;
+  const teamNames = awaitingReview.slice(0, 3).map((team: Row) => team.name).join(", ");
+  const extraReviewCount = Math.max(0, awaitingReview.length - 3);
+  const actionItems = [
+    {
+      id: "review",
+      title: "Registration review",
+      value: teams.loading ? "—" : String(awaitingReview.length),
+      status: teams.loading ? "Loading" : awaitingReview.length ? "Awaiting review" : "Up to date",
+      detail: teams.loading
+        ? "Checking for team confirmations that need approval."
+        : awaitingReview.length
+          ? `${awaitingReview.length} team confirmation(s) are waiting for approval${teamNames ? `: ${teamNames}` : ""}${extraReviewCount ? ` and ${extraReviewCount} more` : ""}.`
+          : "No team confirmations are waiting for approval.",
+      button: "Open Registration Review",
+      page: "confirmations",
+      icon: ClipboardCheck,
+      attention: awaitingReview.length > 0,
+    },
+    {
+      id: "finance",
+      title: "Outstanding invoices",
+      value: finance.loading ? "—" : String(unpaidInvoices.length),
+      status: finance.loading ? "Loading" : overdueInvoices.length ? `${overdueInvoices.length} overdue` : unpaidInvoices.length ? "Payment due" : "Up to date",
+      detail: finance.loading
+        ? "Checking invoice balances and due dates."
+        : overdueInvoices.length
+          ? `${fmtMoney(overdueTotal)} is overdue. ${fmtMoney(outstandingTotal)} remains outstanding in total.`
+          : unpaidInvoices.length
+            ? `${fmtMoney(outstandingTotal)} remains outstanding${nextDue ? ` · next due ${fmtDate(nextDue.due_at)}` : ""}.`
+            : "All issued invoices are paid.",
+      button: "Open Finance",
+      page: "costs",
+      icon: CircleDollarSign,
+      attention: overdueInvoices.length > 0,
+    },
+    {
+      id: "readiness",
+      title: "Tournament readiness",
+      value: onboarding.loading ? "—" : `${readyCount}/${readinessRows.length}`,
+      status: onboarding.loading ? "Loading" : readinessRows.length > 0 && readyCount === readinessRows.length ? "All teams ready" : "Preparation in progress",
+      detail: onboarding.loading
+        ? "Checking each team's onboarding stages."
+        : readinessRows.length
+          ? `${readyCount} of ${readinessRows.length} teams are tournament-ready. Final preparation is due 1 April 2027.`
+          : "No team onboarding records are available.",
+      button: "Review team readiness",
+      page: "operations",
+      icon: Shield,
+      attention: readyCount < readinessRows.length,
+    },
+  ] as const;
+  const summary = [
+    ["Teams in portal", stats.loading ? "—" : stats.data?.teams ?? teams.data.length],
+    ["Total rooms", stats.loading ? "—" : stats.data?.rooms ?? "—"],
+    ["Matches in tournament", stats.loading ? "—" : stats.data?.matches ?? "—"],
+  ];
   return (
-    <>
-      <div className="cards">
-        {[
-          ["Teams", s.teams ?? "—", "registered", Users],
-          ["Matches", s.matches ?? "—", "scheduled and played", Swords],
-          ["Members", s.delegation_members ?? "—", "delegation", Shield],
-          ["Goals", s.goals ?? "—", "finished matches", Trophy],
-          ["Rooms", s.rooms ?? "—", "available", Hotel],
-          [
-            "Outstanding",
-            fmtMoney(outstanding),
-            `of ${fmtMoney(paymentTotal)}`,
-            CircleDollarSign,
-          ],
-        ].map(([l, v, sub, Icon]: any) => (
-          <article key={l}>
-            <span>
-              <Icon />
-            </span>
-            <div>
-              <small>{l}</small>
-              <b>{v}</b>
-              <em>{sub}</em>
-            </div>
-          </article>
-        ))}
-      </div>
-      <div className="dashgrid">
-        <section className="panel">
-          <div className="panelhead">
-            <h3>Live match</h3>
-          </div>
-          {live ? (
-            <MatchCard
-              match={live}
-              teams={teams.data}
-              editable
-              onChanged={matches.load}
-            />
-          ) : (
-            <Empty text="No match is live" />
-          )}
-        </section>
-        <section className="panel">
-          <div className="panelhead">
-            <div>
-              <h3>Recent activity</h3>
-              <small>Latest changes across the tournament</small>
-            </div>
-          </div>
-          {audit.data.slice(0, 6).map((a) => (
-            <div className="activity" key={a.id}>
-              <i />
-              <span>
-                {a.action.replaceAll("_", " ")} · {a.entity_type}
-                <small>
-                  {a.actor_name} · {fmtDate(a.created_at)}
-                </small>
-              </span>
-            </div>
-          ))}
-          {!audit.data.length && <Empty text="No activity recorded yet" />}
-        </section>
-      </div>
-      <section className="panel dashboard-next">
+    <div className="admin-dashboard">
+      <section className="panel dashboard-next-actions">
         <div className="panelhead">
           <div>
-            <h3>Next matches</h3>
-            <small>Keep the next three fixtures close at hand</small>
+            <h3>Next actions</h3>
+            <small>Start with approvals, payment follow-up and team readiness.</small>
           </div>
         </div>
-        {matches.data
-          .filter((m: Row) => m.status !== "finished")
-          .sort(sortMatches)
-          .slice(0, 3)
-          .map((m: Row) => (
-            <div className="next-match" key={m.id}>
-              <span>
-                <b>{m.start_time || "TBD"}</b>
-                <small>
-                  {m.match_date ? `${fmtDate(m.match_date)} · ` : ""}
-                  {m.court || "Court TBD"}
-                </small>
-              </span>
-              <strong>
-                {teamName(teams.data, m.home_team_id)} <i>vs</i>{" "}
-                {teamName(teams.data, m.away_team_id)}
-              </strong>
-              <Badge>{m.status}</Badge>
-            </div>
-          ))}
-        {!matches.data.filter((m: Row) => m.status !== "finished").length && (
-          <Empty text="No upcoming matches" />
-        )}
+        <div className="dashboard-action-grid">
+          {actionItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <article
+                className={`dashboard-action-card ${item.attention ? "has-attention" : "is-clear"}`}
+                key={item.id}
+              >
+                <span className="dashboard-action-icon"><Icon aria-hidden="true" /></span>
+                <div className="dashboard-action-content">
+                  <span className="dashboard-action-status">{item.status}</span>
+                  <h4>{item.title}</h4>
+                  <p>{item.detail}</p>
+                </div>
+                <div className="dashboard-action-controls">
+                  <strong>{item.value}</strong>
+                  <button className="btn secondary" type="button" onClick={() => onNavigate(item.page)}>
+                    {item.button}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </section>
-    </>
+      <section className="panel dashboard-snapshot">
+        <div className="panelhead">
+          <div>
+            <h3>Tournament snapshot</h3>
+            <small>Match control and the day timeline are in Operations.</small>
+          </div>
+        </div>
+        <div className="dashboard-snapshot-grid">
+          {summary.map(([label, value]) => (
+            <article key={label}>
+              <small>{label}</small>
+              <strong>{value}</strong>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }
 
