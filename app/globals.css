@@ -7816,6 +7816,336 @@ input[type="checkbox"], input[type="radio"] {
   padding:0 14px !important;
 }
 
+/* Admin room overview: group inventory by team and keep allocation, capacity,
+   and price impact visible without opening each room. */
+.admin-rooms-v2 {
+  display:grid;
+  gap:16px;
+  min-width:0;
+}
+.admin-room-intro {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+}
+.admin-room-intro > p {
+  margin:0;
+  color:var(--muted);
+}
+.admin-room-deadline {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:10px 13px;
+  border:1px solid color-mix(in srgb, var(--pink) 32%, var(--line));
+  border-radius:12px;
+  background:color-mix(in srgb, var(--pink) 7%, var(--surface-3));
+  white-space:nowrap;
+}
+.admin-room-deadline > svg { width:19px; height:19px; color:var(--pink); }
+.admin-room-deadline span { display:grid; gap:2px; }
+.admin-room-deadline small { color:var(--muted); }
+.admin-room-toolbar {
+  display:grid;
+  grid-template-columns:minmax(170px,220px) minmax(220px,1fr) auto;
+  align-items:end;
+  gap:12px;
+}
+.admin-room-filter,
+.admin-room-search {
+  display:grid;
+  gap:6px;
+  min-width:0;
+}
+.admin-room-filter > span {
+  color:var(--muted);
+  font-size:12px;
+  font-weight:700;
+}
+.admin-room-filter select,
+.admin-room-search input {
+  width:100%;
+  min-height:44px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--input-surface);
+  color:var(--ink);
+}
+.admin-room-search { position:relative; }
+.admin-room-search > svg {
+  position:absolute;
+  left:13px;
+  bottom:13px;
+  width:18px;
+  height:18px;
+  color:var(--muted);
+  pointer-events:none;
+}
+.admin-room-search input { padding:0 12px 0 40px; }
+.admin-room-add-button { min-height:44px; white-space:nowrap; }
+.admin-room-stats {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:10px;
+}
+.admin-room-stats article {
+  display:grid;
+  grid-template-columns:34px minmax(0,1fr);
+  grid-template-rows:auto auto;
+  align-items:center;
+  column-gap:10px;
+  row-gap:2px;
+  min-width:0;
+  padding:13px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:var(--surface-3);
+}
+.admin-room-stats article > span {
+  grid-row:1 / 3;
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  background:color-mix(in srgb, var(--pink) 10%, var(--surface-2));
+  color:var(--pink);
+}
+.admin-room-stats article > span svg { width:18px; height:18px; }
+.admin-room-stats article > small { color:var(--muted); font-size:11px; line-height:1.25; }
+.admin-room-stats article > b { font-size:20px; line-height:1.2; }
+.admin-room-stats article > em {
+  grid-column:2;
+  color:var(--muted);
+  font-size:10px;
+  font-style:normal;
+}
+.admin-room-stats article.needs-attention { border-color:color-mix(in srgb, #f59e0b 38%, var(--line)); }
+.admin-room-stats article.needs-attention > span { background:#f59e0b1c; color:#b45309; }
+.admin-room-stats article.is-ready > span { background:#16a34a1a; color:#15803d; }
+.admin-room-unassigned {
+  display:grid;
+  gap:12px;
+  padding:17px;
+  border:1px solid var(--line);
+  border-radius:15px;
+  background:var(--surface-2);
+}
+.admin-room-unassigned.has-unassigned {
+  border-color:color-mix(in srgb, #f59e0b 42%, var(--line));
+  background:color-mix(in srgb, #f59e0b 4%, var(--surface-3));
+}
+.admin-room-section-heading,
+.admin-room-team-heading,
+.admin-room-team-actions,
+.admin-room-card-heading,
+.admin-room-card-title,
+.admin-room-price-line,
+.admin-room-card-actions {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  min-width:0;
+}
+.admin-room-section-heading h2,
+.admin-room-team-heading h2 { margin:0; font-size:17px; }
+.admin-room-section-heading p,
+.admin-room-team-heading p { margin:4px 0 0; color:var(--muted); font-size:12px; }
+.admin-room-count,
+.admin-room-finance-tag,
+.admin-room-credit-tag {
+  display:inline-flex;
+  align-items:center;
+  min-height:28px;
+  padding:4px 9px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--surface-3);
+  color:var(--ink);
+  font-size:11px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.admin-room-count.warning { border-color:#f59e0b66; background:#f59e0b14; color:#a16207; }
+.admin-room-finance-tag { border-color:#f9731666; background:#f9731614; color:#c2410c; }
+.admin-room-credit-tag { border-color:#16a34a66; background:#16a34a14; color:#15803d; }
+.admin-room-unassigned-list {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));
+  gap:8px;
+}
+.admin-room-unassigned-person {
+  display:grid;
+  grid-template-columns:34px minmax(0,1fr) auto;
+  align-items:center;
+  gap:9px;
+  min-width:0;
+  padding:9px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:var(--surface-3);
+}
+.admin-room-person-copy,
+.admin-room-person-copy small { display:block; min-width:0; }
+.admin-room-person-copy b { display:block; overflow-wrap:anywhere; font-size:13px; }
+.admin-room-person-copy small { margin-top:3px; color:var(--muted); font-size:11px; }
+.admin-room-unassigned-person .btn { min-height:34px; padding:0 11px; font-size:12px; }
+.admin-room-team-groups { display:grid; gap:26px; min-width:0; }
+.admin-room-team-group {
+  display:grid;
+  gap:13px;
+  min-width:0;
+  padding:0 0 23px;
+  border-bottom:1px solid var(--line);
+}
+.admin-room-team-heading {
+  align-items:flex-start;
+  padding:2px 0 4px;
+}
+.admin-room-team-heading > div:first-child { min-width:0; }
+.admin-room-team-actions { justify-content:flex-end; flex-wrap:wrap; }
+.admin-room-team-actions > .btn { min-height:36px; padding:0 11px; font-size:12px; white-space:nowrap; }
+.admin-room-cards {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:11px;
+  min-width:0;
+}
+.admin-room-card {
+  display:grid;
+  align-content:start;
+  gap:10px;
+  min-width:0;
+  padding:14px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:var(--surface-3);
+  box-shadow:var(--shadow-card);
+}
+.admin-room-card.is-locked { border-style:dashed; }
+.admin-room-card-heading { align-items:flex-start; }
+.admin-room-card-title { justify-content:flex-start; }
+.admin-room-card-title > svg { flex:none; width:19px; height:19px; color:var(--pink); }
+.admin-room-card-title h3 { margin:0; font-size:15px; }
+.admin-room-card-title small { display:block; margin-top:3px; color:var(--muted); font-size:11px; }
+.admin-room-status {
+  flex:none;
+  padding:4px 8px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  font-size:10px;
+  font-weight:700;
+  line-height:1.25;
+}
+.admin-room-status.available { border-color:#16a34a66; background:#16a34a14; color:#15803d; }
+.admin-room-status.full { border-color:#f9731666; background:#f9731614; color:#c2410c; }
+.admin-room-status.locked { background:var(--surface-2); color:var(--muted); }
+.admin-room-capacity {
+  height:5px;
+  overflow:hidden;
+  border-radius:999px;
+  background:var(--surface-hover);
+}
+.admin-room-capacity > span {
+  display:block;
+  height:100%;
+  border-radius:inherit;
+  background:var(--pink);
+  transition:width .2s ease;
+}
+.admin-room-price-line { justify-content:flex-start; flex-wrap:wrap; font-size:11px; }
+.admin-room-price-line b { font-size:12px; }
+.admin-room-price-line span { color:var(--muted); }
+.admin-room-occupants { display:grid; gap:6px; min-width:0; }
+.admin-room-occupant {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  padding:6px 8px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--surface-2);
+}
+.admin-room-occupant > span { min-width:0; }
+.admin-room-occupant b,
+.admin-room-occupant small { display:block; overflow-wrap:anywhere; }
+.admin-room-occupant b { font-size:12px; }
+.admin-room-occupant small { margin-top:2px; color:var(--muted); font-size:10px; }
+.admin-room-move {
+  padding:5px 7px;
+  border:1px solid var(--line);
+  border-radius:7px;
+  background:var(--surface-3);
+  color:var(--ink);
+  font-size:11px;
+  font-weight:700;
+}
+.admin-room-card-actions { justify-content:flex-start; flex-wrap:wrap; padding-top:2px; }
+.admin-room-card-actions .btn { min-height:34px; padding:0 10px; font-size:11px; }
+.admin-room-card-actions .danger-link { padding:7px 5px; }
+.admin-room-empty,
+.admin-room-empty-occupants {
+  margin:0;
+  padding:11px 12px;
+  border:1px dashed var(--line);
+  border-radius:10px;
+  color:var(--muted);
+  font-size:12px;
+}
+.admin-room-empty-occupants { padding:8px; }
+.admin-room-empty-team {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px;
+  border:1px dashed var(--line);
+  border-radius:11px;
+  color:var(--muted);
+}
+.admin-room-empty-team p { margin:0; font-size:12px; }
+.admin-room-empty-team .btn { min-height:34px; padding:0 10px; font-size:11px; }
+.admin-room-dialog { width:min(560px,calc(100vw - 24px)) !important; }
+.admin-room-edit-note { grid-column:1/-1; margin:-5px 0 0; color:var(--muted); font-size:12px; }
+.admin-room-assignment-form { grid-template-columns:1fr !important; }
+.admin-room-assignment-form > .portal-field { grid-column:1/-1; width:100%; }
+@media (max-width:1000px) {
+  .admin-room-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:760px) {
+  .admin-room-intro { align-items:stretch; flex-direction:column; }
+  .admin-room-deadline { align-self:flex-start; }
+  .admin-room-toolbar { grid-template-columns:1fr 1fr; }
+  .admin-room-search { grid-column:1/-1; grid-row:1; }
+  .admin-room-filter { grid-column:1; grid-row:2; }
+  .admin-room-add-button { grid-column:2; grid-row:2; justify-self:end; }
+  .admin-room-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .admin-room-section-heading,
+  .admin-room-team-heading { align-items:flex-start; flex-direction:column; }
+  .admin-room-team-actions { justify-content:flex-start; }
+  .admin-room-cards { grid-template-columns:1fr; }
+}
+@media (max-width:420px) {
+  .admin-room-toolbar { grid-template-columns:1fr; }
+  .admin-room-filter,
+  .admin-room-search,
+  .admin-room-add-button { grid-column:auto; grid-row:auto; }
+  .admin-room-add-button { justify-self:stretch; }
+  .admin-room-stats { grid-template-columns:1fr 1fr; gap:7px; }
+  .admin-room-stats article { padding:10px; grid-template-columns:30px minmax(0,1fr); column-gap:7px; }
+  .admin-room-stats article > span { width:30px; height:30px; }
+  .admin-room-stats article > small { font-size:10px; }
+  .admin-room-stats article > b { font-size:18px; }
+  .admin-room-count,
+  .admin-room-finance-tag,
+  .admin-room-credit-tag { white-space:normal; }
+  .admin-room-empty-team { align-items:flex-start; flex-direction:column; }
+}
+
 /* Tournament Editions is a compact data list. Keep it independent from the
    generic portal grid/button rules so one edition can never become a page-high
    stretched row. */

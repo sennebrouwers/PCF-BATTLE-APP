@@ -407,7 +407,10 @@ function Modal({
   description?: string;
   children: ReactNode;
 }) {
-  const compactDialog = className.includes("confirm-dialog") || className.includes("member-details-dialog");
+  const compactDialog =
+    className.includes("confirm-dialog") ||
+    className.includes("member-details-dialog") ||
+    className.includes("admin-room-dialog");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -5289,6 +5292,484 @@ function RoomsPanelV2({
   refresh: number;
   admin?: boolean;
 }) {
+  if (admin) return <AdminRoomsOverview refresh={refresh} />;
+  return <RoomsPanelLegacy refresh={refresh} />;
+}
+
+function AdminRoomsOverview({ refresh }: { refresh: number }) {
+  const rooms = useData<Row[]>("/rooms", refresh),
+    members = useData<Row[]>("/delegation", refresh),
+    teams = useData<Row[]>("/teams", refresh),
+    finance = useData<{
+      invoices?: Row[];
+      payments?: Row[];
+    }>("/finance", refresh),
+    tournaments = useData<Row[]>("/tournaments", refresh),
+    [teamFilter, setTeamFilter] = useState(""),
+    [search, setSearch] = useState(""),
+    [assignmentOpen, setAssignmentOpen] = useState(false),
+    [assignmentMemberId, setAssignmentMemberId] = useState(""),
+    [assignmentRoomId, setAssignmentRoomId] = useState(""),
+    [assignmentBusy, setAssignmentBusy] = useState(false),
+    [editing, setEditing] = useState<Row | null | undefined>(undefined),
+    [roomBusy, setRoomBusy] = useState(false);
+
+  const assignedMemberIds = useMemo(
+    () =>
+      new Set(
+        rooms.data.flatMap((room) =>
+          (room.assignments || []).map((assignment: Row) => String(assignment.member_id)),
+        ),
+      ),
+    [rooms.data],
+  );
+  const unassignedMembers = members.data.filter(
+    (member) => !assignedMemberIds.has(String(member.id)),
+  );
+  const memberRoom = useMemo(() => {
+    const result = new Map<string, string>();
+    rooms.data.forEach((room) =>
+      (room.assignments || []).forEach((assignment: Row) =>
+        result.set(String(assignment.member_id), String(room.id)),
+      ),
+    );
+    return result;
+  }, [rooms.data]);
+  const activeTournament = tournaments.data.find(
+    (tournament) => Number(tournament.active) === 1,
+  );
+  const singleRoomSupplement = Number(
+    activeTournament?.single_room_supplement || 0,
+  );
+  const activeRoomInvoices = (finance.data?.invoices || []).filter(
+    (invoice) =>
+      invoice.status !== "cancelled" &&
+      ["ROOM_ADJUSTMENT", "ROOM_CREDIT"].includes(invoice.invoice_type),
+  );
+  const adjustmentsByTeam = new Map<
+    string,
+    { invoiceTotal: number; creditTotal: number; count: number }
+  >();
+  activeRoomInvoices.forEach((invoice) => {
+    const teamId = String(invoice.team_id || "");
+    if (!teamId) return;
+    const current = adjustmentsByTeam.get(teamId) || {
+      invoiceTotal: 0,
+      creditTotal: 0,
+      count: 0,
+    };
+    if (invoice.invoice_type === "ROOM_CREDIT")
+      current.creditTotal += Math.abs(Number(invoice.total_amount || 0));
+    else current.invoiceTotal += Number(invoice.total_amount || 0);
+    current.count += 1;
+    adjustmentsByTeam.set(teamId, current);
+  });
+  const availablePlaces = rooms.data.reduce((total, room) => {
+    if (Number(room.locked)) return total;
+    const capacity = Math.max(0, Number(room.capacity || 0));
+    const occupied = (room.assignments || []).length;
+    return total + Math.max(0, capacity - occupied);
+  }, 0);
+  const query = search.trim().toLocaleLowerCase();
+  const sortedTeams = [...teams.data].sort((a, b) =>
+    String(a.name || "").localeCompare(String(b.name || "")),
+  );
+  const availableRoomOptions = rooms.data
+    .filter((room) => {
+      const selectedMember = members.data.find(
+        (member) => String(member.id) === assignmentMemberId,
+      );
+      if (Number(room.locked)) return false;
+      if (
+        selectedMember &&
+        room.team_id &&
+        String(room.team_id) !== String(selectedMember.team_id)
+      )
+        return false;
+      const assignments = room.assignments || [];
+      const alreadyAssignedHere = assignments.some(
+        (assignment: Row) =>
+          String(assignment.member_id) === assignmentMemberId,
+      );
+      return assignments.length < Number(room.capacity || 0) || alreadyAssignedHere;
+    })
+    .sort((a, b) =>
+      String(a.number || "").localeCompare(String(b.number || ""), undefined, {
+        numeric: true,
+        sensitivity: "base",
+      }),
+    );
+
+  function openAssignment(memberId = "", roomId = "") {
+    setAssignmentMemberId(memberId);
+    setAssignmentRoomId(roomId);
+    setAssignmentOpen(true);
+  }
+
+  async function saveAssignment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!assignmentMemberId || !assignmentRoomId) {
+      toast.error("Choose a team member and a room");
+      return;
+    }
+    const member = members.data.find(
+      (item) => String(item.id) === assignmentMemberId,
+    );
+    const room = rooms.data.find(
+      (item) => String(item.id) === assignmentRoomId,
+    );
+    setAssignmentBusy(true);
+    try {
+      await api("/rooms/assign", {
+        method: "POST",
+        body: JSON.stringify({
+          roomId: assignmentRoomId,
+          memberId: assignmentMemberId,
+        }),
+      });
+      toast.success(`${member?.name || "Member"} assigned to Room ${room?.number || "pending"}`);
+      setAssignmentOpen(false);
+      setAssignmentMemberId("");
+      setAssignmentRoomId("");
+      await Promise.all([rooms.load(), finance.load()]);
+    } catch (error: unknown) {
+      toast.error(errorMessage(error));
+    } finally {
+      setAssignmentBusy(false);
+    }
+  }
+
+  async function removeAssignment(memberId: string) {
+    const member = members.data.find((item) => String(item.id) === memberId);
+    try {
+      await api("/rooms/assign", {
+        method: "POST",
+        body: JSON.stringify({ roomId: null, memberId }),
+      });
+      toast.success(`${member?.name || "Member"} removed from their room`);
+      await Promise.all([rooms.load(), finance.load()]);
+    } catch (error: unknown) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  async function saveRoom(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body: any = Object.fromEntries(new FormData(event.currentTarget));
+    body.capacity = Number(body.capacity || 2);
+    body.price = Number(body.price || 0);
+    body.locked = Number(body.locked || 0);
+    if (body.team_id !== undefined) body.team_id = body.team_id || null;
+    else if (!editing?.id) body.team_id = null;
+    setRoomBusy(true);
+    try {
+      editing?.id
+        ? await api(`/rooms/${editing.id}`, {
+            method: "PUT",
+            body: JSON.stringify(body),
+          })
+        : await api("/rooms", { method: "POST", body: JSON.stringify(body) });
+      toast.success(editing?.id ? "Room updated" : "Room created");
+      setEditing(undefined);
+      await Promise.all([rooms.load(), finance.load()]);
+    } catch (error: unknown) {
+      toast.error(errorMessage(error));
+    } finally {
+      setRoomBusy(false);
+    }
+  }
+
+  const roomMatches = (room: Row, teamNameValue: string) => {
+    if (!query || teamNameValue.toLocaleLowerCase().includes(query)) return true;
+    return (
+      String(room.number || "").toLocaleLowerCase().includes(query) ||
+      (room.assignments || []).some((assignment: Row) =>
+        String(assignment.name || "").toLocaleLowerCase().includes(query),
+      )
+    );
+  };
+  const memberMatches = (member: Row, teamNameValue: string) =>
+    !query ||
+    teamNameValue.toLocaleLowerCase().includes(query) ||
+    String(member.name || "").toLocaleLowerCase().includes(query);
+  const teamGroups = sortedTeams
+    .filter((team) => !teamFilter || teamFilter === String(team.id))
+    .map((team) => {
+      const teamLabel = String(team.name || "Team");
+      const nameMatches = !query || teamLabel.toLocaleLowerCase().includes(query);
+      const allTeamRooms = rooms.data
+        .filter(
+          (room) => String(room.team_id || "") === String(team.id),
+        );
+      const teamRooms = allTeamRooms
+        .filter((room) => roomMatches(room, teamLabel))
+        .sort((a, b) =>
+          String(a.number || "").localeCompare(String(b.number || ""), undefined, {
+            numeric: true,
+            sensitivity: "base",
+          }),
+        );
+      const teamUnassigned = unassignedMembers
+        .filter((member) => String(member.team_id || "") === String(team.id))
+        .filter((member) => memberMatches(member, teamLabel))
+        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+      const teamMembers = members.data.filter(
+        (member) => String(member.team_id || "") === String(team.id),
+      );
+      const assignedCount = teamMembers.filter((member) =>
+        assignedMemberIds.has(String(member.id)),
+      ).length;
+      return {
+        team,
+        teamLabel,
+        totalRoomCount: allTeamRooms.length,
+        teamRooms,
+        teamUnassigned,
+        memberCount: teamMembers.length,
+        assignedCount,
+        nameMatches,
+      };
+    })
+    .filter(
+      (group) =>
+        !query || group.nameMatches || group.teamRooms.length > 0 || group.teamUnassigned.length > 0,
+    );
+  const unallocatedRooms = rooms.data
+    .filter((room) => !room.team_id)
+    .filter((room) => roomMatches(room, ""))
+    .sort((a, b) =>
+      String(a.number || "").localeCompare(String(b.number || ""), undefined, {
+        numeric: true,
+        sensitivity: "base",
+      }),
+    );
+  const visibleUnassignedMembers =
+    teamFilter === "__unallocated"
+      ? []
+      : unassignedMembers
+          .filter(
+            (member) => !teamFilter || String(member.team_id || "") === teamFilter,
+          )
+          .filter((member) => {
+            const team = teams.data.find(
+              (item) => String(item.id) === String(member.team_id),
+            );
+            return memberMatches(member, String(team?.name || ""));
+          })
+          .sort((a, b) => {
+            const teamA = teamName(teams.data, a.team_id);
+            const teamB = teamName(teams.data, b.team_id);
+            return teamA.localeCompare(teamB) || String(a.name || "").localeCompare(String(b.name || ""));
+          });
+  const showUnallocatedRooms = !teamFilter || teamFilter === "__unallocated";
+  const loading = rooms.loading || members.loading || teams.loading;
+  const roomLabel = (room: Row, index?: number) =>
+    room.number
+      ? `Room ${room.number}`
+      : `Room not numbered${index ? ` ${index}` : ""}`;
+  const roomAdjustmentCount = activeRoomInvoices.length;
+
+  return (
+    <section className="admin-rooms-v2" aria-busy={loading}>
+      <div className="admin-room-intro">
+        <p>Room assignments, available places and accommodation price changes in one overview.</p>
+        <div className="admin-room-deadline">
+          <CalendarDays aria-hidden="true" />
+          <span><b>Rooming deadline</b><small>1 April 2027</small></span>
+        </div>
+      </div>
+
+      <div className="admin-room-toolbar">
+        <label className="admin-room-filter">
+          <span>Team</span>
+          <select
+            value={teamFilter}
+            onChange={(event) => setTeamFilter(event.target.value)}
+            aria-label="Filter rooms by team"
+          >
+            <option value="">All teams</option>
+            <option value="__unallocated">Unallocated rooms</option>
+            {sortedTeams.map((team) => (
+              <option key={team.id} value={team.id}>{team.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="admin-room-search">
+          <Search aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search a team, room or person"
+            aria-label="Search a team, room or person"
+          />
+        </label>
+        <button className="btn primary admin-room-add-button" onClick={() => setEditing(null)}>
+          <Plus aria-hidden="true" /> Add room
+        </button>
+      </div>
+
+      <div className="admin-room-stats">
+        <article><span><Hotel aria-hidden="true" /></span><small>Rooms</small><b>{rooms.data.length}</b></article>
+        <article><span><Users aria-hidden="true" /></span><small>Members with a room</small><b>{assignedMemberIds.size}/{members.data.length}</b></article>
+        <article><span><Hotel aria-hidden="true" /></span><small>Places available</small><b>{availablePlaces}</b></article>
+        <article className={unassignedMembers.length ? "needs-attention" : "is-ready"}><span><CircleAlert aria-hidden="true" /></span><small>Members without a room</small><b>{unassignedMembers.length}</b></article>
+        <article><span><CircleDollarSign aria-hidden="true" /></span><small>Room invoices and credits</small><b>{roomAdjustmentCount}</b><em>{new Set(activeRoomInvoices.map((invoice) => String(invoice.team_id))).size} teams affected</em></article>
+      </div>
+
+      <section className={`admin-room-unassigned ${visibleUnassignedMembers.length ? "has-unassigned" : ""}`}>
+        <div className="admin-room-section-heading">
+          <div>
+            <h2>Members without a room</h2>
+            <p>{teamFilter === "__unallocated" ? "Choose a team to see members who need a room." : "Assign each delegation member to a room before 1 April 2027."}</p>
+          </div>
+          {visibleUnassignedMembers.length > 0 && <span className="admin-room-count">{visibleUnassignedMembers.length} to assign</span>}
+        </div>
+        {loading && !members.data.length ? (
+          <p className="admin-room-empty">Loading room assignments…</p>
+        ) : visibleUnassignedMembers.length ? (
+          <div className="admin-room-unassigned-list">
+            {visibleUnassignedMembers.map((member) => (
+              <div className="admin-room-unassigned-person" key={member.id}>
+                <span className="member-avatar">{String(member.name || "?").slice(0, 2).toUpperCase()}</span>
+                <span className="admin-room-person-copy"><b>{member.name}</b><small>{teamName(teams.data, member.team_id)}</small></span>
+                <button className="btn primary" onClick={() => openAssignment(String(member.id))}>Assign</button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="admin-room-empty">{teamFilter === "__unallocated" ? "Select a team to review its members." : "All visible team members have a room assignment."}</p>
+        )}
+      </section>
+
+      <div className="admin-room-team-groups">
+        {teamFilter !== "__unallocated" && teamGroups.map((group) => {
+          const adjustment = adjustmentsByTeam.get(String(group.team.id));
+          return (
+            <section className="admin-room-team-group" key={group.team.id}>
+              <div className="admin-room-team-heading">
+                <div>
+                  <h2>{group.teamLabel}</h2>
+                  <p>{query && group.teamRooms.length !== group.totalRoomCount ? `${group.teamRooms.length} of ${group.totalRoomCount} rooms shown` : `${group.totalRoomCount} ${group.totalRoomCount === 1 ? "room" : "rooms"}`} · {group.assignedCount}/{group.memberCount} members assigned</p>
+                </div>
+                <div className="admin-room-team-actions">
+                  {group.teamUnassigned.length > 0 && <span className="admin-room-count warning">{group.teamUnassigned.length} without a room</span>}
+                  {(adjustment?.invoiceTotal || 0) > 0 && <span className="admin-room-finance-tag">Room invoice +{fmtMoney(adjustment?.invoiceTotal)}</span>}
+                  {(adjustment?.creditTotal || 0) > 0 && <span className="admin-room-credit-tag">Room credit {fmtMoney(adjustment?.creditTotal)}</span>}
+                  <button className="btn" onClick={() => setEditing({ team_id: group.team.id, capacity: 2, locked: 0 })}><Plus aria-hidden="true" /> Add room</button>
+                </div>
+              </div>
+              {group.teamRooms.length ? (
+                <div className="admin-room-cards">
+                  {group.teamRooms.map((room, roomIndex) => {
+                    const assignments = [...(room.assignments || [])].sort((a: Row, b: Row) =>
+                      String(a.name || "").localeCompare(String(b.name || "")),
+                    );
+                    const occupied = assignments.length;
+                    const capacity = Number(room.capacity || 0);
+                    const isSingle = occupied === 1;
+                    return (
+                      <article className={`admin-room-card ${Number(room.locked) ? "is-locked" : ""}`} key={room.id}>
+                        <div className="admin-room-card-heading">
+                          <div className="admin-room-card-title"><Hotel aria-hidden="true" /><div><h3>{roomLabel(room, roomIndex + 1)}</h3><small>{occupied}/{capacity} places occupied</small></div></div>
+                          <span className={`admin-room-status ${Number(room.locked) ? "locked" : occupied >= capacity ? "full" : "available"}`}>{Number(room.locked) ? "Locked" : occupied >= capacity ? "Full" : "Available"}</span>
+                        </div>
+                        <div className="admin-room-capacity" role="img" aria-label={`${occupied} of ${capacity} places occupied`}><span style={{ width: `${capacity ? Math.min(100, occupied / capacity * 100) : 0}%` }} /></div>
+                        <div className="admin-room-price-line">
+                          {isSingle ? <><b>Single occupancy</b><span>{singleRoomSupplement > 0 ? `Supplement ${fmtMoney(singleRoomSupplement)}` : "No single-room supplement"}</span></> : <><b>{occupied > 1 ? "Shared occupancy" : "No members assigned"}</b><span>{occupied === 0 ? `${capacity} places available` : `${Math.max(0, capacity - occupied)} places available`}</span></>}
+                        </div>
+                        <div className="admin-room-occupants">
+                          {assignments.length ? assignments.map((assignment: Row) => (
+                            <div className="admin-room-occupant" key={assignment.member_id}>
+                              <span><b>{assignment.name}</b><small>{teamName(teams.data, assignment.team_id)}</small></span>
+                              <button type="button" className="admin-room-move" onClick={() => openAssignment(String(assignment.member_id), String(room.id))}>Move</button>
+                              <button type="button" className="room-remove" aria-label={`Remove ${assignment.name} from room`} title="Remove from room" onClick={() => void removeAssignment(String(assignment.member_id))}><Trash2 aria-hidden="true" /></button>
+                            </div>
+                          )) : <p className="admin-room-empty-occupants">No members assigned yet.</p>}
+                        </div>
+                        <div className="admin-room-card-actions">
+                          {!Number(room.locked) && occupied < capacity && <button className="btn primary" onClick={() => openAssignment("", String(room.id))}>Assign member</button>}
+                          <button className="btn" onClick={() => setEditing(room)}>Edit</button>
+                          <Confirm
+                            title="Delete room"
+                            text={`Delete ${roomLabel(room)}? The room must be empty first.`}
+                            onConfirm={async () => {
+                              try {
+                                await api(`/rooms/${room.id}`, { method: "DELETE" });
+                                toast.success(`${roomLabel(room)} deleted`);
+                                await Promise.all([rooms.load(), finance.load()]);
+                              } catch (error: unknown) {
+                                toast.error(errorMessage(error));
+                              }
+                            }}
+                          >
+                            <button className="danger-link" type="button">Delete</button>
+                          </Confirm>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : group.totalRoomCount > 0 ? (
+                <p className="admin-room-empty">No rooms match your search.</p>
+              ) : (
+                <div className="admin-room-empty-team"><p>No rooms are allocated to this team yet.</p><button className="btn" onClick={() => setEditing({ team_id: group.team.id, capacity: 2, locked: 0 })}><Plus aria-hidden="true" /> Add the first room</button></div>
+              )}
+            </section>
+          );
+        })}
+        {showUnallocatedRooms && (unallocatedRooms.length > 0 || teamFilter === "__unallocated") && (
+          <section className="admin-room-team-group unallocated-room-group">
+            <div className="admin-room-team-heading">
+              <div><h2>Unallocated rooms</h2><p>These rooms are not assigned to a team yet.</p></div>
+            </div>
+            {unallocatedRooms.length ? (
+              <div className="admin-room-cards">
+                {unallocatedRooms.map((room, roomIndex) => {
+                  const assignments = room.assignments || [];
+                  const occupied = assignments.length;
+                  const capacity = Number(room.capacity || 0);
+                  return (
+                    <article className={`admin-room-card ${Number(room.locked) ? "is-locked" : ""}`} key={room.id}>
+                      <div className="admin-room-card-heading"><div className="admin-room-card-title"><Hotel aria-hidden="true" /><div><h3>{roomLabel(room, roomIndex + 1)}</h3><small>{occupied}/{capacity} places occupied</small></div></div><span className={`admin-room-status ${Number(room.locked) ? "locked" : occupied >= capacity ? "full" : "available"}`}>{Number(room.locked) ? "Locked" : occupied >= capacity ? "Full" : "Available"}</span></div>
+                      <div className="admin-room-capacity" role="img" aria-label={`${occupied} of ${capacity} places occupied`}><span style={{ width: `${capacity ? Math.min(100, occupied / capacity * 100) : 0}%` }} /></div>
+                      <div className="admin-room-price-line"><b>{occupied === 1 ? "Single occupancy" : occupied > 1 ? "Shared occupancy" : "No members assigned"}</b><span>{occupied === 1 && singleRoomSupplement > 0 ? `Supplement ${fmtMoney(singleRoomSupplement)}` : `${Math.max(0, capacity - occupied)} places available`}</span></div>
+                      <div className="admin-room-occupants">{assignments.length ? assignments.map((assignment: Row) => <div className="admin-room-occupant" key={assignment.member_id}><span><b>{assignment.name}</b><small>{teamName(teams.data, assignment.team_id)}</small></span><button type="button" className="admin-room-move" onClick={() => openAssignment(String(assignment.member_id), String(room.id))}>Move</button><button type="button" className="room-remove" aria-label={`Remove ${assignment.name} from room`} onClick={() => void removeAssignment(String(assignment.member_id))}><Trash2 aria-hidden="true" /></button></div>) : <p className="admin-room-empty-occupants">No members assigned yet.</p>}</div>
+                      <div className="admin-room-card-actions">{!Number(room.locked) && occupied < capacity && <button className="btn primary" onClick={() => openAssignment("", String(room.id))}>Assign member</button>}<button className="btn" onClick={() => setEditing(room)}>Edit</button><Confirm title="Delete room" text={`Delete ${roomLabel(room)}? The room must be empty first.`} onConfirm={async () => { try { await api(`/rooms/${room.id}`, { method: "DELETE" }); toast.success(`${roomLabel(room)} deleted`); await Promise.all([rooms.load(), finance.load()]); } catch (error: unknown) { toast.error(errorMessage(error)); } }}><button className="danger-link" type="button">Delete</button></Confirm></div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : <p className="admin-room-empty">No unallocated rooms match this filter.</p>}
+          </section>
+        )}
+        {!loading && teamGroups.length === 0 && unallocatedRooms.length === 0 && <p className="admin-room-empty">No rooms match your search.</p>}
+      </div>
+
+      <Modal title="Assign a team member to a room" description="Rooms are limited to their allocated team and available capacity." open={assignmentOpen} onOpenChange={(open) => !open && setAssignmentOpen(false)} className="admin-room-dialog">
+        <form className="portal-form admin-room-assignment-form" onSubmit={saveAssignment}>
+          <Field label="Team member" name="member_id" children={<select value={assignmentMemberId} required onChange={(event) => { setAssignmentMemberId(event.target.value); const selected = members.data.find((member) => String(member.id) === event.target.value); const room = rooms.data.find((item) => String(item.id) === assignmentRoomId); if (room && selected && room.team_id && String(room.team_id) !== String(selected.team_id)) setAssignmentRoomId(""); }}><option value="">Select a team member</option>{members.data.map((member) => <option key={member.id} value={member.id}>{member.name} · {teamName(teams.data, member.team_id)}{memberRoom.has(String(member.id)) ? ` · Room ${rooms.data.find((room) => String(room.id) === memberRoom.get(String(member.id)))?.number || "number pending"}` : " · No room"}</option>)}</select>} />
+          <Field label="Room" name="room_id" children={<select value={assignmentRoomId} required onChange={(event) => setAssignmentRoomId(event.target.value)}><option value="">Select a room</option>{availableRoomOptions.map((room) => <option key={room.id} value={room.id}>{roomLabel(room)} · {room.team_id ? teamName(teams.data, room.team_id) : "will be allocated to the selected member's team"} · {(room.assignments || []).length}/{room.capacity}</option>)}</select>} />
+          <div className="form-actions"><button type="button" className="btn" onClick={() => setAssignmentOpen(false)}>Cancel</button><button className="btn primary" disabled={assignmentBusy} aria-busy={assignmentBusy}>{assignmentBusy ? "Saving…" : "Save assignment"}</button></div>
+        </form>
+      </Modal>
+
+      <Modal title={editing?.id ? `Edit ${roomLabel(editing)}` : "Add room"} open={editing !== undefined} onOpenChange={(open) => !open && setEditing(undefined)} className="admin-room-dialog">
+        <form className="portal-form" onSubmit={saveRoom}>
+          <Field label="Room number" name="number" defaultValue={editing?.number} required />
+          <Field label="Capacity" name="capacity" type="number" defaultValue={editing?.capacity || 2} min={Math.max(1, (editing?.assignments || []).length)} required />
+          <Field label="Allocated team" name="team_id" children={<select name="team_id" defaultValue={editing?.team_id || ""} disabled={Boolean(editing?.id && editing.assignments?.length)}><option value="">Not allocated</option>{sortedTeams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>} />
+          {Boolean(editing?.id && editing.assignments?.length) && <p className="admin-room-edit-note">Move all assigned members before changing this room’s team.</p>}
+          <Field label="Status" name="locked" children={<select name="locked" defaultValue={editing?.locked || 0}><option value="0">Available</option><option value="1">Locked</option></select>} />
+          <FormButtons busy={roomBusy} onCancel={() => setEditing(undefined)} />
+        </form>
+      </Modal>
+    </section>
+  );
+}
+
+function RoomsPanelLegacy({ refresh }: { refresh: number }) {
+  const admin = false;
   const rooms = useData("/rooms", refresh),
     members = useData("/delegation", refresh),
     teams = useData("/teams", refresh),
