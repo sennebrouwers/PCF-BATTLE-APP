@@ -5272,7 +5272,8 @@ function RoomsPanelV2({
     teams = useData("/teams", refresh),
     [editing, setEditing] = useState<Row | null | undefined>(undefined),
     [memberId, setMemberId] = useState(""),
-    [roomId, setRoomId] = useState("");
+    [roomId, setRoomId] = useState(""),
+    [teamFilter, setTeamFilter] = useState("");
   const assignedMemberIds = useMemo(
     () =>
       new Set(
@@ -5286,6 +5287,15 @@ function RoomsPanelV2({
   );
   const unassignedMembers = members.data.filter(
     (member: Row) => !assignedMemberIds.has(member.id),
+  );
+  const visibleRooms = useMemo(
+    () =>
+      !teamFilter
+        ? rooms.data
+        : teamFilter === "__unassigned"
+          ? rooms.data.filter((room: Row) => !room.team_id)
+          : rooms.data.filter((room: Row) => String(room.team_id || "") === teamFilter),
+    [rooms.data, teamFilter],
   );
   async function assign(
     rid: string | null = roomId || null,
@@ -5366,7 +5376,7 @@ function RoomsPanelV2({
         </select>
         <select value={roomId} onChange={(e) => setRoomId(e.target.value)}>
           <option value="">Unassigned / No room</option>
-          {rooms.data.map((r: Row) => (
+          {visibleRooms.map((r: Row) => (
             <option key={r.id} value={r.id}>
               Room {r.number}
             </option>
@@ -5413,8 +5423,28 @@ function RoomsPanelV2({
             </div>
           ))}
         </section>
-        <div className="roomgrid">
-          {rooms.data.map((r: Row) => (
+        <div className="room-list-column">
+          {admin && (
+            <div className="room-team-filter">
+              <label htmlFor="room-team-filter">Filter rooms by team</label>
+              <select
+                id="room-team-filter"
+                value={teamFilter}
+                onChange={(event) => {
+                  setTeamFilter(event.target.value);
+                  setRoomId("");
+                }}
+              >
+                <option value="">All teams</option>
+                <option value="__unassigned">Unallocated rooms</option>
+                {teams.data.map((team: Row) => (
+                  <option key={team.id} value={team.id}>{team.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="roomgrid">
+            {visibleRooms.length ? visibleRooms.map((r: Row) => (
             <article
               key={r.id}
               onDragOver={(e) => e.preventDefault()}
@@ -5497,7 +5527,8 @@ function RoomsPanelV2({
                 </div>
               )}
             </article>
-          ))}
+            )) : <p className="room-filter-empty">No rooms match this filter.</p>}
+          </div>
         </div>
       </div>
       {admin && (
