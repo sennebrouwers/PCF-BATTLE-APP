@@ -10844,3 +10844,7 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 
 /* Space the team cards on the admin Logistics page. */
 .admin-logistics-overview{display:grid;gap:16px}
+
+
+/* Separate Finance settings from the Team payment status panel. */
+.admin-finance-settings{margin-top:20px}
