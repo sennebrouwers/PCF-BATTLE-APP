@@ -2203,6 +2203,7 @@ function Dashboard({
   const readyCount = readinessRows.filter((item: Row) => Boolean(item.stages?.find((stage: Row) => stage.key === "ready")?.done)).length;
   const teamNames = awaitingReview.slice(0, 3).map((team: Row) => team.name).join(", ");
   const extraReviewCount = Math.max(0, awaitingReview.length - 3);
+  const reviewGrammar = awaitingReview.length === 1 ? "team confirmation is" : "team confirmations are";
   const actionItems = [
     {
       id: "review",
@@ -2212,12 +2213,12 @@ function Dashboard({
       detail: teams.loading
         ? "Checking for team confirmations that need approval."
         : awaitingReview.length
-          ? `${awaitingReview.length} team confirmation(s) are waiting for approval${teamNames ? `: ${teamNames}` : ""}${extraReviewCount ? ` and ${extraReviewCount} more` : ""}.`
+          ? `${awaitingReview.length} ${reviewGrammar} waiting for approval${teamNames ? `: ${teamNames}` : ""}${extraReviewCount ? ` and ${extraReviewCount} more` : ""}.`
           : "No team confirmations are waiting for approval.",
       button: "Open Registration Review",
       page: "confirmations",
       icon: ClipboardCheck,
-      attention: awaitingReview.length > 0,
+      tone: awaitingReview.length ? "has-attention" : "is-clear",
     },
     {
       id: "finance",
@@ -2234,7 +2235,7 @@ function Dashboard({
       button: "Open Finance",
       page: "costs",
       icon: CircleDollarSign,
-      attention: overdueInvoices.length > 0,
+      tone: overdueInvoices.length ? "has-attention" : unpaidInvoices.length ? "is-progress" : "is-clear",
     },
     {
       id: "readiness",
@@ -2249,7 +2250,7 @@ function Dashboard({
       button: "Review team readiness",
       page: "operations",
       icon: Shield,
-      attention: readyCount < readinessRows.length,
+      tone: readyCount < readinessRows.length ? "is-progress" : "is-clear",
     },
   ] as const;
   const summary = [
@@ -2271,7 +2272,7 @@ function Dashboard({
             const Icon = item.icon;
             return (
               <article
-                className={`dashboard-action-card ${item.attention ? "has-attention" : "is-clear"}`}
+                className={`dashboard-action-card ${item.tone}`}
                 key={item.id}
               >
                 <span className="dashboard-action-icon"><Icon aria-hidden="true" /></span>
