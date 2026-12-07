@@ -726,7 +726,8 @@ async function buildOnboardingStatuses(teamIds: string[]) {
     const depositOpen = team.review_status === "approved_payment_open" && Boolean(deposit), depositDone = depositOpen && depositPaid >= depositTotal && depositTotal > 0, balanceOpen = depositDone && Boolean(balance), balanceDone = balanceOpen && totalPaid >= totalInvoiced;
     const setupDone = hasValue(team.contact_person) && hasValue(team.phone) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) && validExpectedDelegation, delegationDone = members.length > 0 && memberIssues.length === 0, roomsDone = unassigned.length === 0 && members.length > 0, complete = issues.length === 0 && roomsDone;
     const needsMissing = members.filter((member) => !hasValue(member.dietary) || !hasValue(member.accessibility_needs)).length;
-    const preparationDone = Boolean(roomsDone && hasValue(team.emergency_contact_name) && hasValue(team.emergency_contact_phone) && members.length && needsMissing === 0);
+    const emergencyContactMissing = !hasValue(team.emergency_contact_name) || !hasValue(team.emergency_contact_phone);
+    const preparationDone = Boolean(roomsDone && !emergencyContactMissing && members.length && needsMissing === 0);
     const stages = [
       { key: "registration", label: "Registration", done: true, state: "completed" },
       { key: "selection", label: "Selection", done: true, state: "completed" },
@@ -743,7 +744,7 @@ async function buildOnboardingStatuses(teamIds: string[]) {
     ];
     const ready = balanceDone && complete && preparationDone && team.review_status === "approved_payment_open", current = stages.find((stage) => stage.state === "current") || stages.find((stage) => !stage.done) || stages[stages.length - 1];
     const action = ready ? "Tournament onboarding is complete" : balanceDone && !preparationDone ? "Complete room assignments, emergency contact and individual needs by 1 April 2027" : "Complete the next registration step";
-    return { team: { id: team.id, name: team.name }, status: team.review_status, stages: [...stages, { key: "ready", label: "Tournament Ready", done: ready, state: ready ? "completed" : "upcoming" }], current: current.label, action, review: { issues: issues.length, members: members.length, unassigned: unassigned.length, needsMissing }, payment: { deposit: depositTotal, paid: depositPaid, due: deposit?.due_at || null, balance: balanceTotal, balancePaid, totalInvoiced, totalPaid } };
+    return { team: { id: team.id, name: team.name }, status: team.review_status, stages: [...stages, { key: "ready", label: "Tournament Ready", done: ready, state: ready ? "completed" : "upcoming" }], current: current.label, action, review: { issues: issues.length, members: members.length, unassigned: unassigned.length, needsMissing, emergencyContactMissing }, payment: { deposit: depositTotal, paid: depositPaid, due: deposit?.due_at || null, balance: balanceTotal, balancePaid, totalInvoiced, totalPaid } };
   });
 }
 const fmtMoneyServer = (value: number) => `€${value.toFixed(2)}`;
