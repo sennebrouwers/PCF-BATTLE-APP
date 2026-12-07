@@ -380,6 +380,7 @@ function Modal({
   description?: string;
   children: ReactNode;
 }) {
+  const compactDialog = className.includes("confirm-dialog") || className.includes("member-details-dialog");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -398,7 +399,7 @@ function Modal({
           boxSizing: "border-box",
           width: "min(1180px, calc(100vw - 24px))",
           maxWidth: "calc(100vw - 24px)",
-          height: className.includes("confirm-dialog") ? "auto" : "min(900px, calc(100dvh - 24px))",
+          height: compactDialog ? "auto" : "min(900px, calc(100dvh - 24px))",
           maxHeight: "calc(100dvh - 24px)",
           minHeight: 0,
           margin: 0,
@@ -413,11 +414,11 @@ function Modal({
           className="modal-body"
           style={{
             display: "flex",
-            flex: className.includes("confirm-dialog") ? "0 0 auto" : "1 1 0",
+            flex: compactDialog ? "0 0 auto" : "1 1 0",
             flexDirection: "column",
             minHeight: 0,
-            height: className.includes("confirm-dialog") ? "auto" : 0,
-            overflow: className.includes("confirm-dialog") ? "visible" : "hidden",
+            height: compactDialog ? "auto" : 0,
+            overflow: compactDialog ? "visible" : "hidden",
           }}
         >
           {children}
@@ -4890,6 +4891,7 @@ function Delegation({
     teams = useData("/teams", refresh),
     finance = useData<Row>("/finance", refresh),
     [editing, setEditing] = useState<Row | null | undefined>(undefined),
+    [viewing, setViewing] = useState<Row | null>(null),
     [team, setTeam] = useState("all"),
     [memberType, setMemberType] = useState<
       "PLAYER" | "COACH" | "STAFF" | "TEAM_MANAGER" | "ASSISTANT" | ""
@@ -4956,6 +4958,50 @@ function Delegation({
     ),
     rosterLocked = (teamId: string) => lockedTeamIds.has(teamId),
     currentTeamLocked = !admin && Boolean(teams.data[0]?.id && rosterLocked(teams.data[0].id));
+  const displayMemberValue = (value: unknown) => {
+    const text = String(value ?? "").trim();
+    return text || "Not provided";
+  };
+  const memberTypeLabel = (member: Row) => {
+    const type = String(member.member_type || member.role || "").toUpperCase();
+    if (type === "PLAYER") return "Player";
+    if (type === "COACH") return "Coach";
+    if (type === "TEAM_MANAGER") return "Team manager";
+    if (type === "ASSISTANT") return "Assistant";
+    if (type === "STAFF") return "Staff";
+    return type ? type.replace(/_/g, " ") : "Not provided";
+  };
+  const playerRoleLabel = (role: unknown) => {
+    switch (String(role || "").toUpperCase()) {
+      case "KEEPER": return "Goalkeeper";
+      case "T_STICK": return "T-stick";
+      case "HANDSTICK": return "Handstick";
+      default: return displayMemberValue(role);
+    }
+  };
+  const assistantPlayer = viewing?.assistant_player_id
+    ? members.data.find((member: Row) => String(member.id) === String(viewing.assistant_player_id))
+    : undefined;
+  const memberDetails = viewing ? [
+    ...(admin ? [{ label: "Team", value: teamName(teams.data, viewing.team_id) }] : []),
+    { label: "Full name", value: displayMemberValue(viewing.name) },
+    { label: "Date of birth", value: viewing.dob ? fmtDate(viewing.dob) : "Not provided" },
+    { label: "Member type", value: memberTypeLabel(viewing) },
+    ...(String(viewing.member_type || viewing.role || "").toUpperCase() === "PLAYER" ? [
+      { label: "Playing role", value: playerRoleLabel(viewing.player_role) },
+      { label: "Shirt number", value: viewing.number !== null && viewing.number !== undefined && String(viewing.number).trim() ? `#${viewing.number}` : "Not provided" },
+      { label: "Classification points", value: displayMemberValue(viewing.classification_points) },
+    ] : []),
+    ...(String(viewing.member_type || viewing.role || "").toUpperCase() === "ASSISTANT" ? [
+      { label: "Linked player", value: displayMemberValue(assistantPlayer?.name) },
+    ] : []),
+    { label: "Privacy consent", value: Number(viewing.privacy_consent ?? 0) === 1 ? "Granted" : "Not granted" },
+    { label: "Photo publication consent", value: Number(viewing.photo_consent ?? 0) === 1 ? "Granted" : "Not granted" },
+    { label: "Portrait photo", value: viewing.photo ? "Uploaded" : "Not uploaded" },
+    { label: "Dietary requirements or allergies", value: displayMemberValue(viewing.dietary), wide: true },
+    { label: "Accessibility needs", value: displayMemberValue(viewing.accessibility_needs), wide: true },
+    { label: "Notes", value: displayMemberValue(viewing.notes), wide: true },
+  ] : [];
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saveLock.current || busy) return;
@@ -5084,6 +5130,13 @@ function Delegation({
                   : "Staff"}
             </Badge>
             <div className="row-actions">
+              <button
+                type="button"
+                aria-label={`View details for ${m.name}`}
+                onClick={() => setViewing(m)}
+              >
+                View details
+              </button>
               <button
                 onClick={() => {
                   const type =
@@ -5257,6 +5310,34 @@ function Delegation({
             </div>
           </div>
         </form>
+      </Modal>
+      <Modal
+        title="Member details"
+        description={viewing ? `${viewing.name} · ${memberTypeLabel(viewing)}` : undefined}
+        open={Boolean(viewing)}
+        onOpenChange={(open) => !open && setViewing(null)}
+        className="member-details-dialog"
+      >
+        {viewing && (
+          <div className="member-details-overview">
+            {viewing.photo && Number(viewing.photo_consent ?? 0) === 1 && (
+              <div className="member-details-portrait">
+                <img src={viewing.photo} alt={`Portrait of ${viewing.name}`} />
+              </div>
+            )}
+            <div className="review-detail-grid member-details-grid">
+              {memberDetails.map((detail) => (
+                <span className={detail.wide ? "wide" : undefined} key={detail.label}>
+                  <small>{detail.label}</small>
+                  <b>{detail.value}</b>
+                </span>
+              ))}
+            </div>
+            <div className="form-actions member-details-actions">
+              <button type="button" className="btn primary" onClick={() => setViewing(null)}>Close</button>
+            </div>
+          </div>
+        )}
       </Modal>
     </section>
   );
