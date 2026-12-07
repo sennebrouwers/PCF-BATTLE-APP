@@ -380,14 +380,14 @@ function isInvoiceOverdue(invoice: Row) {
   return dueDate.length === 10 && dueDate < todayKey && Number(invoice.remaining || 0) > 0.009;
 }
 function humanizeAuditAction(value: unknown) {
-  const words = String(value || "").replaceAll("_", " ").trim().toLowerCase().split(/\\s+/).filter(Boolean);
+  const words = String(value || "").replaceAll("_", " ").trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return "updated";
   const verbs: Record<string, string> = { create: "created", update: "updated", delete: "deleted", approve: "approved", select: "selected", send: "sent", reset: "reset" };
   words[0] = verbs[words[0]] || words[0];
   return words.join(" ");
 }
 function humanizeAuditEntity(value: unknown) {
-  return String(value || "record").replaceAll("_", " ").replace(/\\s+/g, " ").trim().toLowerCase();
+  return String(value || "record").replaceAll("_", " ").replace(/\s+/g, " ").trim().toLowerCase();
 }
 const sortMatches = (a: Row, b: Row) =>
   matchStamp(a).localeCompare(matchStamp(b));
