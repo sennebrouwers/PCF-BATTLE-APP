@@ -10840,3 +10840,7 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 .member-details-portrait img{width:128px;height:128px;object-fit:cover;border:1px solid var(--line);border-radius:12px}
 .member-details-actions{justify-content:flex-end;margin-top:4px}
 @media(max-width:600px){.member-details-grid{grid-template-columns:1fr}.member-details-grid .wide{grid-column:auto}}
+
+
+/* Space the team cards on the admin Logistics page. */
+.admin-logistics-overview{display:grid;gap:16px}
