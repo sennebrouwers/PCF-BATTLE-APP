@@ -8654,112 +8654,132 @@ function TeamLogistics({
   return (
     <div className="team-logistics-page">
       <section className="panel">
-        <div className="panelhead">
+        <div className="panelhead team-logistics-heading">
           <div>
             <span className="eyebrow">Tournament preparation</span>
-            <h3>Travel & logistics</h3>
-            <small>Complete this information by 1 April 2027.</small>
+            <h3>Team travel and emergency contact</h3>
+            <small>Enter all times in Leuven local time.</small>
           </div>
-          <span className="status-pill pending">Due 1 April 2027</span>
+          <span className="team-logistics-deadline">Deadline · 1 Apr 2027</span>
         </div>
-        <p className="form-help">
-          Enter arrival and departure times in Leuven local time. If there are
-          no dietary or accessibility requirements for a member, write “None”.
-        </p>
-        <form className="portal-form" onSubmit={save}>
-          <Field
-            label="Arrival date and time (Leuven local time)"
-            name="arrival_at"
-            type="datetime-local"
-            defaultValue={team.arrival_at || ""}
-            required
-          />
-          <Field
-            label="Arrival transport"
-            name="arrival_transport"
-            defaultValue={team.arrival_transport || ""}
-            placeholder="For example, train, coach or accessible minibus"
-            required
-          />
-          <Field
-            label="Departure date and time (Leuven local time)"
-            name="departure_at"
-            type="datetime-local"
-            defaultValue={team.departure_at || ""}
-            required
-          />
-          <Field
-            label="Departure transport"
-            name="departure_transport"
-            defaultValue={team.departure_transport || ""}
-            placeholder="For example, train, coach or accessible minibus"
-            required
-          />
-          <Field
-            label="Team emergency contact name"
-            name="emergency_contact_name"
-            defaultValue={team.emergency_contact_name || ""}
-            required
-          />
-          <Field
-            label="Team emergency contact phone"
-            name="emergency_contact_phone"
-            type="tel"
-            defaultValue={team.emergency_contact_phone || ""}
-            required
-          />
-          <div className="form-actions wide">
+        <form className="portal-form team-logistics-form" onSubmit={save}>
+          <section className="team-logistics-section">
+            <div className="team-logistics-section-heading">
+              <span>1</span>
+              <div><h4>Arrival</h4><small>When and how your delegation arrives in Leuven.</small></div>
+            </div>
+            <div className="team-logistics-fields">
+              <Field
+                label="Arrival date and time"
+                name="arrival_at"
+                type="datetime-local"
+                defaultValue={team.arrival_at || ""}
+                required
+              />
+              <Field
+                label="Arrival transport"
+                name="arrival_transport"
+                defaultValue={team.arrival_transport || ""}
+                placeholder="For example, train, coach or accessible minibus"
+                required
+              />
+            </div>
+          </section>
+          <section className="team-logistics-section">
+            <div className="team-logistics-section-heading">
+              <span>2</span>
+              <div><h4>Departure</h4><small>When and how your delegation leaves Leuven.</small></div>
+            </div>
+            <div className="team-logistics-fields">
+              <Field
+                label="Departure date and time"
+                name="departure_at"
+                type="datetime-local"
+                defaultValue={team.departure_at || ""}
+                required
+              />
+              <Field
+                label="Departure transport"
+                name="departure_transport"
+                defaultValue={team.departure_transport || ""}
+                placeholder="For example, train, coach or accessible minibus"
+                required
+              />
+            </div>
+          </section>
+          <section className="team-logistics-section">
+            <div className="team-logistics-section-heading">
+              <span>3</span>
+              <div><h4>Emergency contact</h4><small>One person we can reach during the tournament.</small></div>
+            </div>
+            <div className="team-logistics-fields">
+              <Field
+                label="Contact name"
+                name="emergency_contact_name"
+                defaultValue={team.emergency_contact_name || ""}
+                required
+              />
+              <Field
+                label="Contact phone"
+                name="emergency_contact_phone"
+                type="tel"
+                defaultValue={team.emergency_contact_phone || ""}
+                required
+              />
+            </div>
+          </section>
+          <div className="form-actions team-logistics-actions">
             <button className="btn primary" disabled={busy}>
-              {busy ? "Saving…" : "Save logistics"}
+              {busy ? "Saving…" : "Save travel details"}
             </button>
           </div>
         </form>
       </section>
       <section className="panel">
-        <div className="panelhead">
+        <div className="panelhead team-logistics-heading">
           <div>
-            <h3>Rooms, dietary & accessibility</h3>
+            <h3>Rooms and individual needs</h3>
             <small>
               {unassigned.length
-                ? `${unassigned.length} delegation member(s) still need a room.`
+                ? `${unassigned.length} member(s) still need a room.`
                 : "Everyone has a room assignment."}
             </small>
           </div>
           <button className="btn" type="button" onClick={() => onNavigate("rooms")}>
-            Open Rooms
+            Manage rooms
           </button>
         </div>
         <p className="form-help">
           {memberNeedsMissing.length
-            ? `${memberNeedsMissing.length} member(s) still need dietary and accessibility information. Update each member in Delegation and enter “None” where there are no needs.`
+            ? `${memberNeedsMissing.length} member(s) still need dietary or accessibility information. Update each member in Delegation and enter “None” if there are no requirements.`
             : "Dietary and accessibility details are complete for every member."}
         </p>
-        <div className="portal-table">
+        <div className="team-logistics-member-list">
           {members.data.map((member: Row) => (
-            <div className="portal-row" key={member.id}>
-              <span>
-                <b>{member.name}</b>
-                <small>
-                  Dietary: {String(member.dietary || "").trim() || "Not provided"} ·
-                  Accessibility: {String(member.accessibility_needs || "").trim() || "Not provided"}
-                </small>
-              </span>
-              <span>
-                {assignedMemberIds.has(String(member.id)) ? "Room assigned" : "Room needed"}
-              </span>
-            </div>
+            <article className="team-logistics-member" key={member.id}>
+              <div className="team-logistics-member-heading">
+                <div><b>{member.name}</b><small>{member.member_type || member.role}</small></div>
+                <span className={assignedMemberIds.has(String(member.id)) ? "room-status assigned" : "room-status"}>
+                  {assignedMemberIds.has(String(member.id)) ? "Room assigned" : "Room needed"}
+                </span>
+              </div>
+              <div className="team-logistics-needs">
+                <div><small>Dietary needs or allergies</small><span>{String(member.dietary || "").trim() || "Not provided"}</span></div>
+                <div><small>Accessibility needs</small><span>{String(member.accessibility_needs || "").trim() || "Not provided"}</span></div>
+              </div>
+            </article>
           ))}
+          {!members.data.length && <Empty text="Add delegation members to complete room and individual need details." />}
         </div>
-        <div className="form-actions">
+        <div className="form-actions team-logistics-actions">
           <button className="btn" type="button" onClick={() => onNavigate("delegation")}>
-            Update member needs
+            Edit member details
           </button>
         </div>
       </section>
     </div>
   );
 }
-
 function Team({
   active,
   refresh,
