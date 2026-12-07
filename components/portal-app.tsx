@@ -116,7 +116,6 @@ const nav = {
     ["confirmations", "Registration Review", ClipboardList],
     ["mvp", "MVP voting", Trophy],
     ["rooms", "Rooms", Hotel],
-    ["logistics", "Logistics", CalendarDays],
     ["costs", "Finance", CircleDollarSign],
     ["sponsors", "Sponsors", Trophy],
     ["links", "Links", Link2],
@@ -129,7 +128,6 @@ const nav = {
     ["contacts", "Contacts", Phone],
     ["delegation", "Delegation", Users],
     ["rooms", "Rooms", Hotel],
-    ["logistics", "Logistics", CalendarDays],
     ["info", "Team Info", Shield],
     ["documents", "Documents", FileText],
     ["review", "Team Confirmation", ClipboardCheck],
@@ -1335,7 +1333,6 @@ function Admin({
     return <ConfirmationsOverview refresh={refresh} />;
   if (active === "mvp") return <MvpVoting refresh={refresh} admin />;
   if (active === "rooms") return <RoomsPanelV2 refresh={refresh} admin />;
-  if (active === "logistics") return <AdminLogisticsOverview refresh={refresh} />;
   if (active === "invites") return <Invites refresh={refresh} />;
   if (active === "costs")
     return (
@@ -1502,7 +1499,7 @@ const ONBOARDING_STAGE_GROUPS = [
     keys: ["review", "confirmation", "registration_review"],
   },
   { key: "payments", label: "Payments", keys: ["deposit", "balance"] },
-  { key: "logistics", label: "Final logistics", keys: ["logistics"] },
+  { key: "preparation", label: "Final preparation", keys: ["preparation"] },
   { key: "ready", label: "Tournament Ready", keys: ["ready"] },
 ];
 function groupOnboardingStages(stages: Row[]) {
@@ -1532,7 +1529,7 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
           <h3>Team onboarding</h3>
           <small>
             Team setup → Delegation & rooms → Final confirmation →
-            Payments → Final logistics → Tournament Ready
+            Payments → Final preparation → Tournament Ready
           </small>
         </div>
       </div>
@@ -1581,83 +1578,6 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
         )}
       </div>
     </section>
-  );
-}
-
-function AdminLogisticsOverview({ refresh }: { refresh: number }) {
-  const teams = useData<Row[]>("/teams", refresh),
-    members = useData<Row[]>("/delegation", refresh),
-    rooms = useData<Row[]>("/rooms", refresh);
-  const roomByMember = new Map<string, string>();
-  for (const room of rooms.data) {
-    for (const assignment of room.assignments || []) {
-      roomByMember.set(
-        String(assignment.member_id),
-        String(room.number || "Room number pending"),
-      );
-    }
-  }
-  const hasValue = (value: unknown) => String(value || "").trim().length > 0;
-  const formatLeuvenTime = (value: unknown) =>
-    String(value || "").trim()
-      ? String(value).replace("T", " ")
-      : "Not provided";
-  return (
-    <div className="admin-logistics-overview">
-      <section className="panel">
-        <div className="panelhead">
-          <div>
-            <span className="eyebrow">Tournament preparation</span>
-            <h2>Final logistics</h2>
-            <small>Teams should complete these details by 1 April 2027.</small>
-          </div>
-        </div>
-        <p className="form-help">
-          Arrival, departure, transport and one emergency contact are recorded
-          per team. Dietary and accessibility needs are recorded for each
-          delegation member. Times are shown in Leuven local time.
-        </p>
-      </section>
-      {teams.data.map((team: Row) => {
-        const delegation = members.data.filter((member: Row) => member.team_id === team.id);
-        const assignedCount = delegation.filter((member: Row) => roomByMember.has(String(member.id))).length;
-        const complete = Boolean(
-          delegation.length &&
-          assignedCount === delegation.length &&
-          hasValue(team.arrival_at) &&
-          hasValue(team.arrival_transport) &&
-          hasValue(team.departure_at) &&
-          hasValue(team.departure_transport) &&
-          hasValue(team.emergency_contact_name) &&
-          hasValue(team.emergency_contact_phone) &&
-          delegation.every((member: Row) => hasValue(member.dietary) && hasValue(member.accessibility_needs)),
-        );
-        return (
-          <section className="panel admin-logistics-team" key={team.id}>
-            <div className="panelhead">
-              <div className="team-heading">
-                <TeamMark team={team} />
-                <div>
-                  <h3>{team.name}</h3>
-                  <small>{delegation.length} delegation member(s) · {assignedCount} room assignment(s)</small>
-                </div>
-              </div>
-              <Badge>{complete ? "Ready" : "Details missing"}</Badge>
-            </div>
-            <div className="review-detail-grid">
-              <span><small>Arrival (Leuven local time)</small><b>{formatLeuvenTime(team.arrival_at)}</b></span>
-              <span><small>Arrival transport</small><b>{team.arrival_transport || "Not provided"}</b></span>
-              <span><small>Departure (Leuven local time)</small><b>{formatLeuvenTime(team.departure_at)}</b></span>
-              <span><small>Departure transport</small><b>{team.departure_transport || "Not provided"}</b></span>
-              <span><small>Emergency contact</small><b>{team.emergency_contact_name || "Not provided"}</b></span>
-              <span><small>Emergency phone</small><b>{team.emergency_contact_phone || "Not provided"}</b></span>
-            </div>
-
-          </section>
-        );
-      })}
-      {!teams.loading && !teams.data.length && <Empty text="No teams found" />}
-    </div>
   );
 }
 
@@ -6539,7 +6459,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
           <span className="eyebrow">Finance</span>
           <h2>Payment journey</h2>
           <p>
-            Team confirmation → Registration Review → Deposit → Remaining balance → Final logistics → Tournament Ready.
+            Team confirmation → Registration Review → Deposit → Remaining balance → Final preparation → Tournament Ready.
           </p>
         </div>
         <Confirm
@@ -7663,6 +7583,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
         "group_id", "expected_delegation_size", "invoice_requested", "billing_address",
         "billing_name", "vat_number", "billing_postal_code", "billing_city",
         "billing_country", "color", "logo", "team_photo", "login_email", "login_password",
+        "emergency_contact_name", "emergency_contact_phone",
       ]);
       for (const key of Object.keys(b)) if (!allowedTeamFields.has(key)) delete b[key];
       editing?.id
@@ -7783,6 +7704,13 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                           <Field label="Contact full name" name="contact_person" defaultValue={editing?.contact_person} required />
                           <Field label="Contact email address" name="contact_email" type="email" defaultValue={editing?.contact_email} required />
                           <PhoneField defaultValue={editing?.phone} defaultCode={editing?.phone_country_code || "+32"} required />
+                          <div className="team-info-section">
+                            <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Due by 1 April 2027. PCF BATTLE will communicate the team check-in time.</p></div>
+                            <div className="team-info-section-grid">
+                              <Field label="Emergency contact name" name="emergency_contact_name" defaultValue={editing?.emergency_contact_name || ""} />
+                              <Field label="Emergency contact phone number" name="emergency_contact_phone" type="tel" defaultValue={editing?.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
+                            </div>
+                          </div>
                           <Field label="Login email" name="login_email" type="email" defaultValue={editing?.login_email} required />
                         </div>
                       </section>
@@ -8684,122 +8612,6 @@ function ContactsPanel({
   );
 }
 
-function TeamLogistics({
-  refresh,
-  reload,
-}: {
-  refresh: number;
-  reload: () => void;
-}) {
-  const teams = useData("/teams", refresh),
-    team = teams.data[0],
-    [busy, setBusy] = useState(false);
-  if (!team) return <section className="panel">Loading logistics…</section>;
-  async function save(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const values = Object.fromEntries(new FormData(e.currentTarget));
-    setBusy(true);
-    try {
-      await api(`/teams/${team.id}`, {
-        method: "PUT",
-        body: JSON.stringify(values),
-      });
-      toast.success("Travel and emergency contact details saved");
-      reload();
-    } catch (error: unknown) {
-      toast.error(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="team-logistics-page">
-      <section className="panel">
-        <div className="panelhead team-logistics-heading">
-          <div>
-            <span className="eyebrow">Tournament preparation</span>
-            <h3>Team travel and emergency contact</h3>
-            <small>Enter all times in Leuven local time.</small>
-          </div>
-          <span className="team-logistics-deadline">Deadline · 1 Apr 2027</span>
-        </div>
-        <form className="portal-form team-logistics-form" onSubmit={save}>
-          <section className="team-logistics-section">
-            <div className="team-logistics-section-heading">
-              <span>1</span>
-              <div><h4>Arrival</h4><small>When and how your delegation arrives in Leuven.</small></div>
-            </div>
-            <div className="team-logistics-fields">
-              <Field
-                label="Arrival date and time"
-                name="arrival_at"
-                type="datetime-local"
-                defaultValue={team.arrival_at || ""}
-                required
-              />
-              <Field
-                label="Arrival transport"
-                name="arrival_transport"
-                defaultValue={team.arrival_transport || ""}
-                placeholder="For example, train, coach or accessible minibus"
-                required
-              />
-            </div>
-          </section>
-          <section className="team-logistics-section">
-            <div className="team-logistics-section-heading">
-              <span>2</span>
-              <div><h4>Departure</h4><small>When and how your delegation leaves Leuven.</small></div>
-            </div>
-            <div className="team-logistics-fields">
-              <Field
-                label="Departure date and time"
-                name="departure_at"
-                type="datetime-local"
-                defaultValue={team.departure_at || ""}
-                required
-              />
-              <Field
-                label="Departure transport"
-                name="departure_transport"
-                defaultValue={team.departure_transport || ""}
-                placeholder="For example, train, coach or accessible minibus"
-                required
-              />
-            </div>
-          </section>
-          <section className="team-logistics-section">
-            <div className="team-logistics-section-heading">
-              <span>3</span>
-              <div><h4>Emergency contact</h4><small>One person we can reach during the tournament.</small></div>
-            </div>
-            <div className="team-logistics-fields">
-              <Field
-                label="Contact name"
-                name="emergency_contact_name"
-                defaultValue={team.emergency_contact_name || ""}
-                required
-              />
-              <Field
-                label="Contact phone"
-                name="emergency_contact_phone"
-                type="tel"
-                defaultValue={team.emergency_contact_phone || ""}
-                required
-              />
-            </div>
-          </section>
-          <div className="form-actions team-logistics-actions">
-            <button className="btn primary" disabled={busy}>
-              {busy ? "Saving…" : "Save travel details"}
-            </button>
-          </div>
-        </form>
-      </section>
-
-    </div>
-  );
-}
 function Team({
   active,
   refresh,
@@ -8818,7 +8630,6 @@ function Team({
   else if (active === "contacts") content = <ContactsPanel refresh={refresh} />;
   else if (active === "delegation") content = <Delegation refresh={refresh} />;
   else if (active === "rooms") content = <RoomsPanelV2 refresh={refresh} />;
-  else if (active === "logistics") content = <TeamLogistics refresh={refresh} reload={reload} />;
   else if (active === "info")
     content = <TeamInfoV2 refresh={refresh} reload={reload} accountEmail={accountEmail} />;
   else if (active === "documents") content = <Documents refresh={refresh} />;
@@ -8842,19 +8653,17 @@ function TeamOnboardingProgress({
   const members = teamData?.members || [];
   const hasValue = (value: unknown) => String(value || "").trim().length > 0;
   const localTeam = teamData?.team || {};
-  const localHasAddress =
-    hasValue(localTeam.address) ||
-    [
-      localTeam.address_street,
-      localTeam.address_number,
-      localTeam.address_postal_code,
-      localTeam.address_city,
-      localTeam.address_country,
-    ].some(hasValue);
+  const expectedDelegation = Number(localTeam.expected_delegation_size);
   const localSetup =
+    hasValue(localTeam.name) &&
+    hasValue(localTeam.address_country) &&
+    hasValue(localTeam.logo) &&
     hasValue(localTeam.contact_person) &&
+    hasValue(localTeam.contact_email) &&
     hasValue(localTeam.phone) &&
-    localHasAddress;
+    Number.isInteger(expectedDelegation) &&
+    expectedDelegation >= 1 &&
+    expectedDelegation <= 16;
   const localDelegation = Boolean(
     members.length &&
     members.every((member: Row) => {
@@ -8868,16 +8677,15 @@ function TeamOnboardingProgress({
   const localRooms = Boolean(
     members.length && (teamData?.rooms || []).length >= members.length,
   );
-  const localLogistics = Boolean(
+  const localPreparation = Boolean(
     localRooms &&
-    hasValue(localTeam.arrival_at) &&
-    hasValue(localTeam.arrival_transport) &&
-    hasValue(localTeam.departure_at) &&
-    hasValue(localTeam.departure_transport) &&
     hasValue(localTeam.emergency_contact_name) &&
     hasValue(localTeam.emergency_contact_phone) &&
     members.length &&
     members.every((member: Row) => hasValue(member.dietary) && hasValue(member.accessibility_needs)),
+  );
+  const localNeedsMissing = members.some(
+    (member: Row) => !hasValue(member.dietary) || !hasValue(member.accessibility_needs),
   );
   const reviewStatus = String(
     teamData?.team?.review_status || "information_incomplete",
@@ -8943,7 +8751,7 @@ function TeamOnboardingProgress({
     },
     { key: "deposit", label: "Deposit", state: "upcoming" },
     { key: "balance", label: "Remaining balance", state: "upcoming" },
-    { key: "logistics", label: "Final logistics", done: localLogistics, state: localLogistics ? "completed" : "upcoming" },
+    { key: "preparation", label: "Final preparation", done: localPreparation, state: localPreparation ? "completed" : "upcoming" },
     { key: "ready", label: "Tournament Ready", done: false, state: "upcoming" },
   ];
   const stageKeys = [
@@ -8955,7 +8763,7 @@ function TeamOnboardingProgress({
     "registration_review",
     "deposit",
     "balance",
-    "logistics",
+    "preparation",
     "ready",
   ];
   const serverStages = (data.stages || []).filter((stage: Row) =>
@@ -8977,7 +8785,9 @@ function TeamOnboardingProgress({
       ? "Complete your delegation"
       : !localRooms
         ? "Assign everyone to a room"
-        : reviewStatus === "changes_requested"
+        : !localPreparation
+          ? "Complete the emergency contact, rooming and individual needs by 1 April 2027"
+          : reviewStatus === "changes_requested"
           ? "Review the requested changes"          : reviewStatus === "awaiting_admin"
             ? "No action required — Registration Review is pending"
             : reviewStatus === "approved_payment_open"              ? "Payment is being prepared"
@@ -8986,19 +8796,30 @@ function TeamOnboardingProgress({
     ? `Pay the deposit of ${fmtMoney(Number(data.payment.deposit))}`    : !current || (current.key === "setup" && !setupStage?.done)
       ? localAction
       : data.action || localAction;
+  const preparationActionPage =
+    !hasValue(localTeam.emergency_contact_name) || !hasValue(localTeam.emergency_contact_phone)
+      ? "info"
+      : !localRooms || Number(data.review?.unassigned || 0) > 0
+        ? "rooms"
+        : localNeedsMissing
+          ? "delegation"
+          : null;
   const actionPage = depositOpen
     ? "finance"
     : current?.key === "setup"
-      ? "info"      : current?.key === "delegation"
+      ? "info"
+      : current?.key === "delegation"
         ? "delegation"
         : current?.key === "rooms"
-          ? "rooms"          : current?.key === "review" ||
+          ? "rooms"
+          : current?.key === "review" ||
               current?.key === "confirmation" ||
               current?.key === "registration_review"
-            ? "review"            : current?.key === "deposit" || current?.key === "balance"
+            ? "review"
+            : current?.key === "deposit" || current?.key === "balance"
               ? "finance"
-              : current?.key === "logistics"
-                ? "logistics"
+              : current?.key === "preparation"
+                ? preparationActionPage
                 : null;
   return (    <section
       className={`onboarding-shell panel${actionPage ? " is-clickable" : ""}`}
@@ -9256,7 +9077,7 @@ function TeamInfoV2({
       }
       const allowedTeamFields = new Set([
         "name", "address_country", "contact_person", "contact_email", "phone", "phone_country_code",
-        "expected_delegation_size", "logo", "invoice_requested",
+        "emergency_contact_name", "emergency_contact_phone", "expected_delegation_size", "logo", "invoice_requested",
         "billing_address", "billing_name", "vat_number", "billing_postal_code",
         "billing_city", "billing_country",
       ]);
@@ -9293,6 +9114,13 @@ function TeamInfoV2({
               <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" children={<input name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required disabled={delegationLocked} />} />
           {delegationLocked && <p className="form-help wide">The delegation size is locked because the 30% deposit has been paid. Names can still be updated. Contact PCF BATTLE by email to request a count change.</p>}
                 </div>
+          </div>
+          <div className="team-info-section">
+            <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Add one person we can reach during the tournament by 1 April 2027. PCF BATTLE will communicate the team check-in time.</p></div>
+            <div className="team-info-section-grid">
+              <Field label="Emergency contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
+              <Field label="Emergency contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
+            </div>
           </div>
           <label className="portal-field wide checkbox-field">
             <input name="invoice_requested" type="checkbox" value="1" checked={invoiceRequested} onChange={(event) => setInvoiceRequested(event.target.checked)} />
@@ -9347,6 +9175,13 @@ function TeamInfoV2({
               <Field label="Contact full name" name="contact_person" defaultValue={team.contact_person} required />
               <Field label="Contact email address" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
+              <div className="team-info-section">
+                <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Add one person we can reach during the tournament by 1 April 2027. PCF BATTLE will communicate the team check-in time.</p></div>
+                <div className="team-info-section-grid">
+                  <Field label="Emergency contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
+                  <Field label="Emergency contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
+                </div>
+              </div>
             </div>
             <div hidden={teamStep !== 5}>
               <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" children={<input name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required disabled={delegationLocked} />} />
@@ -9369,6 +9204,8 @@ function TeamInfoV2({
                 <div><dt>Contact person</dt><dd>{reviewData.contact_person || team.contact_person || "Not provided"}</dd></div>
                 <div><dt>Contact email</dt><dd>{reviewData.contact_email || team.contact_email || accountEmail || "Not provided"}</dd></div>
                 <div><dt>Phone</dt><dd>{reviewData.phone || team.phone || "Not provided"}</dd></div>
+                <div><dt>Emergency contact</dt><dd>{reviewData.emergency_contact_name || team.emergency_contact_name || "Not provided"}</dd></div>
+                <div><dt>Emergency phone</dt><dd>{reviewData.emergency_contact_phone || team.emergency_contact_phone || "Not provided"}</dd></div>
                 <div><dt>Expected delegation</dt><dd>{reviewData.expected_delegation_size || String(team.expected_delegation_size || "Not provided")}</dd></div>
                 <div><dt>Team logo</dt><dd>{removeLogo ? "Will be removed" : logoSelected ? "New logo selected" : team.logo ? "Uploaded" : "Not uploaded"}</dd></div>
                 <div><dt>Invoice</dt><dd>{invoiceRequested ? reviewData.billing_name || team.billing_name || "Details added" : "Not requested"}</dd></div>
