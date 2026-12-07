@@ -2320,9 +2320,8 @@ function OperationsHub({
 }) {
   const matches = useData("/matches", refresh, true),
     teams = useData("/teams", refresh),
-    members = useData("/delegation", refresh),
-    rooms = useData("/rooms", refresh),
-    payments = useData("/payments", refresh),
+    finance = useData<Row>("/finance", refresh),
+    onboarding = useData<Row[]>("/team-onboardings", refresh),
     audit = useData("/audit", refresh),
     checks = useData<HealthCheck>("/tournament-checks", refresh),
     [focusMode, setFocusMode] = useState(false),
@@ -2330,44 +2329,29 @@ function OperationsHub({
     scheduled = [...matches.data]
       .filter((m: Row) => m.status !== "finished")
       .sort(sortMatches),
-    teamChecks = teams.data.map((team: Row) => {
-      const delegation = members.data.filter((m: Row) => m.team_id === team.id),
-        players = delegation.filter((m: Row) => m.role === "PLAYER"),
-        assignedRooms = rooms.data.filter((r: Row) => r.team_id === team.id),
-        invoice = payments.data.filter((p: Row) => p.team_id === team.id),
-        missing = [
-          !team.logo && "logo",
-          !team.team_photo && "team photo",
-          !team.contact_person && "contact",
-          players.length === 0 && "players",
-          delegation.length === 0 && "delegation",
-          assignedRooms.length === 0 && "rooms",
-          invoice.length === 0 && "payment record",
-          delegation.some((member: Row) => !member.privacy_consent) &&
-            "privacy consent",
-          delegation.some(
-            (member: Row) =>
-              member.member_type === "PLAYER" &&
-              !member.player_role,
-          ) && "player role",
-        ].filter(Boolean);
-      return { team, delegation, players, assignedRooms, invoice, missing };
-    }),
+    invoiceRows = getInvoiceBalances(finance.data as Row),
+    outstandingInvoices = invoiceRows.filter((invoice: Row) => invoice.remaining > 0.009),
+    overdueInvoices = outstandingInvoices.filter(isInvoiceOverdue),
+    teamChecks = (onboarding.data || []).map((status: Row) => ({
+      team: status.team,
+      status,
+      ready: Boolean(status.stages?.find((stage: Row) => stage.key === "ready")?.done),
+    })),
     alerts = [
       ...(checks.data?.issues || []),
+      ...teams.data
+        .filter((team: Row) => team.review_status === "awaiting_admin")
+        .map((team: Row) => `${team.name}: registration review awaiting approval`),
       ...teamChecks
-        .filter((x: any) => x.missing.length)
-        .map((x: any) => `${x.team.name}: ${x.missing.join(", ")}`),
+        .filter((item: Row) => item.status.current === "Final preparation" && !item.ready)
+        .map((item: Row) => `${item.team.name}: final preparation due 1 April 2027`),
       ...matches.data
-        .filter((m: Row) => (m.referee_ids || []).length !== 2)
-        .map((m: Row) => `${m.start_time || "TBD"}: match needs two referees`),
-      ...payments.data
-        .filter((p: Row) => p.status === "overdue")
-        .map((p: Row) => `${p.team_name || "Team"}: payment overdue`),
+        .filter((match: Row) => match.status !== "finished" && (match.referee_ids || []).length !== 2)
+        .map((match: Row) => `${match.start_time || "TBD"}: match needs two referees`),
+      ...overdueInvoices
+        .map((invoice: Row) => `${invoice.team_name || "Team"}: invoice ${invoice.invoice_number || ""} overdue (${fmtMoney(invoice.remaining)})`),
     ],
-    due = payments.data
-      .filter((p: Row) => p.status !== "paid")
-      .reduce((sum: number, p: Row) => sum + Number(p.amount || 0), 0);
+    due = outstandingInvoices.reduce((sum: number, invoice: Row) => sum + invoice.remaining, 0);
   useEffect(() => {
     try {
       setFocusMode(
@@ -2443,8 +2427,8 @@ function OperationsHub({
         <article>
           <small>Teams ready</small>
           <b>
-            {teamChecks.filter((x: any) => !x.missing.length).length}/
-            {teams.data.length}
+            {teamChecks.filter((item: Row) => item.ready).length}/
+            {teamChecks.length}
           </b>
         </article>
       </div>
@@ -2525,29 +2509,23 @@ function OperationsHub({
           </div>
         </div>
         <div className="readiness-grid">
-          {teamChecks.map((item: any) => {
-            const complete = 8 - item.missing.length;
-            return (
-              <article key={item.team.id}>
-                <TeamMark team={item.team} />
-                <span>
-                  <b>{item.team.name}</b>
-                  <small>
-                    {item.players.length} players · {item.delegation.length}{" "}
-                    members · {item.assignedRooms.length} rooms
-                  </small>
-                  <em>
-                    {item.missing.length
-                      ? `Missing: ${item.missing.join(", ")}`
-                      : "Ready"}
-                  </em>
-                </span>
-                <strong>
-                  {Math.max(0, Math.round((complete / 8) * 100))}%
-                </strong>
-              </article>
-            );
-          })}
+          {teamChecks.map((item: Row) => (
+            <article key={item.team.id} className={item.ready ? "team-readiness-ready" : "team-readiness-incomplete"}>
+              <TeamMark team={item.team} />
+              <span>
+                <b>{item.team.name}</b>
+                <small>
+                  {item.status.review?.members || 0} members · {item.status.review?.unassigned || 0} without a room
+                </small>
+                <em>
+                  {item.ready
+                    ? "All onboarding steps complete"
+                    : `${item.status.current || "In progress"} · ${item.status.action || "Review team progress"}`}
+                </em>
+              </span>
+              <strong>{item.ready ? "Ready" : "In progress"}</strong>
+            </article>
+          ))}
         </div>
       </section>
       <section className="panel">
