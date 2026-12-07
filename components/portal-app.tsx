@@ -8609,31 +8609,14 @@ function ContactsPanel({
 function TeamLogistics({
   refresh,
   reload,
-  onNavigate,
 }: {
   refresh: number;
   reload: () => void;
-  onNavigate: (page: string) => void;
 }) {
   const teams = useData("/teams", refresh),
-    members = useData("/delegation", refresh),
-    rooms = useData("/rooms", refresh),
     team = teams.data[0],
     [busy, setBusy] = useState(false);
   if (!team) return <section className="panel">Loading logistics…</section>;
-  const assignedMemberIds = new Set(
-    rooms.data.flatMap((room: Row) =>
-      (room.assignments || []).map((assignment: Row) => String(assignment.member_id)),
-    ),
-  );
-  const unassigned = members.data.filter(
-    (member: Row) => !assignedMemberIds.has(String(member.id)),
-  );
-  const memberNeedsMissing = members.data.filter(
-    (member: Row) =>
-      !String(member.dietary || "").trim() ||
-      !String(member.accessibility_needs || "").trim(),
-  );
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.currentTarget));
@@ -8735,48 +8718,7 @@ function TeamLogistics({
           </div>
         </form>
       </section>
-      <section className="panel">
-        <div className="panelhead team-logistics-heading">
-          <div>
-            <h3>Rooms and individual needs</h3>
-            <small>
-              {unassigned.length
-                ? `${unassigned.length} member(s) still need a room.`
-                : "Everyone has a room assignment."}
-            </small>
-          </div>
-          <button className="btn" type="button" onClick={() => onNavigate("rooms")}>
-            Manage rooms
-          </button>
-        </div>
-        <p className="form-help">
-          {memberNeedsMissing.length
-            ? `${memberNeedsMissing.length} member(s) still need dietary or accessibility information. Update each member in Delegation and enter “None” if there are no requirements.`
-            : "Dietary and accessibility details are complete for every member."}
-        </p>
-        <div className="team-logistics-member-list">
-          {members.data.map((member: Row) => (
-            <article className="team-logistics-member" key={member.id}>
-              <div className="team-logistics-member-heading">
-                <div><b>{member.name}</b><small>{member.member_type || member.role}</small></div>
-                <span className={assignedMemberIds.has(String(member.id)) ? "room-status assigned" : "room-status"}>
-                  {assignedMemberIds.has(String(member.id)) ? "Room assigned" : "Room needed"}
-                </span>
-              </div>
-              <div className="team-logistics-needs">
-                <div><small>Dietary needs or allergies</small><span>{String(member.dietary || "").trim() || "Not provided"}</span></div>
-                <div><small>Accessibility needs</small><span>{String(member.accessibility_needs || "").trim() || "Not provided"}</span></div>
-              </div>
-            </article>
-          ))}
-          {!members.data.length && <Empty text="Add delegation members to complete room and individual need details." />}
-        </div>
-        <div className="form-actions team-logistics-actions">
-          <button className="btn" type="button" onClick={() => onNavigate("delegation")}>
-            Edit member details
-          </button>
-        </div>
-      </section>
+
     </div>
   );
 }
@@ -8798,7 +8740,7 @@ function Team({
   else if (active === "contacts") content = <ContactsPanel refresh={refresh} />;
   else if (active === "delegation") content = <Delegation refresh={refresh} />;
   else if (active === "rooms") content = <RoomsPanelV2 refresh={refresh} />;
-  else if (active === "logistics") content = <TeamLogistics refresh={refresh} reload={reload} onNavigate={onNavigate} />;
+  else if (active === "logistics") content = <TeamLogistics refresh={refresh} reload={reload} />;
   else if (active === "info")
     content = <TeamInfoV2 refresh={refresh} reload={reload} accountEmail={accountEmail} />;
   else if (active === "documents") content = <Documents refresh={refresh} />;
