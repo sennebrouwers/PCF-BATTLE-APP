@@ -6459,7 +6459,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
           <span className="eyebrow">Finance</span>
           <h2>Payment journey</h2>
           <p>
-            Team confirmation → Registration Review → Deposit → Remaining balance → Final logistics → Tournament Ready.
+            Team confirmation → Registration Review → Deposit → Remaining balance → Final preparation → Tournament Ready.
           </p>
         </div>
         <Confirm
@@ -7705,7 +7705,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                           <Field label="Contact email address" name="contact_email" type="email" defaultValue={editing?.contact_email} required />
                           <PhoneField defaultValue={editing?.phone} defaultCode={editing?.phone_country_code || "+32"} required />
                           <div className="team-info-section">
-                            <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Due by 1 April 2027. PCF BATTLE communicates the check-in time.</p></div>
+                            <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Due by 1 April 2027. PCF BATTLE will communicate the team check-in time.</p></div>
                             <div className="team-info-section-grid">
                               <Field label="Emergency contact name" name="emergency_contact_name" defaultValue={editing?.emergency_contact_name || ""} />
                               <Field label="Emergency contact phone number" name="emergency_contact_phone" type="tel" defaultValue={editing?.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
@@ -9116,7 +9116,7 @@ function TeamInfoV2({
                 </div>
           </div>
           <div className="team-info-section">
-            <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Add one person we can reach during the tournament by 1 April 2027. PCF BATTLE will communicate the check-in time separately.</p></div>
+            <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Add one person we can reach during the tournament by 1 April 2027. PCF BATTLE will communicate the team check-in time.</p></div>
             <div className="team-info-section-grid">
               <Field label="Emergency contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
               <Field label="Emergency contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
@@ -9176,7 +9176,7 @@ function TeamInfoV2({
               <Field label="Contact email address" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
               <div className="team-info-section">
-                <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Add one person we can reach during the tournament by 1 April 2027. PCF BATTLE will communicate the check-in time separately.</p></div>
+                <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Add one person we can reach during the tournament by 1 April 2027. PCF BATTLE will communicate the team check-in time.</p></div>
                 <div className="team-info-section-grid">
                   <Field label="Emergency contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
                   <Field label="Emergency contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
