@@ -3962,13 +3962,32 @@ body {
   padding: 14px;
   display: grid;
   gap: 10px;
-  background: #fff;
+  background: var(--surface-3);
+  color: var(--ink);
 }
-.sponsor-admin-card img {
+.sponsor-admin-preview {
+  min-width: 0;
+  min-height: 70px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.sponsor-admin-card .sponsor-admin-preview img {
   width: 100%;
   height: 70px;
   object-fit: contain;
-  background: #fafafa;
+  background: transparent;
+}
+.sponsor-admin-card .sponsor-admin-logo-dark {
+  display: none;
+}
+:root[data-theme="dark"] .sponsor-admin-card.has-dark-logo .sponsor-admin-logo-light {
+  display: none;
+}
+:root[data-theme="dark"] .sponsor-admin-card.has-dark-logo .sponsor-admin-logo-dark {
+  display: block;
 }
 .sponsor-logos {
   display: flex;
