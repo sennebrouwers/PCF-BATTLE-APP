@@ -1148,6 +1148,9 @@ header nav a:hover {
 .dashboard-action-card.has-attention {
   border-inline-start: 4px solid var(--orange);
 }
+.dashboard-action-card.is-progress {
+  border-inline-start: 4px solid var(--pink);
+}
 .dashboard-action-card.is-clear {
   border-inline-start: 4px solid #16a34a;
 }
