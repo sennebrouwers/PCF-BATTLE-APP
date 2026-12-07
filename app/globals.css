@@ -10811,7 +10811,7 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 }
 
 
-/* Team logistics: clear sections for travel and compact member need cards. */
+/* Team logistics: clear sections for travel. */
 .team-logistics-page{display:grid;gap:16px;min-width:0}
 .team-logistics-heading{gap:12px;flex-wrap:wrap}
 .team-logistics-heading>div{min-width:0}
@@ -10826,19 +10826,4 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 .team-logistics-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
 .team-logistics-fields .portal-field{min-width:0}
 .team-logistics-actions{margin-top:2px}
-.team-logistics-member-list{display:grid;gap:10px}
-.team-logistics-member{min-width:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2,#f8fafc)}
-.team-logistics-member-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.team-logistics-member-heading>div{display:grid;gap:2px;min-width:0}
-.team-logistics-member-heading b{overflow-wrap:anywhere}
-.team-logistics-member-heading small{color:var(--muted);font-size:12px}
-.room-status{display:inline-flex;align-items:center;flex:none;padding:5px 9px;border:1px solid color-mix(in srgb,#d97706 40%,var(--line));border-radius:999px;background:color-mix(in srgb,#d97706 10%,var(--surface,#fff));color:#92400e;font-size:11px;font-weight:800}
-.room-status.assigned{border-color:color-mix(in srgb,#16a34a 38%,var(--line));background:color-mix(in srgb,#16a34a 10%,var(--surface,#fff));color:#166534}
-.team-logistics-needs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.team-logistics-needs>div{display:grid;gap:4px;min-width:0}
-.team-logistics-needs small{color:var(--muted);font-size:11px;font-weight:800}
-.team-logistics-needs span{min-width:0;overflow-wrap:anywhere;line-height:1.45}
-@media(max-width:760px){.team-logistics-fields,.team-logistics-needs{grid-template-columns:1fr}.team-logistics-member-heading{align-items:flex-start;flex-direction:column}.team-logistics-deadline{align-self:flex-start}}
-
-:root[data-theme="dark"] .room-status{color:#fbbf24}
-:root[data-theme="dark"] .room-status.assigned{color:#86efac}
+@media(max-width:760px){.team-logistics-fields{grid-template-columns:1fr}.team-logistics-deadline{align-self:flex-start}}
