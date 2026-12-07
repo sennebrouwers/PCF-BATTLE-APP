@@ -203,7 +203,7 @@ let preregistrationSchemaReady: Promise<void> | null = null;
 let securitySchemaReady: Promise<void> | null = null;
 let mediaSchemaReady: Promise<void> | null = null;
 let consentSchemaReady: Promise<void> | null = null;
-let teamLogisticsSchemaReady: Promise<void> | null = null;
+let teamPreparationSchemaReady: Promise<void> | null = null;
 let rateLimitCleanupAt = 0;
 async function ensureConsentSchema() {
   if (consentSchemaReady) return consentSchemaReady;
@@ -336,14 +336,10 @@ async function ensureFinanceSchema() {
   })();
   try { await financeSchemaReady; } catch (error) { financeSchemaReady = null; throw error; }
 }
-async function ensureTeamLogisticsSchema() {
-  if (teamLogisticsSchemaReady) return teamLogisticsSchemaReady;
-  teamLogisticsSchemaReady = (async () => {
+async function ensureTeamPreparationSchema() {
+  if (teamPreparationSchemaReady) return teamPreparationSchemaReady;
+  teamPreparationSchemaReady = (async () => {
     for (const statement of [
-      "ALTER TABLE teams ADD COLUMN arrival_at text",
-      "ALTER TABLE teams ADD COLUMN arrival_transport text",
-      "ALTER TABLE teams ADD COLUMN departure_at text",
-      "ALTER TABLE teams ADD COLUMN departure_transport text",
       "ALTER TABLE teams ADD COLUMN emergency_contact_name text",
       "ALTER TABLE teams ADD COLUMN emergency_contact_phone text",
       "ALTER TABLE delegation_members ADD COLUMN accessibility_needs text",
@@ -356,9 +352,9 @@ async function ensureTeamLogisticsSchema() {
     }
   })();
   try {
-    await teamLogisticsSchemaReady;
+    await teamPreparationSchemaReady;
   } catch (error) {
-    teamLogisticsSchemaReady = null;
+    teamPreparationSchemaReady = null;
     throw error;
   }
 }
@@ -571,7 +567,7 @@ function groupTeamRooms(rows: any[]) {
   return [...rooms.values()];
 }
 async function buildTeamReview(teamId: string, prepareSchema = true) {
-  await ensureTeamLogisticsSchema();
+  await ensureTeamPreparationSchema();
   await ensureConsentSchema();
   if (prepareSchema) {
     await ensureScheduleSchema();
@@ -678,7 +674,7 @@ async function buildOnboardingStatus(teamId: string) {
 async function buildOnboardingStatuses(teamIds: string[]) {
   if (!teamIds.length) return [];
   await ensureFinanceSchema();
-  await ensureTeamLogisticsSchema();
+  await ensureTeamPreparationSchema();
   await ensureConsentSchema();
   const placeholders = teamIds.map(() => "?").join(",");
   const [teamRows, memberRows, assignmentRows, invoiceRows, paymentRows, settings, tournament] = await Promise.all([
@@ -913,10 +909,6 @@ const resources: Record<string, string[]> = {
     "website",
     "group_id",
     "expected_delegation_size",
-    "arrival_at",
-    "arrival_transport",
-    "departure_at",
-    "departure_transport",
     "emergency_contact_name",
     "emergency_contact_phone",
     "invoice_requested",
@@ -2777,7 +2769,7 @@ export async function GET(
         return out({ error: "Forbidden" }, 403);
       if (["teams", "users", "links"].includes(table)) await ensureMediaSchema();
       if (table === "delegation_members") await ensureConsentSchema();
-      if (table === "teams" || table === "delegation_members") await ensureTeamLogisticsSchema();
+      if (table === "teams" || table === "delegation_members") await ensureTeamPreparationSchema();
       if (table === "teams") {
         if (u.role === "TEAM") return out(await list(table, "WHERE id=?", [u.teamId]));
         if (u.role === "ADMIN") return out(await list(table));
@@ -4059,7 +4051,7 @@ export async function POST(
       return out({ error: "Forbidden" }, 403);
     if (table === "delegation_members") await ensureConsentSchema();
     if (table === "teams") await ensureMediaSchema();
-    if (table === "teams" || table === "delegation_members") await ensureTeamLogisticsSchema();
+    if (table === "teams" || table === "delegation_members") await ensureTeamPreparationSchema();
     if (table === "rooms" || table === "tournaments" || table === "teams") await ensureScheduleSchema();
     if (table === "delegation_members") {
       if (u.role === "TEAM") {
@@ -4357,7 +4349,7 @@ export async function PUT(
   } else if (u.role !== "ADMIN") return out({ error: "Forbidden" }, 403);
   if (table === "teams") await ensureMediaSchema();
   if (table === "delegation_members") await ensureConsentSchema();
-  if (table === "teams" || table === "delegation_members") await ensureTeamLogisticsSchema();
+  if (table === "teams" || table === "delegation_members") await ensureTeamPreparationSchema();
   if (table === "tournaments" || table === "rooms" || table === "teams") await ensureScheduleSchema();
   if (table === "teams") {
     originalTeamRow = await db().prepare("SELECT * FROM teams WHERE id=?").bind(rid).first();
@@ -4587,16 +4579,16 @@ export async function PUT(
     }
   }
   if (table === "teams") {
-    const logisticsOnly = new Set(["arrival_at","arrival_transport","departure_at","departure_transport","emergency_contact_name","emergency_contact_phone"]);
+    const preparationOnly = new Set(["emergency_contact_name","emergency_contact_phone"]);
     const changedTeamFields = cols.filter((field) => String(originalTeamRow?.[field] ?? "") !== String(body[field] ?? ""));
-    if (changedTeamFields.some((field) => !logisticsOnly.has(field)))
+    if (changedTeamFields.some((field) => !preparationOnly.has(field)))
       await invalidateTeamConfirmationAfterEdit(rid);
   }
   if (table === "delegation_members") {
-    const logisticsOnly = new Set(["dietary","accessibility_needs","photo","photo_consent","privacy_consent","notes","name"]);
+    const nonConfirmationMemberFields = new Set(["dietary","accessibility_needs","photo","photo_consent","privacy_consent","notes","name"]);
     const changedMemberFields = cols.filter((field) => String(originalMemberRow?.[field] ?? "") !== String(body[field] ?? ""));
     const isPostDepositTeamEdit = u.role === "TEAM" && await teamHasPaidDeposit(originalMemberTeamId || "");
-    if (changedMemberFields.some((field) => !logisticsOnly.has(field)) || (!isPostDepositTeamEdit && changedMemberFields.some((field) => field === "name")))
+    if (changedMemberFields.some((field) => !nonConfirmationMemberFields.has(field)) || (!isPostDepositTeamEdit && changedMemberFields.some((field) => field === "name")))
       await invalidateTeamConfirmationAfterEdit(originalMemberTeamId || "");
     const nextTeamId = String(body.team_id || originalMemberTeamId || "");
     if (nextTeamId && nextTeamId !== originalMemberTeamId)
