@@ -1110,6 +1110,12 @@ export default function PortalApp({ role }: { role: Role }) {
     localStorage.setItem(`phb_active_page_${role}`, page);
   };
   useEffect(() => {
+    const setupRequested =
+      role === "team" && new URLSearchParams(window.location.search).get("setup") === "1";
+    if (setupRequested) {
+      setActive("info");
+      return;
+    }
     const saved = localStorage.getItem(`phb_active_page_${role}`);
     if (saved && items.some((item) => item[0] === saved)) setActive(saved);
   }, [role]);
@@ -10292,6 +10298,7 @@ function TeamInfoV2({
     [busy, setBusy] = useState(false),
     [teamStep, setTeamStep] = useState(1),
     [wizardComplete, setWizardComplete] = useState(false),
+    [forceSetup, setForceSetup] = useState(false),
     [removeLogo, setRemoveLogo] = useState(false),
     [logoSelected, setLogoSelected] = useState(false),
     [invoiceRequested, setInvoiceRequested] = useState(Boolean(team?.invoice_requested)),
@@ -10318,6 +10325,13 @@ function TeamInfoV2({
     setInvoiceRequested(Boolean(team?.invoice_requested));
   }, [team?.id, team?.invoice_requested]);
   useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("setup") !== "1") return;
+    setForceSetup(true);
+    url.searchParams.delete("setup");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, []);
+  useEffect(() => {
     if (team?.id) {
       const hasRequiredDetails = Boolean(
         String(team.name || "").trim() &&
@@ -10331,10 +10345,10 @@ function TeamInfoV2({
         Number(team.expected_delegation_size) <= 16
       );
       setWizardComplete(
-        localStorage.getItem(`team-info-wizard-complete:${team.id}`) === "true" || hasRequiredDetails,
+        !forceSetup && (localStorage.getItem(`team-info-wizard-complete:${team.id}`) === "true" || hasRequiredDetails),
       );
     }
-  }, [team?.id]);
+  }, [team?.id, forceSetup]);
   function readStepValidity() {
     const form = wizardFormRef.current;
     if (!form) return;

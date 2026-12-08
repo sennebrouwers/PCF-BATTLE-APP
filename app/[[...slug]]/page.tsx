@@ -227,7 +227,7 @@ function Signup() {
             <p>
               Your account is ready. You can now sign in to the team portal.
             </p>
-            <Link className="btn primary" href={`/login?return=${encodeURIComponent("/my-team")}`}>
+            <Link className="btn primary" href={`/login?return=${encodeURIComponent("/my-team?setup=1")}`}>
               Go to sign in <ChevronRight />
             </Link>
           </>
