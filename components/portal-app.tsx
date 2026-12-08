@@ -10443,7 +10443,7 @@ function TeamInfoV2({
   }
   if (wizardComplete) {
     return (
-      <section className="panel">
+      <section className="panel team-information-panel">
         <div className="panelhead">
           <h3>Team information</h3>
         </div>
@@ -10632,7 +10632,7 @@ function TeamInfoV2({
     );
   }
   return (
-    <section className="panel">
+    <section className="panel team-information-panel">
       <div className="panelhead">
         <h3>Team information</h3>
       </div>
