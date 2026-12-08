@@ -11583,25 +11583,38 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 
 /* Blocking, full-viewport team setup wizard. */
 .team-setup-backdrop[data-slot="dialog-overlay"] {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  overflow: hidden !important;
+  padding: 0 !important;
   background: rgba(12, 10, 15, 0.34) !important;
   backdrop-filter: blur(12px) saturate(0.85);
   -webkit-backdrop-filter: blur(12px) saturate(0.85);
 }
 
 .team-setup-modal[data-slot="dialog-content"] {
-  position: fixed !important;
-  inset: 0 !important;
-  top: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  left: 0 !important;
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
   transform: none !important;
   translate: none !important;
   box-sizing: border-box !important;
-  width: 100vw !important;
-  max-width: 100vw !important;
-  height: 100dvh !important;
-  max-height: 100dvh !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-width: 0 !important;
   min-height: 0 !important;
   margin: 0 !important;
   padding: 0 !important;
