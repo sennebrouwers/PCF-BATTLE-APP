@@ -4369,7 +4369,6 @@ export async function PUT(
   if (table === "delegation_members") await ensureConsentSchema();
   if (table === "teams" || table === "delegation_members") await ensureTeamPreparationSchema();
   if (table === "tournaments" || table === "rooms" || table === "teams") await ensureScheduleSchema();
-  if (table === "teams") await ensureTeamPreparationSchema();
   if (table === "teams") {
     originalTeamRow = await db().prepare("SELECT * FROM teams WHERE id=?").bind(rid).first();
     if (!originalTeamRow) return out({ error: "Team not found" }, 404);
