@@ -11393,3 +11393,14 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 .member-details-portrait img{width:128px;height:128px;object-fit:cover;border:1px solid var(--line);border-radius:12px}
 .member-details-actions{justify-content:flex-end;margin-top:4px}
 @media(max-width:600px){.member-details-grid{grid-template-columns:1fr}.member-details-grid .wide{grid-column:auto}}
+
+
+/* The reset warning is already a card; keep its wrapper invisible and separated. */
+.portal .panel.reset-tournament-panel {
+  margin-bottom: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
