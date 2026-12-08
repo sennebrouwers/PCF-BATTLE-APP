@@ -10687,30 +10687,11 @@ function TeamInfoV2({
     );
   }
   return (
-    <Dialog open={true} onOpenChange={() => {}}>
-      <DialogContent
-        className="portal-dialog team-setup-modal"
-        centerInOverlay={true}
-        overlayClassName="team-setup-backdrop"
-        showCloseButton={false}
-        aria-labelledby="team-setup-dialog-title"
-        aria-describedby="team-setup-dialog-description"
-        onEscapeKeyDown={(event) => event.preventDefault()}
-        onPointerDownOutside={(event) => event.preventDefault()}
-      >
-        <DialogHeader className="team-setup-modal-header">
-          <DialogTitle id="team-setup-dialog-title">Complete your team setup</DialogTitle>
-          <DialogDescription id="team-setup-dialog-description">
-            Finish every step and select “Finish setup” to save. The team portal will unlock after your setup is saved.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="team-setup-modal-body">
-          <section className="panel team-information-panel">
-            <div className="panelhead team-setup-content-heading">
-              <h3>Team information</h3>
-              <span className="team-setup-required">Required to continue</span>
-            </div>
-            <form ref={wizardFormRef} className="portal-form wizard-form team-portal-info-wizard" onInput={handleWizardInput} onChange={handleWizardInput} onSubmit={(event) => event.preventDefault()}>
+    <section className="panel team-information-panel">
+      <div className="panelhead">
+        <h3>Team information</h3>
+      </div>
+      <form ref={wizardFormRef} className="portal-form wizard-form team-portal-info-wizard" onInput={handleWizardInput} onChange={handleWizardInput} onSubmit={(event) => event.preventDefault()}>
         <div className="wizard-topbar wizard-progress-bar" aria-label="Team information progress">
           {teamSteps.map((label, index) => (
             <button type="button" key={label} disabled={index + 1 > teamStep + 1 || (index + 1 === teamStep + 1 && !stepValid)} className={teamStep === index + 1 ? "active" : teamStep > index + 1 ? "complete" : ""} onClick={() => { if (index + 1 <= teamStep + 1 && (index + 1 <= teamStep || stepValid)) setTeamStep(index + 1); }}>
@@ -10723,7 +10704,7 @@ function TeamInfoV2({
             <div className="wizard-question">
               <div className="wizard-question-icon"><UserRoundCog /></div>
               <h3>{teamStep === 1 ? "What is the team name?" : teamStep === 2 ? "Where is the team from?" : teamStep === 3 ? "Update the team logo" : teamStep === 4 ? "Who is the main team contact?" : teamStep === 5 ? "How large is the delegation?" : teamStep === 6 ? "Does the team need an invoice?" : "Review team information"}</h3>
-              <p>Complete each section. Your details will be saved when you finish the final step.</p>
+              <p>Update your team details. You can move back and forth without losing your changes.</p>
             </div>
             <div hidden={teamStep !== 1}>
               <Field label="Team name" name="name" defaultValue={team.name} required />
@@ -10761,7 +10742,7 @@ function TeamInfoV2({
             </div>
             <div hidden={teamStep !== 7} className="team-wizard-review">
               <h4>Review team information</h4>
-              <p>Review your information, then finish setup to unlock the team portal.</p>
+              <p>Check the details below, then save your changes.</p>
               <div className="team-wizard-review-actions" aria-label="Edit information sections">
                 <button type="button" className="btn small" onClick={() => setTeamStep(1)}>Edit team profile</button>
                 <button type="button" className="btn small" onClick={() => setTeamStep(4)}>Edit contacts</button>
@@ -10789,15 +10770,12 @@ function TeamInfoV2({
               {teamStep > 1 && <button type="button" className="btn" onClick={() => setTeamStep((step) => step - 1)}>Back</button>}
             </div>
             <div className="wizard-footer-next">
-              {teamStep < teamSteps.length ? <button type="button" className="btn primary" disabled={!stepValid} onClick={() => setTeamStep((step) => step + 1)}>Next <span aria-hidden="true">→</span></button> : <button type="button" className="btn primary" disabled={busy} aria-busy={busy} onClick={() => { void save(); }}>{busy ? "Saving…" : "Finish setup"}</button>}
+              {teamStep < teamSteps.length ? <button type="button" className="btn primary" disabled={!stepValid} onClick={() => setTeamStep((step) => step + 1)}>Next <span aria-hidden="true">→</span></button> : <button type="button" className="btn primary" disabled={busy} aria-busy={busy} onClick={() => { void save(); }}>{busy ? "Saving…" : "Save changes"}</button>}
             </div>
           </div>
         </div>
-            </form>
-          </section>
-        </div>
-      </DialogContent>
-    </Dialog>
+      </form>
+    </section>
   );
 }
 function Documents({ refresh }: { refresh: number }) {
