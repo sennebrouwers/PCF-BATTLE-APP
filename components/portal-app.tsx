@@ -1286,7 +1286,7 @@ export default function PortalApp({ role }: { role: Role }) {
         <div className="workspacehead">
           <div>
             <span>PCF BATTLE {tournamentYear}</span>
-            <h1>{items.find((x) => x[0] === active)?.[1]}</h1>
+            <h1>{role === "team" && teamSetupPending ? "Onboarding" : items.find((x) => x[0] === active)?.[1]}</h1>
           </div>
           <button
             className="btn"
