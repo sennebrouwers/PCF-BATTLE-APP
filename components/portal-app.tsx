@@ -8907,10 +8907,10 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                           <Field label="Contact email address" name="contact_email" type="email" defaultValue={editing?.contact_email} required />
                           <PhoneField defaultValue={editing?.phone} defaultCode={editing?.phone_country_code || "+32"} required />
                           <div className="team-info-section">
-                            <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Due by 1 April 2027. PCF BATTLE will communicate the team check-in time.</p></div>
+                            <div className="team-info-section-heading"><h4>Tournament Contact</h4><p>The person we can contact regarding your team during the tournament. Due by 1 April 2027.</p></div>
                             <div className="team-info-section-grid">
-                              <Field label="Emergency contact name" name="emergency_contact_name" defaultValue={editing?.emergency_contact_name || ""} />
-                              <Field label="Emergency contact phone number" name="emergency_contact_phone" type="tel" defaultValue={editing?.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
+                              <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={editing?.emergency_contact_name || ""} />
+                              <Field label="Tournament contact phone number" name="emergency_contact_phone" type="tel" defaultValue={editing?.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
                             </div>
                           </div>
                           <Field label="Login email" name="login_email" type="email" defaultValue={editing?.login_email} required />
@@ -10578,12 +10578,12 @@ function TeamInfoV2({
 
           <section className="team-info-section" role="group" aria-labelledby="team-emergency-heading">
             <div className="team-info-section-heading">
-              <h4 id="team-emergency-heading">Emergency contact</h4>
-              <p>Provide one person we can reach during the tournament. Complete this section by 1 April 2027.</p>
+              <h4 id="team-emergency-heading">Tournament Contact</h4>
+              <p>The person we can contact regarding your team during the tournament. Complete this section by 1 April 2027.</p>
             </div>
             <div className="team-info-section-grid">
-              <Field label="Emergency contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
-              <Field label="Emergency contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
+              <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
+              <Field label="Tournament contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
             </div>
           </section>
 
@@ -10669,10 +10669,10 @@ function TeamInfoV2({
               <Field label="Contact email address" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
               <div className="team-info-section">
-                <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Provide one person we can reach during the tournament. Complete this section by 1 April 2027.</p></div>
+                <div className="team-info-section-heading"><h4>Tournament Contact</h4><p>The person we can contact regarding your team during the tournament. Complete this section by 1 April 2027.</p></div>
                 <div className="team-info-section-grid">
-                  <Field label="Emergency contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
-                  <Field label="Emergency contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
+                  <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
+                  <Field label="Tournament contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
                 </div>
               </div>
             </div>
