@@ -10457,10 +10457,10 @@ function TeamInfoV2({
         >
           <div>
             <strong>
-              {hasEmergencyContact ? "Emergency contact details are on file" : "Emergency contact details are still needed"}
+              {hasEmergencyContact ? "Tournament contact details are on file" : "Tournament contact details are still needed"}
             </strong>
             <span>
-              Complete both fields by 1 April 2027. PCF BATTLE will send your team check-in time separately.
+              Complete both fields by 1 April 2027.
             </span>
           </div>
           <span className="team-info-deadline-date">Due 1 April 2027</span>
@@ -10703,8 +10703,8 @@ function TeamInfoV2({
                 <div><dt>Contact person</dt><dd>{reviewData.contact_person || team.contact_person || "Not provided"}</dd></div>
                 <div><dt>Contact email</dt><dd>{reviewData.contact_email || team.contact_email || accountEmail || "Not provided"}</dd></div>
                 <div><dt>Phone</dt><dd>{reviewData.phone || team.phone || "Not provided"}</dd></div>
-                <div><dt>Emergency contact</dt><dd>{reviewData.emergency_contact_name || team.emergency_contact_name || "Not provided"}</dd></div>
-                <div><dt>Emergency phone</dt><dd>{reviewData.emergency_contact_phone || team.emergency_contact_phone || "Not provided"}</dd></div>
+                <div><dt>Tournament contact</dt><dd>{reviewData.emergency_contact_name || team.emergency_contact_name || "Not provided"}</dd></div>
+                <div><dt>Tournament phone</dt><dd>{reviewData.emergency_contact_phone || team.emergency_contact_phone || "Not provided"}</dd></div>
                 <div><dt>Expected delegation</dt><dd>{reviewData.expected_delegation_size || String(team.expected_delegation_size || "Not provided")}</dd></div>
                 <div><dt>Team logo</dt><dd>{removeLogo ? "Will be removed" : logoSelected ? "New logo selected" : team.logo ? "Uploaded" : "Not uploaded"}</dd></div>
                 <div><dt>Invoice</dt><dd>{invoiceRequested ? reviewData.billing_name || team.billing_name || "Details added" : "Not requested"}</dd></div>
