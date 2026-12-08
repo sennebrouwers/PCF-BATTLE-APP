@@ -11532,3 +11532,46 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
     padding-left: 12px !important;
   }
 }
+
+/* Apply the same generous page spacing across the admin, team and referee portals. */
+:root {
+  --portal-page-gap: 24px;
+  --portal-panel-padding: 30px;
+}
+.portal .workspace {
+  display: grid;
+  align-content: start;
+  gap: var(--portal-page-gap);
+  padding-right: clamp(24px, 3vw, 40px);
+  padding-bottom: 48px;
+  padding-left: clamp(24px, 3vw, 40px);
+}
+.portal .workspacehead { margin-bottom: 0; }
+.portal .workspace .panel:not(.reset-tournament-panel) {
+  padding: var(--portal-panel-padding);
+}
+.portal .workspace .panelhead { margin-bottom: var(--portal-page-gap); }
+.portal .workspace .admin-dashboard,
+.portal .workspace .dashgrid,
+.portal .workspace .operations-hub:not(.focus-mode),
+.portal .workspace .team-page-content {
+  gap: var(--portal-page-gap);
+}
+.portal .workspace .team-page-content { display: grid; }
+.portal .workspace > .admin-onboarding-overview { margin-bottom: 0; }
+@media (max-width: 760px) {
+  :root {
+    --portal-page-gap: 20px;
+    --portal-panel-padding: 20px;
+  }
+  .portal .workspace {
+    gap: var(--portal-page-gap);
+    padding-right: max(20px, env(safe-area-inset-right));
+    padding-bottom: 32px;
+    padding-left: max(20px, env(safe-area-inset-left));
+  }
+  .portal .workspace .team-info-savebar {
+    margin: 12px -20px -20px;
+    padding: 12px 20px;
+  }
+}
