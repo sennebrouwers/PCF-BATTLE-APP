@@ -617,7 +617,7 @@ async function buildTeamReview(teamId: string, prepareSchema = true) {
   const hasValue = (value: unknown) => String(value || "").trim().length > 0;
   const expectedDelegation = Number(team.expected_delegation_size);
   const validExpectedDelegation = Number.isInteger(expectedDelegation) && expectedDelegation >= 1 && expectedDelegation <= 16;
-  if (!hasValue(team.contact_person) || !hasValue(team.phone) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) || !validExpectedDelegation) issues.push("Complete the required team contact email and delegation size");
+  if (!hasValue(team.contact_person) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) || !validExpectedDelegation) issues.push("Complete the required team contact email and delegation size");
   const participantSubtotal = members.length * unitPrice, accommodationSupplement = singleRooms.length * singleSupplement, total = participantSubtotal + accommodationSupplement, depositPercentage = Number(settings?.deposit_percentage || 30);
   const deposit = roundMoney(total * depositPercentage / 100), balance = roundMoney(total - deposit);
   return { team, members, rooms, unassigned, issues, settings, pricing: { unitPrice, singleSupplement, singleRoomCount: singleRooms.length, participantSubtotal, accommodationSupplement, total: roundMoney(total), depositPercentage, deposit, balance } };
@@ -647,7 +647,7 @@ async function buildOnboardingStatus(teamId: string) {
   const hasValue = (value: unknown) => String(value || "").trim().length > 0;
   const expectedDelegation = Number(team.expected_delegation_size);
   const validExpectedDelegation = Number.isInteger(expectedDelegation) && expectedDelegation >= 1 && expectedDelegation <= 16;
-  const setupDone = hasValue(team.contact_person) && hasValue(team.phone) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) && validExpectedDelegation;
+  const setupDone = hasValue(team.contact_person) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) && validExpectedDelegation;
   const delegationDone = Boolean(review.members.length && !review.members.some((member: any) => !member.name || (member.member_type === "PLAYER" && !member.player_role)));
   const roomsDone = review.unassigned.length === 0 && review.members.length > 0;
   const needsMissing = review.members.filter(
@@ -724,7 +724,7 @@ async function buildOnboardingStatuses(teamIds: string[]) {
     const expectedDelegation = Number(team.expected_delegation_size);
     const validExpectedDelegation = Number.isInteger(expectedDelegation) && expectedDelegation >= 1 && expectedDelegation <= 16;
     if (!members.length) issues.push({});
-    if (!hasValue(team.contact_person) || !hasValue(team.phone) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) || !validExpectedDelegation) issues.push({});
+    if (!hasValue(team.contact_person) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) || !validExpectedDelegation) issues.push({});
     const roomOccupants = roomOccupantsByTeam.get(team.id) || new Map<string, number>();
     const singleRoomCount = [...roomOccupants.values()].filter((occupants) => occupants === 1).length;
     const total = roundMoney(members.length * unitPrice + singleRoomCount * singleSupplement), depositAmount = roundMoney(total * depositPercentage / 100), balanceAmount = roundMoney(total - depositAmount);
@@ -732,7 +732,7 @@ async function buildOnboardingStatuses(teamIds: string[]) {
     const depositPaid = Number(paymentsByInvoice.get(deposit?.id) || 0), balancePaid = Number(paymentsByInvoice.get(balance?.id) || 0), depositTotal = Number(deposit?.total_amount || depositAmount), balanceTotal = Number(balance?.total_amount || balanceAmount);
     const teamInvoices = invoicesByTeam.get(team.id) || [], totalInvoiced = roundMoney(teamInvoices.reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0)), totalPaid = roundMoney(teamInvoices.reduce((sum, invoice) => sum + Number(paymentsByInvoice.get(invoice.id) || 0), 0));
     const depositOpen = team.review_status === "approved_payment_open" && Boolean(deposit), depositDone = depositOpen && depositPaid >= depositTotal && depositTotal > 0, balanceOpen = depositDone && Boolean(balance), balanceDone = balanceOpen && totalPaid >= totalInvoiced;
-    const setupDone = hasValue(team.contact_person) && hasValue(team.phone) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) && validExpectedDelegation, delegationDone = members.length > 0 && memberIssues.length === 0, roomsDone = unassigned.length === 0 && members.length > 0, complete = issues.length === 0 && roomsDone;
+    const setupDone = hasValue(team.contact_person) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) && validExpectedDelegation, delegationDone = members.length > 0 && memberIssues.length === 0, roomsDone = unassigned.length === 0 && members.length > 0, complete = issues.length === 0 && roomsDone;
     const needsMissing = members.filter((member) => !hasValue(member.dietary) || !hasValue(member.accessibility_needs)).length;
     const emergencyContactMissing = !hasValue(team.emergency_contact_name) || !hasValue(team.emergency_contact_phone);
     const preparationDone = Boolean(roomsDone && !emergencyContactMissing && members.length && needsMissing === 0);
@@ -2133,7 +2133,7 @@ export async function GET(
       if (!team) return out({ error: "Team not found" }, 404);
       const members = await list("delegation_members", "WHERE team_id=? AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE' ORDER BY role,number,name", [team.id]);
       const rooms = (await db().prepare("SELECT r.number,r.capacity,m.name FROM room_assignments ra JOIN rooms r ON r.id=ra.room_id JOIN delegation_members m ON m.id=ra.member_id WHERE m.team_id=? AND COALESCE(m.role,'')!='REFEREE' AND COALESCE(m.member_type,'')!='REFEREE' ORDER BY r.number,m.name").bind(team.id).all()).results as any[];
-      const lines = ["PCF BATTLE · TEAM INFORMATION", "", team.name, `Group: ${team.group_id || "-"}`, `Contact person: ${team.contact_person || "-"}`, `Email: ${team.contact_email || "-"}`, `Phone: ${team.phone || "-"}`, `WhatsApp: ${team.whatsapp || "-"}`, `Address: ${team.address || "-"}`, `Website: ${team.website || "-"}`, `Invoice requested: ${team.invoice_requested ? "Yes" : "No"}`, "", "DELEGATION OVERVIEW", ...members.map((member: any) => `${member.role}  #${member.number ?? "-"}  ${member.name}${member.dob ? `  | DOB: ${member.dob}` : ""}${member.classification_points ? `  | Classification: ${member.classification_points}` : ""}${member.player_role ? `  | Role: ${member.player_role}` : ""}`), "", "ROOM ALLOCATION", ...(rooms.length ? rooms.map((room: any) => `Room ${room.number}  ·  ${room.name}`) : ["No rooms assigned"]), "", `Generated: ${new Date().toLocaleString("en-BE")}`];
+      const lines = ["PCF BATTLE · TEAM INFORMATION", "", team.name, `Group: ${team.group_id || "-"}`, `Contact person: ${team.contact_person || "-"}`, `Email: ${team.contact_email || "-"}`, `Tournament contact: ${team.emergency_contact_name || "-"}`, `Tournament contact phone: ${team.emergency_contact_phone || "-"}`, `WhatsApp: ${team.whatsapp || "-"}`, `Address: ${team.address || "-"}`, `Website: ${team.website || "-"}`, `Invoice requested: ${team.invoice_requested ? "Yes" : "No"}`, "", "DELEGATION OVERVIEW", ...members.map((member: any) => `${member.role}  #${member.number ?? "-"}  ${member.name}${member.dob ? `  | DOB: ${member.dob}` : ""}${member.classification_points ? `  | Classification: ${member.classification_points}` : ""}${member.player_role ? `  | Role: ${member.player_role}` : ""}`), "", "ROOM ALLOCATION", ...(rooms.length ? rooms.map((room: any) => `Room ${room.number}  ·  ${room.name}`) : ["No rooms assigned"]), "", `Generated: ${new Date().toLocaleString("en-BE")}`];
       return new NextResponse(simplePdf(lines), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${team.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-team-info.pdf"`, "Cache-Control": "private, no-store" } });
     }
     if (path === "live-state") {
