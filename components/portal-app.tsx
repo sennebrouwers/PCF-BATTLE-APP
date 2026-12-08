@@ -1103,6 +1103,7 @@ export default function PortalApp({ role }: { role: Role }) {
     [refresh, setRefresh] = useState(0),
     [refreshing, setRefreshing] = useState(false),
     [unread, setUnread] = useState(0),
+    [teamSetupPending, setTeamSetupPending] = useState(role === "team"),
     previousUnread = useRef<number | null>(null);
   const reload = () => setRefresh((x) => x + 1);
   const refreshAll = () => {
@@ -1128,11 +1129,13 @@ export default function PortalApp({ role }: { role: Role }) {
       role === "team" && new URLSearchParams(window.location.search).get("setup") === "1";
     if (setupRequested) {
       if (pendingKey) localStorage.setItem(pendingKey, "true");
+      if (role === "team") setTeamSetupPending(true);
       setActive("info");
       localStorage.setItem(`phb_active_page_${role}`, "info");
       return;
     }
     if (pendingKey && localStorage.getItem(pendingKey) === "true") {
+      if (role === "team") setTeamSetupPending(true);
       setActive("info");
       localStorage.setItem(`phb_active_page_${role}`, "info");
       return;
@@ -1212,7 +1215,7 @@ export default function PortalApp({ role }: { role: Role }) {
   }, [user?.id]);
   if (!user) return null;
   return (
-    <div className="portal">
+    <div className={`portal ${role === "team" && teamSetupPending ? "team-setup-incomplete" : ""}`}>
       <header>
         <Link className="brand" href="/">
           <img src="/PFB_Logo_Pink.svg" alt="Powerchair Floorball Battle logo" />
@@ -1222,13 +1225,15 @@ export default function PortalApp({ role }: { role: Role }) {
         </Link>
         <div className="head-actions">
           <ThemeToggle />
-          <button
-            className="icon mobile"
-            aria-label="Open menu"
-            onClick={() => setMenu(!menu)}
-          >
-            <Menu />
-          </button>
+          {!(role === "team" && teamSetupPending) && (
+            <button
+              className="icon mobile"
+              aria-label="Open menu"
+              onClick={() => setMenu(!menu)}
+            >
+              <Menu />
+            </button>
+          )}
           <span className="portal-user">
             <b>{user.name}</b>
             <small>{role} portal</small>
@@ -1308,6 +1313,7 @@ export default function PortalApp({ role }: { role: Role }) {
             accountEmail={user?.email || ""}
             onNavigate={navigate}
             reload={reload}
+            onSetupPendingChange={setTeamSetupPending}
           />
         ) : role === "referee" ? (
           <Referee active={active} refresh={refresh} />
@@ -9996,21 +10002,29 @@ function Team({
   accountEmail,
   onNavigate,
   reload,
+  onSetupPendingChange,
 }: {
   active: string;
   refresh: number;
   accountEmail: string;
   onNavigate: (page: string) => void;
   reload: () => void;
+  onSetupPendingChange: (pending: boolean) => void;
 }) {
   const setupStatus = useData<Row[]>("/teams", refresh);
   useEffect(() => {
     const linkedTeam = setupStatus.data[0];
-    if (!linkedTeam || Number(linkedTeam.portal_setup_completed ?? 1) !== 0 || active === "info") return;
     const pendingKey = teamSetupPendingKey(accountEmail);
+    const localPending = Boolean(pendingKey && localStorage.getItem(pendingKey) === "true");
+    const serverPending = Boolean(
+      linkedTeam && Number(linkedTeam.portal_setup_completed ?? 1) === 0,
+    );
+    const pending = serverPending || localPending || (setupStatus.loading && !linkedTeam);
+    onSetupPendingChange(pending);
+    if (!serverPending || active === "info") return;
     if (pendingKey) localStorage.setItem(pendingKey, "true");
     onNavigate("info");
-  }, [setupStatus.data, active, accountEmail, onNavigate]);
+  }, [setupStatus.data, setupStatus.loading, active, accountEmail, onNavigate, onSetupPendingChange]);
   let content: React.ReactNode;
   if (active === "messages") content = <ChatPanel refresh={refresh} />;
   else if (active === "contacts") content = <ContactsPanel refresh={refresh} />;
