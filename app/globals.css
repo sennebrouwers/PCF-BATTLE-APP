@@ -11575,3 +11575,7 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
     padding: 12px 20px;
   }
 }
+
+/* Chat uses a fixed-height layout, so keep its internal spacing self-managed. */
+.portal .workspace .panel.chat-panel { padding: 0; }
+.portal .workspace .panel.chat-panel > .panelhead { margin-bottom: 0; }
