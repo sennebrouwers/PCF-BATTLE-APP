@@ -10690,6 +10690,7 @@ function TeamInfoV2({
     <Dialog open={true} onOpenChange={() => {}}>
       <DialogContent
         className="portal-dialog team-setup-modal"
+        centerInOverlay={true}
         overlayClassName="team-setup-backdrop"
         showCloseButton={false}
         aria-labelledby="team-setup-dialog-title"
