@@ -3341,6 +3341,22 @@ body {
 .user-row {
   grid-template-columns: 45px 1fr auto auto auto;
 }
+.user-management { display:grid; gap:16px; }
+.user-management-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:6px; border:1px solid var(--line); border-radius:14px; background:var(--surface-2); }
+.user-management-tabs button { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; min-height:44px; padding:10px 14px; border:1px solid transparent; border-radius:10px; background:transparent; color:var(--ink); text-align:left; font-weight:800; cursor:pointer; }
+.user-management-tabs button span { min-width:0; overflow-wrap:anywhere; }
+.user-management-tabs button b { display:grid; place-items:center; flex:0 0 26px; width:26px; height:26px; border-radius:999px; background:var(--surface-3); color:var(--muted); font-size:12px; }
+.user-management-tabs button.active { border-color:var(--pink); background:var(--pink); color:#fff; }
+.user-management-tabs button.active b { background:#ffffff33; color:#fff; }
+.user-management-tabs button:focus-visible { outline:3px solid var(--focus-ring); outline-offset:2px; }
+.user-management-section { min-width:0; }
+.user-management-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:4px 8px 12px; }
+.user-management-heading > div:first-child { min-width:0; }
+.user-management-heading h4 { margin:0 0 4px; font-size:17px; }
+.user-management-heading small { color:var(--muted); }
+.user-management-heading .row-actions { flex-wrap:wrap; }
+.user-management-empty { display:grid; gap:5px; place-items:center; min-height:120px; padding:20px; border:1px dashed var(--line); border-radius:12px; color:var(--muted); text-align:center; }
+.user-management-empty b { color:var(--ink); }
 .row-actions {
   display: flex;
   align-items: center;
@@ -3798,6 +3814,8 @@ body {
   .user-row {
     grid-template-columns: 44px 1fr auto;
   }
+  .user-management-heading { align-items:flex-start; flex-direction:column; }
+  .user-management-heading .row-actions { width:100%; justify-content:flex-start; }
   .member-row {
     grid-template-columns: 44px minmax(0, 1fr) auto auto;
   }
@@ -3823,6 +3841,11 @@ body {
   .workspacehead .btn {
     padding: 9px;
   }
+}
+@media (max-width: 480px) {
+  .user-management-tabs { gap:4px; padding:4px; }
+  .user-management-tabs button { align-items:flex-start; flex-direction:column; gap:6px; padding:9px; font-size:12px; }
+  .user-management-tabs button b { flex-basis:22px; width:22px; height:22px; }
 }
 
 /* Admin workspace polish */

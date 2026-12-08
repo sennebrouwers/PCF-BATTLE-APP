@@ -73,6 +73,7 @@ import { errorMessage } from "@/types/app";
 
 type Role = "admin" | "team" | "referee" | "scoreboard";
 type Row = Record<string, any>;
+type UserManagementGroup = "admin" | "referees" | "teams";
 type TeamOverviewPayload = Row & {
   matches?: Row[];
   team?: Row;
@@ -9101,7 +9102,60 @@ function UsersPanel({ refresh }: { refresh: number }) {
   const users = useData("/users", refresh),
     teams = useData("/teams", refresh),
     [editing, setEditing] = useState<Row | null | undefined>(undefined),
-    [details, setDetails] = useState<Row | null>(null);
+    [details, setDetails] = useState<Row | null>(null),
+    [group, setGroup] = useState<UserManagementGroup>("teams");
+
+  function groupForRole(role: unknown): UserManagementGroup {
+    const normalized = String(role || "").toUpperCase();
+    if (normalized === "ADMIN" || normalized === "SCOREBOARD") return "admin";
+    if (normalized === "REFEREE") return "referees";
+    return "teams";
+  }
+
+  const visibleUsers = users.data.filter(
+      (user: Row) => groupForRole(user.role) === group,
+    ),
+    groupCounts = {
+      admin: users.data.filter((user: Row) =>
+        ["ADMIN", "SCOREBOARD"].includes(String(user.role).toUpperCase()),
+      ).length,
+      referees: users.data.filter(
+        (user: Row) => String(user.role).toUpperCase() === "REFEREE",
+      ).length,
+      teams: users.data.filter(
+        (user: Row) => String(user.role).toUpperCase() === "TEAM",
+      ).length,
+    },
+    groupTitle =
+      group === "admin"
+        ? "Admin & scoreboard"
+        : group === "referees"
+          ? "Referees"
+          : "Teams",
+    groupDescription =
+      group === "admin"
+        ? "Administrator accounts and scoreboard-only accounts."
+        : group === "referees"
+          ? "Accounts used by tournament referees."
+          : "Team portal accounts connected to participating teams.",
+    addRole =
+      group === "admin"
+        ? "SCOREBOARD"
+        : group === "referees"
+          ? "REFEREE"
+          : "TEAM",
+    addLabel =
+      group === "admin"
+        ? "Add scoreboard user"
+        : group === "referees"
+          ? "Add referee"
+          : "Add team user",
+    emptyLabel =
+      group === "admin"
+        ? "No admin or scoreboard accounts yet"
+        : group === "referees"
+          ? "No referee accounts yet"
+          : "No team accounts yet";
 
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -9126,6 +9180,7 @@ function UsersPanel({ refresh }: { refresh: number }) {
           })
         : await api("/users", { method: "POST", body: JSON.stringify(b) });
       toast.success("User saved");
+      setGroup(groupForRole(b.role));
       setEditing(undefined);
       users.load();
     } catch (e: unknown) {
@@ -9136,50 +9191,145 @@ function UsersPanel({ refresh }: { refresh: number }) {
     <section className="panel">
       <div className="panelhead">
         <h3>User management</h3>
-        <div className="row-actions">
-          <button className="btn" onClick={() => setEditing(null)}>
-            <Plus /> Add user
+      </div>
+      <div className="user-management">
+        <div
+          className="user-management-tabs"
+          role="group"
+          aria-label="User groups"
+        >
+          <button
+            type="button"
+            aria-pressed={group === "admin"}
+            className={group === "admin" ? "active" : ""}
+            onClick={() => setGroup("admin")}
+          >
+            <span>Admin &amp; scoreboard</span>
+            <b>{groupCounts.admin}</b>
           </button>
-          <button className="btn primary" onClick={() => setEditing({ role: "ADMIN" } as Row)}>
-            <Plus /> Add admin
+          <button
+            type="button"
+            aria-pressed={group === "referees"}
+            className={group === "referees" ? "active" : ""}
+            onClick={() => setGroup("referees")}
+          >
+            <span>Referees</span>
+            <b>{groupCounts.referees}</b>
           </button>
+          <button
+            type="button"
+            aria-pressed={group === "teams"}
+            className={group === "teams" ? "active" : ""}
+            onClick={() => setGroup("teams")}
+          >
+            <span>Teams</span>
+            <b>{groupCounts.teams}</b>
+          </button>
+        </div>
+        <div
+          className="user-management-section"
+          role="region"
+          aria-labelledby="user-management-heading"
+        >
+          <div className="user-management-heading">
+            <div>
+              <h4 id="user-management-heading">{groupTitle}</h4>
+              <small>{groupDescription}</small>
+            </div>
+            <div className="row-actions">
+              <button
+                className="btn"
+                type="button"
+                onClick={() => setEditing({ role: addRole } as Row)}
+              >
+                <Plus /> {addLabel}
+              </button>
+              {group === "admin" && (
+                <button
+                  className="btn primary"
+                  type="button"
+                  onClick={() => setEditing({ role: "ADMIN" } as Row)}
+                >
+                  <Plus /> Add admin
+                </button>
+              )}
+            </div>
+          </div>
+          {visibleUsers.length ? (
+            visibleUsers.map((u: Row) => (
+              <div
+                className="portal-row user-row"
+                key={u.id}
+                onClick={() => setDetails(u)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ")
+                    setDetails(u);
+                }}
+              >
+                <span className="member-avatar">
+                  {u.name
+                    .split(" ")
+                    .map((x: string) => x[0])
+                    .join("")
+                    .slice(0, 2)}
+                </span>
+                <span>
+                  <b>{u.name}</b>
+                  <small>{u.email}</small>
+                  {u.team_name && (
+                    <small className="user-team-name">
+                      Team: {u.team_name}
+                    </small>
+                  )}
+                </span>
+                <Badge>{u.role}</Badge>
+                <Badge>{u.active ? "Active" : "Inactive"}</Badge>
+                <div className="row-actions">
+                  <button
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setEditing(u);
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <Confirm
+                    title="Delete user"
+                    text={`Delete ${u.name}?`}
+                    onConfirm={async () => {
+                      await api(`/users/${u.id}`, { method: "DELETE" });
+                      setDetails(null);
+                      setEditing(undefined);
+                      users.load();
+                    }}
+                  >
+                    <button className="danger-link">Delete</button>
+                  </Confirm>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="user-management-empty">
+              <b>{emptyLabel}</b>
+              <span>{groupDescription}</span>
+            </div>
+          )}
         </div>
       </div>
-      {users.data.map((u) => (
-        <div className="portal-row user-row" key={u.id} onClick={() => setDetails(u)} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setDetails(u); }}>
-          <span className="member-avatar">
-            {u.name
-              .split(" ")
-              .map((x: string) => x[0])
-              .join("")
-              .slice(0, 2)}
-          </span>
-            <span>
-              <b>{u.name}</b>
-              <small>{u.email}</small>
-              {u.team_name && <small className="user-team-name">Team: {u.team_name}</small>}
-          </span>
-          <Badge>{u.role}</Badge>
-          <Badge>{u.active ? "Active" : "Inactive"}</Badge>
-          <div className="row-actions">
-              <button onClick={(event) => { event.stopPropagation(); setEditing(u); }}>Edit</button>
-            <Confirm
-              title="Delete user"
-              text={`Delete ${u.name}?`}
-              onConfirm={async () => {
-                await api(`/users/${u.id}`, { method: "DELETE" });
-                setDetails(null);
-                setEditing(undefined);
-                users.load();
-              }}
-            >
-              <button className="danger-link">Delete</button>
-            </Confirm>
-          </div>
-        </div>
-      ))}
       <Modal
-        title={editing?.id ? "Edit user" : editing?.role === "ADMIN" ? "Add admin account" : "Add user"}
+        title={
+          editing?.id
+            ? "Edit user"
+            : editing?.role === "ADMIN"
+              ? "Add admin account"
+              : editing?.role === "SCOREBOARD"
+                ? "Add scoreboard account"
+                : editing?.role === "REFEREE"
+                  ? "Add referee account"
+                  : "Add team account"
+        }
         open={editing !== undefined}
         onOpenChange={(v) => !v && setEditing(undefined)}
       >
