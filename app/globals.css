@@ -11407,6 +11407,8 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 
 
 /* Team portal information page */
+.team-information-panel { padding: 30px; }
+.team-information-panel > .panelhead { margin-bottom: 24px; }
 .team-info-intro {
   margin: 0 0 16px;
   color: var(--muted);
@@ -11417,8 +11419,8 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 18px;
-  padding: 14px 16px;
+  margin-bottom: 28px;
+  padding: 18px 20px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--pink);
   border-radius: 12px;
@@ -11438,8 +11440,10 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
   font-size: 12px;
   font-weight: 800;
 }
-.team-info-edit-form { row-gap: 22px; }
-.team-info-edit-form .team-info-section { margin-top: 0; }
+.team-info-edit-form { row-gap: 30px; }
+.team-info-edit-form .team-info-section { margin-top: 0; padding-top: 28px; }
+.team-info-edit-form .team-info-section-heading { gap: 8px; margin-bottom: 20px; }
+.team-info-edit-form .team-info-section-grid { gap: 20px 24px; }
 .team-info-locked-note { align-self: center; }
 .team-invoice-fieldset {
   display: grid;
@@ -11466,8 +11470,8 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 12px -18px -18px;
-  padding: 12px 18px;
+  margin: 12px -30px -30px;
+  padding: 14px 30px;
   border-top: 1px solid var(--line);
   border-radius: 0 0 17px 17px;
   background: var(--surface-2);
@@ -11485,7 +11489,46 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 }
 .team-wizard-review-actions .btn { padding: 8px 12px; }
 @media (max-width: 760px) {
-  .team-info-deadline { flex-direction: column; gap: 8px; }
+  .team-information-panel { padding: 18px; }
+  .team-information-panel > .panelhead { margin-bottom: 20px; }
+  .team-info-deadline { flex-direction: column; gap: 8px; margin-bottom: 22px; }
+  .team-info-edit-form { row-gap: 26px; }
+  .team-info-edit-form .team-info-section { padding-top: 22px; }
+  .team-info-edit-form .team-info-section-heading { margin-bottom: 16px; }
   .team-info-section-grid { grid-template-columns: 1fr; }
-  .team-info-savebar { margin-right: -18px; margin-left: -18px; }
+  .team-info-savebar { margin: 12px -18px -18px; padding: 12px 18px; }
+}
+
+/* Add comfortable spacing to the team information setup wizard too. */
+.team-information-panel > .team-portal-info-wizard > .wizard-topbar {
+  gap: 10px !important;
+  padding: 18px 8px 20px !important;
+}
+.team-information-panel > .team-portal-info-wizard > .wizard-content {
+  padding: 38px 24px 44px !important;
+}
+.team-information-panel > .team-portal-info-wizard > .wizard-content > .wizard-content-inner {
+  width: min(780px, 100%) !important;
+}
+.team-information-panel .team-portal-info-wizard .wizard-question {
+  margin-bottom: 36px !important;
+}
+.team-information-panel .team-portal-info-wizard .wizard-content-inner > div:not(.wizard-question):not([hidden]) {
+  gap: 20px !important;
+}
+.team-information-panel .team-portal-info-wizard .wizard-footer {
+  padding-right: 24px !important;
+  padding-left: 24px !important;
+}
+@media (max-width: 700px) {
+  .team-information-panel > .team-portal-info-wizard > .wizard-topbar {
+    padding: 16px 8px 18px !important;
+  }
+  .team-information-panel > .team-portal-info-wizard > .wizard-content {
+    padding: 26px 12px 32px !important;
+  }
+  .team-information-panel .team-portal-info-wizard .wizard-footer {
+    padding-right: 12px !important;
+    padding-left: 12px !important;
+  }
 }
