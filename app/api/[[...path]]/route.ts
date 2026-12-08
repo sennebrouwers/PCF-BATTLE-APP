@@ -349,7 +349,7 @@ async function ensureTeamPreparationSchema() {
     for (const statement of [
       "ALTER TABLE teams ADD COLUMN emergency_contact_name text",
       "ALTER TABLE teams ADD COLUMN emergency_contact_phone text",
-      "ALTER TABLE teams ADD COLUMN portal_setup_completed integer NOT NULL DEFAULT 1",
+      "ALTER TABLE teams ADD COLUMN portal_setup_completed integer NOT NULL DEFAULT 0",
       "ALTER TABLE delegation_members ADD COLUMN accessibility_needs text",
     ]) {
       try {
