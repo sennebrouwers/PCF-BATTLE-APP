@@ -10447,9 +10447,6 @@ function TeamInfoV2({
         <div className="panelhead">
           <h3>Team information</h3>
         </div>
-        <p className="team-info-intro">
-          Keep your team details up to date. Changes are saved when you select Save changes.
-        </p>
         <div
           className={hasEmergencyContact ? "team-info-deadline is-complete" : "team-info-deadline is-pending"}
           role="status"
