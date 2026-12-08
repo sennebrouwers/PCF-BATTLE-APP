@@ -52,12 +52,10 @@ function DialogContent({
   children,
   showCloseButton = true,
   centerInOverlay = false,
-  overlayClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   centerInOverlay?: boolean
-  overlayClassName?: string
 }) {
   const dialogContent = (
     <DialogPrimitive.Content
@@ -89,13 +87,13 @@ function DialogContent({
       {centerInOverlay ? (
         <DialogPrimitive.Overlay
           data-slot="dialog-overlay"
-          className={cn("fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0", overlayClassName)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
         >
           {dialogContent}
         </DialogPrimitive.Overlay>
       ) : (
         <>
-          <DialogOverlay className={overlayClassName} />
+          <DialogOverlay />
           {dialogContent}
         </>
       )}
