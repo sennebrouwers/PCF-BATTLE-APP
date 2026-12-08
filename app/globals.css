@@ -11579,3 +11579,12 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 /* Chat uses a fixed-height layout, so keep its internal spacing self-managed. */
 .portal .workspace .panel.chat-panel { padding: 0; }
 .portal .workspace .panel.chat-panel > .panelhead { margin-bottom: 0; }
+
+/* Keep team navigation out of the way until the required setup is complete. */
+.portal.team-setup-incomplete .sidebar {
+  display: none !important;
+}
+
+.portal.team-setup-incomplete .workspace {
+  margin-left: 0 !important;
+}
