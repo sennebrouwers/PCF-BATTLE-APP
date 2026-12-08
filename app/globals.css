@@ -11624,7 +11624,7 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
   flex-direction: column !important;
   gap: 0 !important;
   overflow: hidden !important;
-  background: color-mix(in srgb, var(--background, var(--surface-2, #17131b)) 94%, transparent) !important;
+  background: color-mix(in srgb, var(--background, var(--surface-2, #17131b)) 20%, transparent) !important;
 }
 
 .team-setup-modal-header {
