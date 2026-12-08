@@ -11588,3 +11588,51 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 .portal.team-setup-incomplete .workspace {
   margin-left: 0 !important;
 }
+
+/* Clearer light-mode hierarchy between the page canvas, cards and form fields. */
+:root:not([data-theme="dark"]) {
+  --ink: #19151c;
+  --muted: #625b66;
+  --line: #d3cad8;
+  --soft: #f2eef4;
+  --bg: #f1edf3;
+  --surface-1: #f1edf3;
+  --surface-2: #f8f6fa;
+  --surface-3: #ffffff;
+  --surface-hover: #eee8f1;
+  --input-surface: #ffffff;
+  --shadow-card: 0 5px 16px rgba(32, 20, 36, 0.09);
+}
+
+:root:not([data-theme="dark"]) body,
+:root:not([data-theme="dark"]) .portal {
+  background: var(--surface-1) !important;
+  color: var(--ink);
+}
+
+:root:not([data-theme="dark"]) .portal > header,
+:root:not([data-theme="dark"]) .portal .sidebar {
+  background: var(--surface-3) !important;
+  border-color: var(--line) !important;
+}
+
+:root:not([data-theme="dark"]) .portal .panel,
+:root:not([data-theme="dark"]) .portal .cards article {
+  border-color: var(--line) !important;
+  box-shadow: var(--shadow-card);
+}
+
+:root:not([data-theme="dark"]) .portal .form-section,
+:root:not([data-theme="dark"]) .portal .settings-section,
+:root:not([data-theme="dark"]) .portal .team-info-section,
+:root:not([data-theme="dark"]) .portal .team-edit-section {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+:root:not([data-theme="dark"]) .portal input:not([type="checkbox"]):not([type="radio"]),
+:root:not([data-theme="dark"]) .portal select,
+:root:not([data-theme="dark"]) .portal textarea {
+  background-color: var(--input-surface);
+  border-color: #c6bbcD !important;
+}
