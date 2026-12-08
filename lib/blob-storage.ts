@@ -29,7 +29,6 @@ export async function writeBlob(
     access: "private",
     contentType,
     addRandomSuffix: false,
-    multipart: true,
     customMetadata: { owner },
   } as Parameters<typeof put>[2] & { customMetadata: Record<string, string> });
 }
