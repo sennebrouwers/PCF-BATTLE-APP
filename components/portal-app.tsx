@@ -9657,7 +9657,7 @@ function SettingsPanel({ reload }: { reload: () => void }) {
   }
   return (
     <>
-      <section className="panel">
+      <section className="panel reset-tournament-panel">
         <div className="setting">
           <h3>Reset tournament data</h3>
           <p>
