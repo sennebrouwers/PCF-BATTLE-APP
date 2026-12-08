@@ -290,25 +290,48 @@ async function api(path: string, options: RequestInit = {}) {
   }
 }
 type UploadImageOptions = { maxSide?: number; optimizeSmall?: boolean };
+const uploadableImageTypes = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
 async function prepareUploadFile(file: File, options: UploadImageOptions = {}) {
-  if (
-    !file.type.startsWith("image/") ||
-    file.type === "image/svg+xml" ||
-    (!options.optimizeSmall && file.size <= 750 * 1024)
-  )
-    return file;
-  const bitmap = await createImageBitmap(file);
+  const fileName = file.name.toLowerCase(),
+    isImage = file.type.startsWith("image/") || /\.(jpe?g|png|webp|gif|heic|heif|avif|svg)$/.test(fileName);
+  if (!isImage) return file;
+  if (file.type === "image/svg+xml" || fileName.endsWith(".svg"))
+    throw new Error("Please upload a PNG, JPEG, WebP or GIF logo. SVG files aren't supported.");
+  const needsConversion = !uploadableImageTypes.has(file.type),
+    shouldOptimize = options.optimizeSmall || file.size > 750 * 1024 || needsConversion;
+  if (!shouldOptimize) return file;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("This image format could not be processed. Save it as PNG, JPEG or WebP and try again.");
+  }
   const maxSide = options.maxSide || 2200;
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const context = canvas.getContext("2d");
+  if (!context) {
+    bitmap.close();
+    throw new Error("This image could not be processed. Save it as PNG, JPEG or WebP and try again.");
+  }
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/webp", 0.82),
   );
-  return blob && blob.size < file.size
+  if (!blob) {
+    if (needsConversion)
+      throw new Error("This image format could not be converted. Save it as PNG, JPEG or WebP and try again.");
+    return file;
+  }
+  return needsConversion || blob.size < file.size
     ? new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.webp`, {
         type: "image/webp",
       })
@@ -320,13 +343,31 @@ async function uploadFile(file: File, imageOptions?: UploadImageOptions) {
     throw new Error("Files must be 4 MB or smaller. Choose a smaller file and try again.");
   const body = new FormData();
   body.append("file", upload);
-  const res = await fetch("/api/uploads", {
+  let res: Response;
+  try {
+    res = await fetch("/api/uploads", {
       method: "POST",
       credentials: "same-origin",
       body,
-    }),
-    data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Upload failed");
+    });
+  } catch {
+    throw new Error("Could not reach the upload service. Check your connection and try again.");
+  }
+  const responseText = await res.text();
+  let data: any = {};
+  try {
+    data = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    // Surface the HTTP status when the hosting platform returns a non-JSON error page.
+  }
+  if (!res.ok) {
+    const fallback = res.status === 413
+      ? "The upload is too large. Choose a smaller image and try again."
+      : `Upload failed (HTTP ${res.status}). Please try again; contact the organiser if it continues.`;
+    throw new Error(typeof data.error === "string" ? data.error : fallback);
+  }
+  if (!data.url)
+    throw new Error("The upload service did not return a file link. Please try again.");
   return data;
 }
 async function suggestTeamColor(file: File) {
