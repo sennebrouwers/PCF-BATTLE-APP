@@ -10293,11 +10293,13 @@ function TeamInfoV2({
     [logoSelected, setLogoSelected] = useState(false),
     [invoiceRequested, setInvoiceRequested] = useState(Boolean(team?.invoice_requested)),
     [stepValid, setStepValid] = useState(false),
-    [wizardRevision, setWizardRevision] = useState(0);
+    [wizardRevision, setWizardRevision] = useState(0),
+    [teamInfoDirty, setTeamInfoDirty] = useState(false);
   const [reviewData, setReviewData] = useState<Record<string, string>>({});
   const depositInvoice = (finance.data?.invoices || []).find((invoice: Row) => invoice.team_id === team?.id && invoice.invoice_type === "DEPOSIT" && invoice.status !== "cancelled");
   const depositPaid = depositInvoice ? (finance.data?.payments || []).filter((payment: Row) => payment.invoice_id === depositInvoice.id).reduce((sum: number, payment: Row) => sum + Number(payment.amount || 0), 0) : 0;
   const delegationLocked = Boolean(depositInvoice && Number(depositInvoice.total_amount || 0) > 0 && depositPaid >= Number(depositInvoice.total_amount || 0));
+  const hasEmergencyContact = Boolean(String(team?.emergency_contact_name || "").trim() && String(team?.emergency_contact_phone || "").trim());
   const wizardFormRef = useRef<HTMLFormElement>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const teamSteps = [
@@ -10412,17 +10414,6 @@ function TeamInfoV2({
       }
       delete b.logo_file;
       b.invoice_requested = b.invoice_requested ? 1 : 0;
-      for (const key of ["contact_email", "billing_address", "billing_name", "vat_number", "billing_postal_code", "billing_city", "billing_country"]) {
-        if (b[key] === undefined || b[key] === null) b[key] = "";
-      }
-      if (!b.invoice_requested) {
-        b.billing_address = "";
-        b.billing_name = "";
-        b.vat_number = "";
-        b.billing_postal_code = "";
-        b.billing_city = "";
-        b.billing_country = "";
-      }
       const allowedTeamFields = new Set([
         "name", "address_country", "contact_person", "contact_email", "phone", "phone_country_code",
         "emergency_contact_name", "emergency_contact_phone", "expected_delegation_size", "logo", "invoice_requested",
@@ -10435,6 +10426,7 @@ function TeamInfoV2({
         body: JSON.stringify(b),
       });
       toast.success("Team information saved");
+      setTeamInfoDirty(false);
       setRemoveLogo(false);
       setLogoSelected(false);
       localStorage.setItem(`team-info-wizard-complete:${team.id}`, "true");
@@ -10449,42 +10441,195 @@ function TeamInfoV2({
   if (wizardComplete) {
     return (
       <section className="panel">
-        <div className="panelhead"><h3>Team information</h3></div>
-        <form key={JSON.stringify(team)} className="portal-form" onSubmit={save}>
-          <Field label="Team name" name="name" defaultValue={team.name} required />
-          <TeamCountryField defaultValue={team.address_country || ""} />
-          <div className="team-info-section">
-            <div className="team-info-section-heading"><h4>Contact details</h4><p>Keep the main team contact information up to date.</p></div>
+        <div className="panelhead">
+          <h3>Team information</h3>
+        </div>
+        <p className="team-info-intro">
+          Keep your team details up to date. Changes are saved when you select Save changes.
+        </p>
+        <div
+          className={hasEmergencyContact ? "team-info-deadline is-complete" : "team-info-deadline is-pending"}
+          role="status"
+          aria-live="polite"
+        >
+          <div>
+            <strong>
+              {hasEmergencyContact ? "Emergency contact details are on file" : "Emergency contact details are still needed"}
+            </strong>
+            <span>
+              Complete both fields by 1 April 2027. PCF BATTLE will send your team check-in time separately.
+            </span>
+          </div>
+          <span className="team-info-deadline-date">Due 1 April 2027</span>
+        </div>
+        <form
+          key={JSON.stringify(team)}
+          className="portal-form team-info-edit-form"
+          onSubmit={save}
+          onInput={() => setTeamInfoDirty(true)}
+          onChange={() => setTeamInfoDirty(true)}
+        >
+          <section className="team-info-section" role="group" aria-labelledby="team-profile-heading">
+            <div className="team-info-section-heading">
+              <h4 id="team-profile-heading">Team profile</h4>
+              <p>Set the team name, home country and logo shown in tournament information.</p>
+            </div>
+            <div className="team-info-section-grid">
+              <Field label="Team name" name="name" defaultValue={team.name} required />
+              <TeamCountryField defaultValue={team.address_country || ""} />
+              <Field
+                label="Team logo"
+                name="logo_file"
+                required={!team.logo || removeLogo}
+                children={
+                  <div className="file-picker-control">
+                    <input
+                      ref={logoInputRef}
+                      name="logo_file"
+                      type="file"
+                      accept="image/*"
+                      required={!team.logo || removeLogo}
+                      onChange={(event) => {
+                        setLogoSelected(Boolean(event.target.files?.length));
+                        setRemoveLogo(false);
+                      }}
+                    />
+                    {logoSelected && (
+                      <button
+                        className="btn small icon-only"
+                        type="button"
+                        title="Clear selected logo file"
+                        aria-label="Clear selected logo file"
+                        onClick={() => {
+                          if (logoInputRef.current) logoInputRef.current.value = "";
+                          setLogoSelected(false);
+                          setTeamInfoDirty(true);
+                        }}
+                      >
+                        <Trash2 />
+                      </button>
+                    )}
+                  </div>
+                }
+              />
+              {(team.logo || removeLogo) && (
+                <div className="team-media-control">
+                  {team.logo && (
+                    <img className="logo-preview" src={team.logo} alt="Current team logo" />
+                  )}
+                  <button
+                    className="btn danger small"
+                    type="button"
+                    onClick={() => {
+                      setRemoveLogo(true);
+                      setTeamInfoDirty(true);
+                    }}
+                  >
+                    {removeLogo ? "Logo will be removed" : "Remove logo"}
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className="team-info-section" role="group" aria-labelledby="team-contact-heading">
+            <div className="team-info-section-heading">
+              <h4 id="team-contact-heading">Main contact</h4>
+              <p>Use a contact who can respond to tournament updates.</p>
+            </div>
             <div className="team-info-section-grid">
               <Field label="Contact person" name="contact_person" defaultValue={team.contact_person} required />
               <Field label="Contact email" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
-              <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" children={<input name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required disabled={delegationLocked} />} />
-          {delegationLocked && <p className="form-help wide">The delegation size is locked because the 30% deposit has been paid. Names can still be updated. Contact PCF BATTLE by email to request a count change.</p>}
-                </div>
-          </div>
-          <div className="team-info-section">
-            <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Add one person we can reach during the tournament by 1 April 2027. PCF BATTLE will communicate the team check-in time.</p></div>
+            </div>
+          </section>
+
+          <section className="team-info-section" role="group" aria-labelledby="team-delegation-heading">
+            <div className="team-info-section-heading">
+              <h4 id="team-delegation-heading">Delegation</h4>
+              <p>Enter the expected number of people in your delegation. The maximum is 16.</p>
+            </div>
+            <div className="team-info-section-grid">
+              <Field
+                label="Expected delegation size"
+                name="expected_delegation_size"
+                children={
+                  <input
+                    name="expected_delegation_size"
+                    type="number"
+                    min={1}
+                    max={16}
+                    defaultValue={team.expected_delegation_size ?? ""}
+                    required
+                    disabled={delegationLocked}
+                  />
+                }
+              />
+              {delegationLocked && (
+                <p className="form-help wide team-info-locked-note">
+                  <strong>Locked after the 30% deposit was paid.</strong> Names can still be updated. Email PCF BATTLE to request a count change.
+                </p>
+              )}
+            </div>
+          </section>
+
+          <section className="team-info-section" role="group" aria-labelledby="team-emergency-heading">
+            <div className="team-info-section-heading">
+              <h4 id="team-emergency-heading">Emergency contact</h4>
+              <p>Provide one person we can reach during the tournament. Complete this section by 1 April 2027.</p>
+            </div>
             <div className="team-info-section-grid">
               <Field label="Emergency contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
               <Field label="Emergency contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
             </div>
+          </section>
+
+          <section className="team-info-section" role="group" aria-labelledby="team-invoice-heading">
+            <div className="team-info-section-heading">
+              <h4 id="team-invoice-heading">Invoice details</h4>
+              <p>Provide billing details if your team needs an invoice.</p>
+            </div>
+            <label className="portal-field wide checkbox-field">
+              <input
+                name="invoice_requested"
+                type="checkbox"
+                value="1"
+                checked={invoiceRequested}
+                onChange={(event) => setInvoiceRequested(event.target.checked)}
+              />
+              <span>We need an invoice for the team.</span>
+            </label>
+            <p className="form-help wide">
+              If you turn this off, existing billing details stay saved.
+            </p>
+            <fieldset
+              className="team-invoice-fieldset"
+              disabled={!invoiceRequested}
+              hidden={!invoiceRequested}
+            >
+              <legend>Billing details</legend>
+              <div className="team-info-section-grid">
+                <Field label="Billing name / organisation" name="billing_name" defaultValue={team.billing_name || ""} required />
+                <Field label="VAT / company number (optional)" name="vat_number" defaultValue={team.vat_number || ""} />
+                <Field label="Street and house number" name="billing_address" defaultValue={team.billing_address || ""} required />
+                <Field label="Postal code" name="billing_postal_code" defaultValue={team.billing_postal_code || ""} required />
+                <Field label="City" name="billing_city" defaultValue={team.billing_city || ""} required />
+                <Field label="Country" name="billing_country" defaultValue={team.billing_country || ""} required />
+              </div>
+            </fieldset>
+          </section>
+
+          <div className="team-info-savebar" aria-live="polite">
+            <span>{teamInfoDirty ? "Unsaved changes" : "All changes saved"}</span>
+            <button
+              className="btn primary"
+              type="submit"
+              disabled={busy || !teamInfoDirty}
+              aria-busy={busy}
+            >
+              {busy ? "Saving…" : "Save changes"}
+            </button>
           </div>
-          <label className="portal-field wide checkbox-field">
-            <input name="invoice_requested" type="checkbox" value="1" checked={invoiceRequested} onChange={(event) => setInvoiceRequested(event.target.checked)} />
-            <span>I would like to receive an invoice.</span>
-          </label>
-          {invoiceRequested && <>
-            <Field label="Billing name / organisation" name="billing_name" defaultValue={team.billing_name || ""} required />
-            <Field label="VAT / company number (optional)" name="vat_number" defaultValue={team.vat_number || ""} />
-            <Field label="Street and house number" name="billing_address" defaultValue={team.billing_address || ""} required />
-            <Field label="Postal code" name="billing_postal_code" defaultValue={team.billing_postal_code || ""} required />
-            <Field label="City" name="billing_city" defaultValue={team.billing_city || ""} required />
-            <Field label="Country" name="billing_country" defaultValue={team.billing_country || ""} required />
-          </>}
-          <Field label="Team logo" name="logo_file" required={!team.logo || removeLogo} children={<div className="file-picker-control"><input ref={logoInputRef} name="logo_file" type="file" accept="image/*" required={!team.logo || removeLogo} onChange={(event) => { setLogoSelected(Boolean(event.target.files?.length)); setRemoveLogo(false); }} />{logoSelected && <button className="btn small icon-only" type="button" title="Clear selected logo file" aria-label="Clear selected logo file" onClick={() => { if (logoInputRef.current) logoInputRef.current.value = ""; setLogoSelected(false); }}><Trash2 /></button>}</div>} />
-          {(team.logo || removeLogo) && <div className="team-media-control">{team.logo && <img className="logo-preview" src={team.logo} alt="Current team logo" />}<button className="btn danger small" type="button" onClick={() => setRemoveLogo(true)}>{removeLogo ? "Logo will be removed" : "Remove logo"}</button></div>}
-          <div className="form-actions"><button className="btn primary" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button></div>
         </form>
       </section>
     );
@@ -10524,7 +10669,7 @@ function TeamInfoV2({
               <Field label="Contact email address" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
               <div className="team-info-section">
-                <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Add one person we can reach during the tournament by 1 April 2027. PCF BATTLE will communicate the team check-in time.</p></div>
+                <div className="team-info-section-heading"><h4>Emergency contact</h4><p>Provide one person we can reach during the tournament. Complete this section by 1 April 2027.</p></div>
                 <div className="team-info-section-grid">
                   <Field label="Emergency contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
                   <Field label="Emergency contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
@@ -10546,6 +10691,12 @@ function TeamInfoV2({
             <div hidden={teamStep !== 7} className="team-wizard-review">
               <h4>Review team information</h4>
               <p>Check the details below, then save your changes.</p>
+              <div className="team-wizard-review-actions" aria-label="Edit information sections">
+                <button type="button" className="btn small" onClick={() => setTeamStep(1)}>Edit team profile</button>
+                <button type="button" className="btn small" onClick={() => setTeamStep(4)}>Edit contacts</button>
+                <button type="button" className="btn small" onClick={() => setTeamStep(5)}>Edit delegation</button>
+                <button type="button" className="btn small" onClick={() => setTeamStep(6)}>Edit invoice</button>
+              </div>
               <dl className="team-info-review-list">
                 <div><dt>Team name</dt><dd>{reviewData.name || team.name || "Not provided"}</dd></div>
                 <div><dt>Country</dt><dd>{reviewData.address_country || team.address_country || "Not provided"}</dd></div>
