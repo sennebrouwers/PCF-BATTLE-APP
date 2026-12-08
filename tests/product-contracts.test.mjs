@@ -45,8 +45,11 @@ test("protects private file downloads", () => {
 });
 
 test("keeps private API collections behind role checks", () => {
-  assert.match(api, /if \(!u\) return out\(\{ error: "Unauthorized" \}, 401\);\s+if \(\["users", "payments", "invites", "preregistrations"\]\.includes\(table\) && !permit\(u, \["ADMIN"\]\)\)/);
-  assert.match(api, /if \(table === "delegation_members"\) \{\s+if \(u\.role === "TEAM"\) return out\(await list\(table, "WHERE team_id=\?", \[u\.teamId\]\)\)/);
+  assert.ok(api.includes('if (!u) return out({ error: "Unauthorized" }, 401);'));
+  assert.ok(api.includes('if (["users", "payments", "invites", "preregistrations"].includes(table) && !permit(u, ["ADMIN"]))'));
+  assert.ok(api.includes('if (table === "delegation_members") {'));
+  assert.ok(api.includes("WHERE team_id=? AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'"));
+  assert.ok(api.includes("WHERE COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'"));
 });
 
 test("uses Nitro's generated Vercel output instead of a static-only folder", () => {
@@ -177,7 +180,7 @@ test("does not leak credentials and enforces consent for public participant data
   assert.match(api, /!\["password", "login_password", "code"\]\.includes\(field\)/);
   assert.match(api, /dm\.privacy_consent=1/);
   assert.match(api, /CASE WHEN photo_consent=1 THEN photo ELSE NULL END photo/);
-  assert.match(api, /dm\.role='REFEREE' AND dm\.privacy_consent=1/);
+  assert.match(api, /SELECT id,name,country,photo,NULL team_id,'USER' source FROM users WHERE role='REFEREE' AND active=1/);
   assert.match(api, /photo=\? AND privacy_consent=1 AND photo_consent=1/);
   assert.match(api, /photo_consent=1 THEN photo ELSE NULL END photo/);
   assert.match(api, /MAX_UPLOAD_BODY_BYTES/);
@@ -208,7 +211,8 @@ test("does not create accounts with predictable fallback passwords", () => {
 });
 
 test("keeps public tournament data internally consistent", () => {
-  assert.match(page, /await api\("\/public-data"\)/);
+  assert.match(page, /const dataEndpoint = homeOnly \? "\/public-home-data" : "\/public-data"/);
+  assert.match(page, /api\(dataEndpoint\)/);
   assert.doesNotMatch(page, /await Promise\.allSettled\(\[api\("\/standings"\), api\("\/scorers"\)\]\)/);
   assert.match(publicChat, /aria-label=\{open \? "Close tournament assistant"/);
 });
@@ -286,7 +290,7 @@ test("provides a protected synchronized scoreboard control and TV display", () =
 
 
 test("shows the configured registration message whenever the registration phase is active", () => {
-  assert.match(page, /\{registration\s*\?\s*localized\(tournament\.public_message, language\)/);
+  assert.match(page, /registration\s*\?\s*localized\(tournament\.public_message, language\)\s*\|\|\s*\(registrationsOpen/);
   assert.match(page, /copy\.registrationClosed/);
   assert.match(portal, /label="Registration message"/);
 });

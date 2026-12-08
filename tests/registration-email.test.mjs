@@ -38,7 +38,7 @@ test("confirmation sends, explicit resend, and failed attempts are recoverable",
     root: process.cwd(),
     logLevel: "error",
     resolve: { alias: { "@": process.cwd() } },
-    server: { middlewareMode: true },
+    server: { middlewareMode: true, hmr: false },
     appType: "custom",
   });
 

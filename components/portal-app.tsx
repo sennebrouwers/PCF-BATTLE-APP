@@ -13,6 +13,7 @@ import {
 import type { ChangeEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CalendarDays,
   ChevronRight,
@@ -73,6 +74,7 @@ import { errorMessage } from "@/types/app";
 
 type Role = "admin" | "team" | "referee" | "scoreboard";
 type Row = Record<string, any>;
+type InvoiceBalance = Row & { paid: number; remaining: number };
 type UserManagementGroup = "admin" | "referees" | "teams";
 type TeamOverviewPayload = Row & {
   matches?: Row[];
@@ -369,7 +371,7 @@ function getInvoiceBalances(finance: Row | undefined) {
   }
   return (Array.isArray(finance?.invoices) ? finance.invoices : [])
     .filter((invoice: Row) => invoice.status !== "cancelled")
-    .map((invoice: Row) => {
+    .map((invoice: Row): InvoiceBalance => {
       const paid = paidByInvoice.get(String(invoice.id)) || 0;
       return { ...invoice, paid, remaining: Math.max(0, Number(invoice.total_amount || 0) - paid) };
     });
@@ -1083,6 +1085,7 @@ function Confirm({
 }
 
 export default function PortalApp({ role }: { role: Role }) {
+  const router = useRouter();
   const items = nav[role],
     // Start on the first page so the server and first client render match; the
     // saved page is restored after hydration (see effect below).
@@ -1113,12 +1116,12 @@ export default function PortalApp({ role }: { role: Role }) {
   useEffect(() => {
     const raw = localStorage.getItem("phb_user");
     if (!raw) {
-      location.assign("/login");
+      router.replace("/login");
       return;
     }
     const cached = JSON.parse(raw);
     if (String(cached.role).toLowerCase() !== role) {
-      location.assign(
+      router.replace(
         cached.role === "ADMIN"
           ? "/admin"
           : cached.role === "TEAM"
@@ -1135,12 +1138,12 @@ export default function PortalApp({ role }: { role: Role }) {
       .catch((e: any) => {
         if (e.message === "Unauthorized") {
           localStorage.removeItem("phb_user");
-          location.assign("/login");
+          router.replace("/login");
         } else {
           setUser(cached);
         }
       });
-  }, [role]);
+  }, [role, router]);
   useEffect(() => {
     // Public endpoint: /tournaments is admin/scoreboard-only, so team and referee
     // portals always fell back to the current year.
@@ -1241,7 +1244,7 @@ export default function PortalApp({ role }: { role: Role }) {
           onClick={async () => {
             await api("/auth/logout", { method: "POST" }).catch(() => {});
             localStorage.removeItem("phb_user");
-            location.assign("/login");
+            router.replace("/login");
           }}
         >
           <LogOut /> Log out
@@ -2512,7 +2515,7 @@ function OperationsHub({
           <div>
             <h3>Team readiness</h3>
             <small>
-              Track each team's current onboarding stage and tournament-ready status.
+              Track each team&apos;s current onboarding stage and tournament-ready status.
             </small>
           </div>
         </div>

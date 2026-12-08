@@ -15,7 +15,7 @@ test("Turso batches and explicit transactions are atomic", { timeout: 30_000 }, 
     configFile: false,
     root: process.cwd(),
     logLevel: "error",
-    server: { middlewareMode: true },
+    server: { middlewareMode: true, hmr: false },
     appType: "custom",
   });
 

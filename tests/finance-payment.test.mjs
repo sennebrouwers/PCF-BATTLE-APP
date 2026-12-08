@@ -22,7 +22,7 @@ test("records invoice payments atomically and binds idempotency keys to invoice 
     root: process.cwd(),
     logLevel: "error",
     resolve: { alias: { "@": process.cwd() } },
-    server: { middlewareMode: true },
+    server: { middlewareMode: true, hmr: false },
     appType: "custom",
   });
 
@@ -36,6 +36,16 @@ test("records invoice payments atomically and binds idempotency keys to invoice 
     await db.prepare("CREATE TABLE users (id text PRIMARY KEY, role text, active integer, updated_at text)").run();
     await db.prepare("CREATE TABLE audit_log (id text PRIMARY KEY, user_id text, user_name text, action text, type text, entity text, details text, created_at text)").run();
     await db.prepare("INSERT INTO users (id,role,active,updated_at) VALUES (?,?,?,?)").bind("admin-test", "ADMIN", 1, "2026-09-29T00:00:00.000Z").run();
+    await db.prepare("CREATE TABLE teams (id text PRIMARY KEY, name text, contact_person text, contact_email text, phone text, expected_delegation_size integer, review_status text)").run();
+    await db.prepare("INSERT INTO teams (id,name,contact_person,contact_email,phone,expected_delegation_size,review_status) VALUES (?,?,?,?,?,?,?)").bind("team-test", "Test Team", "Contact Person", "contact@example.test", "+32123456789", 2, "approved_payment_open").run();
+    await db.prepare("CREATE TABLE delegation_members (id text PRIMARY KEY, team_id text, name text, member_type text, role text)").run();
+    await db.prepare("INSERT INTO delegation_members (id,team_id,name,member_type,role) VALUES (?,?,?,?,?),(?,?,?,?,?)")
+      .bind("member-1", "team-test", "Member One", "STAFF", "STAFF", "member-2", "team-test", "Member Two", "STAFF", "STAFF")
+      .run();
+    await db.prepare("CREATE TABLE rooms (id text PRIMARY KEY, team_id text, number text, capacity integer, room_type text)").run();
+    await db.prepare("CREATE TABLE room_assignments (room_id text, member_id text)").run();
+    await db.prepare("CREATE TABLE tournaments (id text PRIMARY KEY, active integer, fixed_tournament_costs real, single_room_supplement real)").run();
+    await db.prepare("INSERT INTO tournaments (id,active,fixed_tournament_costs,single_room_supplement) VALUES ('tournament-test',1,NULL,0)").run();
 
     const snapshot = JSON.stringify({ approved_snapshot: { pricing: { balance: 40 } } });
     await db.prepare("CREATE TABLE invoices (id text PRIMARY KEY,team_id text NOT NULL,invoice_number text NOT NULL UNIQUE,invoice_type text NOT NULL,participant_count integer NOT NULL,unit_price real NOT NULL,subtotal real NOT NULL,deposit_percentage real NOT NULL,total_amount real NOT NULL,issued_at text NOT NULL,due_at text,status text NOT NULL DEFAULT 'issued',snapshot text NOT NULL,created_at text NOT NULL,updated_at text NOT NULL)").run();
@@ -73,6 +83,7 @@ test("records invoice payments atomically and binds idempotency keys to invoice 
     assert.equal(overpayment.status, 422);
     assert.equal(overpayment.body.outstanding, 50);
 
+    await db.prepare("UPDATE finance_settings SET price_per_person=70 WHERE id='default'").run();
     const finalPayment = await call({ invoice_id: "invoice-test", amount: 50, idempotency_key: "payment-attempt-2" });
     assert.equal(finalPayment.status, 201);
     assert.equal(finalPayment.body.outstanding, 0);
