@@ -10602,9 +10602,6 @@ function TeamInfoV2({
               />
               <span>We need an invoice for the team.</span>
             </label>
-            <p className="form-help wide">
-              If you turn this off, existing billing details stay saved.
-            </p>
             <fieldset
               className="team-invoice-fieldset"
               disabled={!invoiceRequested}
