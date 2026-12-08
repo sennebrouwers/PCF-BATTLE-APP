@@ -776,19 +776,45 @@ const teamCountryOptions = [
   "Zimbabwe",
   "Kosovo"
 ];
+function splitStoredPhone(value: string, fallbackCode: string) {
+  const storedValue = String(value || "").trim();
+  const codes = [...new Set(callingCodes.map(([, , code]) => code))].sort(
+    (first, second) => second.length - first.length,
+  );
+  const code = codes.find(
+    (candidate) =>
+      storedValue.startsWith(candidate) && storedValue.length > candidate.length,
+  );
+  return code
+    ? { code, number: storedValue.slice(code.length).trim() }
+    : { code: fallbackCode, number: storedValue };
+}
+function combinePhoneNumberWithCode(countryCode: unknown, phoneNumber: unknown) {
+  const number = String(phoneNumber || "").trim();
+  if (!number) return "";
+  if (number.startsWith("+")) return number.replace(/\s+/g, " ");
+  return [String(countryCode || "").trim(), number].filter(Boolean).join(" ");
+}
 function PhoneField({
   defaultValue = "",
   defaultCode = "+32",
   required = false,
+  label = "Phone number",
+  name = "phone",
+  countryCodeName = "phone_country_code",
 }: {
   defaultValue?: string;
   defaultCode?: string;
   required?: boolean;
+  label?: string;
+  name?: string;
+  countryCodeName?: string;
 }) {
+  const initial = splitStoredPhone(defaultValue, defaultCode);
   return (
     <label className="portal-field">
       <span>
-        Phone number
+        {label}
         {required && (
           <i className="required-mark" aria-hidden="true">
             *
@@ -797,8 +823,8 @@ function PhoneField({
       </span>
       <span className="phone-field">
         <select
-          name="phone_country_code"
-          defaultValue={defaultCode}
+          name={countryCodeName}
+          defaultValue={initial.code}
           aria-label="Country calling code"
         >
           {callingCodes.map(([country, label, code]) => (
@@ -808,9 +834,9 @@ function PhoneField({
           ))}
         </select>
         <input
-          name="phone"
+          name={name}
           type="tel"
-          defaultValue={defaultValue}
+          defaultValue={initial.number}
           required={required}
           inputMode="tel"
           placeholder="Phone number"
@@ -1710,10 +1736,6 @@ function AdminReviewSnapshot({
             <small>Contact</small>
             <b>{data.team?.contact_person || "Not provided"}</b>
           </span>
-          <span>
-            <small>Phone</small>
-            <b>{data.team?.phone || "Not provided"}</b>
-          </span>
           <span className="wide">
             <small>Billing address</small>
             <b>{data.team?.address || "Not provided"}</b>
@@ -2004,10 +2026,6 @@ function TeamReview({
               <span>
                 <small>Contact</small>
                 <b>{team.contact_person || "Not provided"}</b>
-              </span>
-              <span>
-                <small>Phone</small>
-                <b>{team.phone || "Not provided"}</b>
               </span>
               <span>
                 <small>Billing address</small>
@@ -8745,7 +8763,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
     if (teamStep === 1) valid = Boolean(value("name"));
     if (teamStep === 2) valid = Boolean(value("address_country"));
     if (teamStep === 3) valid = Boolean(editing?.logo || input?.files?.length);
-    if (teamStep === 4) valid = Boolean(value("contact_person")) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("contact_email")) && Boolean(value("phone"));
+    if (teamStep === 4) valid = Boolean(value("contact_person")) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("contact_email"));
     if (teamStep === 5) { const expected = Number(value("expected_delegation_size")); valid = Number.isInteger(expected) && expected >= 1 && expected <= 16; }
     if (teamStep === 6) valid = !invoiceRequested || (Boolean(value("billing_name")) && Boolean(value("billing_address")) && Boolean(value("billing_postal_code")) && Boolean(value("billing_city")) && Boolean(value("billing_country")));
     if (teamStep === 7) valid = Boolean(value("login_email")) && (editing?.id || String(value("login_password")).length >= 8);
@@ -8779,6 +8797,9 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
     const b: any = Object.fromEntries(new FormData(e.currentTarget)),
       logoFile = b.logo_file,
       photoFile = b.team_photo_file;
+    b.emergency_contact_phone = combinePhoneNumberWithCode(b.emergency_contact_phone_country_code, b.emergency_contact_phone_number);
+    delete b.emergency_contact_phone_country_code;
+    delete b.emergency_contact_phone_number;
     const contactEmail = String(b.contact_email || "").trim();
     const expectedDelegation = Number(b.expected_delegation_size);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
@@ -8812,7 +8833,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
         b.billing_country = "";
       }
       const allowedTeamFields = new Set([
-        "name", "contact_person", "contact_email", "phone", "phone_country_code",
+        "name", "contact_person", "contact_email",
         "whatsapp", "address", "address_street", "address_number",
         "address_postal_code", "address_city", "address_country", "website",
         "group_id", "expected_delegation_size", "invoice_requested", "billing_address",
@@ -8938,12 +8959,12 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                         <div className="team-edit-section-grid">
                           <Field label="Contact full name" name="contact_person" defaultValue={editing?.contact_person} required />
                           <Field label="Contact email address" name="contact_email" type="email" defaultValue={editing?.contact_email} required />
-                          <PhoneField defaultValue={editing?.phone} defaultCode={editing?.phone_country_code || "+32"} required />
+                          
                           <div className="team-info-section">
                             <div className="team-info-section-heading"><h4>Tournament Contact</h4><p>The person we can contact regarding your team during the tournament. Due by 1 April 2027.</p></div>
                             <div className="team-info-section-grid">
                               <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={editing?.emergency_contact_name || ""} />
-                              <Field label="Tournament contact phone number" name="emergency_contact_phone" type="tel" defaultValue={editing?.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
+                              <PhoneField label="Tournament contact phone number" name="emergency_contact_phone_number" countryCodeName="emergency_contact_phone_country_code" defaultValue={editing?.emergency_contact_phone || ""} />
                             </div>
                           </div>
                           <Field label="Login email" name="login_email" type="email" defaultValue={editing?.login_email} required />
@@ -8992,7 +9013,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                   <div hidden={teamStep !== 4} className="team-contact-details-step">
                     <Field label="Contact full name" name="contact_person" defaultValue={editing?.contact_person} required />
                     <Field label="Contact email address" name="contact_email" type="email" defaultValue={editing?.contact_email} required />
-                    <PhoneField defaultValue={editing?.phone} defaultCode={editing?.phone_country_code || "+32"} required />
+                    
                   </div>
                   <div hidden={teamStep !== 5}><Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" type="number" min={1} max={16} defaultValue={editing?.expected_delegation_size || ""} required onChange={(event) => setDelegationSize(Math.min(16, Math.max(0, Number(event.target.value || 0))))} /><p className="wizard-help">Initial rooms required: {delegationSize ? Math.ceil(delegationSize / 2) : "—"}. Room numbers remain empty until the hotel meeting.</p></div>
                   <div hidden={teamStep !== 6} className="team-invoice-options-step">
@@ -10060,7 +10081,6 @@ function TeamOnboardingProgress({
     hasValue(localTeam.logo) &&
     hasValue(localTeam.contact_person) &&
     hasValue(localTeam.contact_email) &&
-    hasValue(localTeam.phone) &&
     Number.isInteger(expectedDelegation) &&
     expectedDelegation >= 1 &&
     expectedDelegation <= 16;
@@ -10389,7 +10409,6 @@ function TeamInfoV2({
         String(team.address_country || "").trim() &&
         String(team.contact_person || "").trim() &&
         /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "").trim()) &&
-        String(team.phone || "").trim() &&
         String(team.logo || "").trim() &&
         Number.isInteger(Number(team.expected_delegation_size)) &&
         Number(team.expected_delegation_size) >= 1 &&
@@ -10415,8 +10434,7 @@ function TeamInfoV2({
     }
     if (teamStep === 4) {
       valid = Boolean(value("contact_person")) &&
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("contact_email")) &&
-        Boolean(value("phone"));
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("contact_email"));
     }
     if (teamStep === 5) {
       const expected = delegationLocked ? Number(team?.expected_delegation_size) : Number(value("expected_delegation_size"));
@@ -10454,6 +10472,9 @@ function TeamInfoV2({
     if (!form || !form.reportValidity()) return;
     const b: any = Object.fromEntries(new FormData(form)),
       logoFile = b.logo_file;
+    b.emergency_contact_phone = combinePhoneNumberWithCode(b.emergency_contact_phone_country_code, b.emergency_contact_phone_number);
+    delete b.emergency_contact_phone_country_code;
+    delete b.emergency_contact_phone_number;
     const country = String(b.address_country || "").trim();
     if (!country) {
       toast.error("Select a country before saving.");
@@ -10483,7 +10504,7 @@ function TeamInfoV2({
       delete b.logo_file;
       b.invoice_requested = b.invoice_requested ? 1 : 0;
       const allowedTeamFields = new Set([
-        "name", "address_country", "contact_person", "contact_email", "phone", "phone_country_code",
+        "name", "address_country", "contact_person", "contact_email",
         "emergency_contact_name", "emergency_contact_phone", "expected_delegation_size", "logo", "invoice_requested",
         "billing_address", "billing_name", "vat_number", "billing_postal_code",
         "billing_city", "billing_country",
@@ -10609,7 +10630,7 @@ function TeamInfoV2({
             <div className="team-info-section-grid">
               <Field label="Contact person" name="contact_person" defaultValue={team.contact_person} required />
               <Field label="Contact email" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
-              <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
+              
             </div>
           </section>
 
@@ -10649,7 +10670,7 @@ function TeamInfoV2({
             </div>
             <div className="team-info-section-grid">
               <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
-              <Field label="Tournament contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
+              <PhoneField label="Tournament contact phone number" name="emergency_contact_phone_number" countryCodeName="emergency_contact_phone_country_code" defaultValue={team.emergency_contact_phone || ""} />
             </div>
           </section>
 
@@ -10733,12 +10754,12 @@ function TeamInfoV2({
             <div hidden={teamStep !== 4} className="team-contact-details-step">
               <Field label="Contact full name" name="contact_person" defaultValue={team.contact_person} required />
               <Field label="Contact email address" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
-              <PhoneField defaultValue={team.phone} defaultCode={team.phone_country_code || "+32"} required />
+              
               <div className="team-info-section">
                 <div className="team-info-section-heading"><h4>Tournament Contact</h4><p>The person we can contact regarding your team during the tournament. Complete this section by 1 April 2027.</p></div>
                 <div className="team-info-section-grid">
                   <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
-                  <Field label="Tournament contact phone number" name="emergency_contact_phone" type="tel" defaultValue={team.emergency_contact_phone || ""} placeholder="+32 123 45 67 89" />
+                  <PhoneField label="Tournament contact phone number" name="emergency_contact_phone_number" countryCodeName="emergency_contact_phone_country_code" defaultValue={team.emergency_contact_phone || ""} />
                 </div>
               </div>
             </div>
@@ -10768,7 +10789,6 @@ function TeamInfoV2({
                 <div><dt>Country</dt><dd>{reviewData.address_country || team.address_country || "Not provided"}</dd></div>
                 <div><dt>Contact person</dt><dd>{reviewData.contact_person || team.contact_person || "Not provided"}</dd></div>
                 <div><dt>Contact email</dt><dd>{reviewData.contact_email || team.contact_email || accountEmail || "Not provided"}</dd></div>
-                <div><dt>Phone</dt><dd>{reviewData.phone || team.phone || "Not provided"}</dd></div>
                 <div><dt>Tournament contact</dt><dd>{reviewData.emergency_contact_name || team.emergency_contact_name || "Not provided"}</dd></div>
                 <div><dt>Tournament phone</dt><dd>{reviewData.emergency_contact_phone || team.emergency_contact_phone || "Not provided"}</dd></div>
                 <div><dt>Expected delegation</dt><dd>{reviewData.expected_delegation_size || String(team.expected_delegation_size || "Not provided")}</dd></div>
