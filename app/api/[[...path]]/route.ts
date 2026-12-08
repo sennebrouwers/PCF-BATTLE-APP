@@ -15,7 +15,14 @@ const secureToken = (bytes = 24) => {
   const values = crypto.getRandomValues(new Uint8Array(bytes));
   return [...values].map((value) => value.toString(16).padStart(2, "0")).join("").toUpperCase();
 };
-let publicDataCache: { expiresAt: number; payload: unknown } | null = null;
+type PublicDataCachePayload = {
+  tournaments: unknown[];
+  teams: unknown[];
+  links: { category?: string; active?: number | null }[];
+  matches: { status?: string | null }[];
+  [key: string]: unknown;
+};
+let publicDataCache: { expiresAt: number; payload: PublicDataCachePayload } | null = null;
 let practicalDataCache: { expiresAt: number; payload: unknown } | null = null;
 const securityHeaders = {
   "X-Content-Type-Options": "nosniff",

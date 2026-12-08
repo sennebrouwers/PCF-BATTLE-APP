@@ -98,12 +98,12 @@ test("adds the PCF BATTLE signature and PNG social icons to outgoing email", asy
   assert.equal(result.ok, true);
   assert.match(sentHtml, /Senne Brouwers &amp; Seppe Hemerijckx/);
   assert.match(sentHtml, /#FF2992/);
-  assert.match(sentHtml, /ORGANIZERS/);
+  assert.match(sentHtml, /Organizers/);
   assert.match(sentHtml, /hello@pcfbattle\.be/);
   assert.match(sentHtml, /https:\/\/www\.pcfbattle\.be/);
   assert.match(sentHtml, /https:\/\/www\.facebook\.com\/pcfbattle/);
   assert.match(sentHtml, /https:\/\/www\.instagram\.com\/pcfbattle\//);
-  assert.match(sentHtml, /<img src="https:\/\/www\.pcfbattle\.be\/email-signature-website\.png"/);
+  assert.match(sentHtml, /<img src="https:\/\/www\.pcfbattle\.be\/email-signature\/website-icon\.png"/);
   assert.match(sentHtml, /<\/body><\/html>/);
 });
 
@@ -123,6 +123,6 @@ test("adds PNG social icons without duplicating existing organizer signatures", 
   assert.equal(result.ok, true);
   assert.equal((sentHtml.match(/Senne Brouwers/g) || []).length, 1);
   assert.equal((sentHtml.match(/title="PCF BATTLE on Instagram"/g) || []).length, 1);
-  assert.match(sentHtml, /email-signature-instagram\.png/);
-  assert.ok(sentHtml.indexOf("email-signature-instagram.png") < sentHtml.indexOf("</td>"));
+  assert.match(sentHtml, /email-signature\/instagram-icon\.png/);
+  assert.ok(sentHtml.indexOf("email-signature/instagram-icon.png") < sentHtml.indexOf("</td>"));
 });

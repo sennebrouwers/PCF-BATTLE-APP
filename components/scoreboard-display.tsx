@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { CSSProperties } from "react";
 import { sponsorAlt } from "@/lib/sponsor-alt";
 
@@ -33,6 +34,7 @@ function clockSeconds(match: ScoreboardMatch | null) {
 }
 
 export default function ScoreboardDisplay() {
+  const router = useRouter();
   const [state, setState] = useState<ScoreboardState | null>(null),
     [tick, setTick] = useState(0),
     [offline, setOffline] = useState(false),
@@ -53,7 +55,7 @@ export default function ScoreboardDisplay() {
       try {
         const response = await fetch(`/api/scoreboard-state${matchId ? `?matchId=${encodeURIComponent(matchId)}` : ""}`, { cache: "no-store", credentials: "same-origin" });
         if (response.status === 401 || response.status === 403)
-          return location.assign(`/login?return=${encodeURIComponent(location.pathname + location.search)}`);
+          return router.replace(`/login?return=${encodeURIComponent(location.pathname + location.search)}`);
         if (!response.ok) throw new Error("Scoreboard unavailable");
         const next = await response.json();
         if (!stopped) { setState(next); setOffline(false); }
@@ -65,7 +67,7 @@ export default function ScoreboardDisplay() {
     const onVisibility = () => { if (!document.hidden) void load(); };
     document.addEventListener("visibilitychange", onVisibility);
     return () => { stopped = true; clearInterval(sync); clearInterval(second); document.removeEventListener("visibilitychange", onVisibility); };
-  }, []);
+  }, [router]);
   const match = state?.match || null,
     home = state?.teams.find((team) => team.id === match?.home_team_id),
     away = state?.teams.find((team) => team.id === match?.away_team_id),
