@@ -11404,3 +11404,88 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
   background: transparent;
   box-shadow: none;
 }
+
+
+/* Team portal information page */
+.team-info-intro {
+  margin: 0 0 16px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.team-info-deadline {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--pink);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.team-info-deadline.is-pending { border-left-color: #d97706; }
+.team-info-deadline.is-complete { border-left-color: #16a34a; }
+.team-info-deadline > div { display: grid; gap: 4px; min-width: 0; }
+.team-info-deadline strong { color: var(--ink); }
+.team-info-deadline span { color: var(--muted); font-size: .9rem; line-height: 1.45; }
+.team-info-deadline .team-info-deadline-date {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+}
+.team-info-edit-form { row-gap: 22px; }
+.team-info-edit-form .team-info-section { margin-top: 0; }
+.team-info-locked-note { align-self: center; }
+.team-invoice-fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.team-invoice-fieldset[hidden] { display: none !important; }
+.team-invoice-fieldset legend {
+  margin-bottom: 2px;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 800;
+}
+.team-info-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px -18px -18px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 17px 17px;
+  background: var(--surface-2);
+}
+.team-info-savebar span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.team-wizard-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+.team-wizard-review-actions .btn { padding: 8px 12px; }
+@media (max-width: 760px) {
+  .team-info-deadline { flex-direction: column; gap: 8px; }
+  .team-info-section-grid { grid-template-columns: 1fr; }
+  .team-info-savebar { margin-right: -18px; margin-left: -18px; }
+}
