@@ -10718,7 +10718,7 @@ function TeamInfoV2({
             <div className="wizard-question">
               <div className="wizard-question-icon"><UserRoundCog /></div>
               <h3>{teamStep === 1 ? "What is the team name?" : teamStep === 2 ? "Where is the team from?" : teamStep === 3 ? "Update the team logo" : teamStep === 4 ? "Who is the main team contact?" : teamStep === 5 ? "How large is the delegation?" : teamStep === 6 ? "Does the team need an invoice?" : "Review team information"}</h3>
-              <p>Update your team details. You can move back and forth without losing your changes.</p>
+              
             </div>
             <div hidden={teamStep !== 1}>
               <Field label="Team name" name="name" defaultValue={team.name} required />
@@ -10743,7 +10743,7 @@ function TeamInfoV2({
               </div>
             </div>
             <div hidden={teamStep !== 5}>
-              <Field label="Expected delegation size (maximum 16)" name="expected_delegation_size" children={<input name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required disabled={delegationLocked} />} />
+              <Field label="Enter the expected number of people in your delegation (maximum 16)." name="expected_delegation_size" required children={<input name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required disabled={delegationLocked} />} />
               <p className="wizard-help">{delegationLocked ? "The expected delegation size is locked after the 30% deposit is paid. Contact PCF BATTLE by email to request a count change." : "Enter the expected number of people in your delegation."}</p>
             </div>
             <div hidden={teamStep !== 6} className="team-invoice-options-step">
