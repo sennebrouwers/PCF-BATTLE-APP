@@ -349,6 +349,7 @@ async function ensureTeamPreparationSchema() {
     for (const statement of [
       "ALTER TABLE teams ADD COLUMN emergency_contact_name text",
       "ALTER TABLE teams ADD COLUMN emergency_contact_phone text",
+      "ALTER TABLE teams ADD COLUMN portal_setup_completed integer NOT NULL DEFAULT 0",
       "ALTER TABLE delegation_members ADD COLUMN accessibility_needs text",
     ]) {
       try {
@@ -3879,6 +3880,7 @@ export async function POST(
       if (password.length < 8 || password.length > 256)
         return out({ error: "Choose a password of at least 8 characters" }, 422);
       const passwordHash = await hashPassword(password);
+      await ensureTeamPreparationSchema();
       try {
         const result = await db().transaction(async (transaction) => {
           const invite: any = await transaction.prepare("SELECT i.*,t.id valid_team FROM invites i JOIN teams t ON t.id=i.team_id WHERE i.code=? AND i.used=0").bind(code).first();
@@ -3896,7 +3898,7 @@ export async function POST(
           } else {
             await transaction.prepare("INSERT INTO users (id,email,password,role,name,team_id,country,photo,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(uuid(), email, passwordHash, "TEAM", name, invite.team_id, null, null, 1, timestamp, timestamp).run();
           }
-          await transaction.prepare("UPDATE teams SET contact_person=COALESCE(NULLIF(contact_person,''),?),updated_at=? WHERE id=?").bind(name, timestamp, invite.team_id).run();
+          await transaction.prepare("UPDATE teams SET contact_person=COALESCE(NULLIF(contact_person,''),?),portal_setup_completed=0,updated_at=? WHERE id=?").bind(name, timestamp, invite.team_id).run();
           return { status: existing ? "existing" as const : "created" as const };
         });
         if (result.status === "invalid") return out({ error: "Invalid, expired or already used invite" }, 404);
@@ -4199,6 +4201,7 @@ export async function POST(
       insertedAt = now(),
       insertValues = [rid, ...vals, insertedAt, ...(hasUpdated ? [insertedAt] : [])];
     if (table === "teams") {
+      await ensureTeamPreparationSchema();
       const email = String(
         body.login_email || `team-${rid.slice(0, 8)}@phb.app`,
       ).toLowerCase();
@@ -4207,10 +4210,17 @@ export async function POST(
       const requiredRooms = Math.ceil(expected / 2);
       await db().transaction(async (transaction) => {
         await transaction.prepare(insertSql).bind(...insertValues).run();
+        await transaction.prepare("UPDATE teams SET portal_setup_completed=0 WHERE id=?").bind(rid).run();
         await transaction.prepare("INSERT INTO users (id,email,password,role,name,team_id,country,photo,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(uuid(), email, passwordHash, "TEAM", body.name || "Team manager", rid, null, null, 1, insertedAt, insertedAt).run();
         for (let index = 0; index < requiredRooms; index++) {
           await transaction.prepare("INSERT INTO rooms (id,number,capacity,locked,team_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?)").bind(uuid(), "", 2, 0, rid, insertedAt, insertedAt).run();
         }
+      });
+    } else if (table === "users" && body.role === "TEAM" && body.team_id) {
+      await ensureTeamPreparationSchema();
+      await db().transaction(async (transaction) => {
+        await transaction.prepare(insertSql).bind(...insertValues).run();
+        await transaction.prepare("UPDATE teams SET portal_setup_completed=0 WHERE id=?").bind(String(body.team_id)).run();
       });
     } else {
       await db().prepare(insertSql).bind(...insertValues).run();
@@ -4578,6 +4588,24 @@ export async function PUT(
     .run();
   if (!result.meta.changes)
     return out({ error: "Record changed by another user" }, 409);
+  if (table === "teams" && u.role === "TEAM" && String(u.teamId || "") === rid) {
+    const savedTeam: any = await db().prepare("SELECT name,address_country,contact_person,contact_email,phone,logo,expected_delegation_size FROM teams WHERE id=?").bind(rid).first();
+    const email = String(savedTeam?.contact_email || "").trim();
+    const expected = Number(savedTeam?.expected_delegation_size);
+    const setupComplete = Boolean(
+      String(savedTeam?.name || "").trim() &&
+      String(savedTeam?.address_country || "").trim() &&
+      String(savedTeam?.contact_person || "").trim() &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
+      String(savedTeam?.phone || "").trim() &&
+      String(savedTeam?.logo || "").trim() &&
+      Number.isInteger(expected) &&
+      expected >= 1 &&
+      expected <= 16
+    );
+    if (setupComplete)
+      await db().prepare("UPDATE teams SET portal_setup_completed=1 WHERE id=?").bind(rid).run();
+  }
   if (table === "teams" && body.expected_delegation_size !== undefined) {
     const expected = Math.min(16, Math.max(0, Number(body.expected_delegation_size || 0)));
     const requiredRooms = Math.ceil(expected / 2);

@@ -10003,6 +10003,14 @@ function Team({
   onNavigate: (page: string) => void;
   reload: () => void;
 }) {
+  const setupStatus = useData<Row[]>("/teams", refresh);
+  useEffect(() => {
+    const linkedTeam = setupStatus.data[0];
+    if (!linkedTeam || Number(linkedTeam.portal_setup_completed ?? 1) !== 0 || active === "info") return;
+    const pendingKey = teamSetupPendingKey(accountEmail);
+    if (pendingKey) localStorage.setItem(pendingKey, "true");
+    onNavigate("info");
+  }, [setupStatus.data, active, accountEmail, onNavigate]);
   let content: React.ReactNode;
   if (active === "messages") content = <ChatPanel refresh={refresh} />;
   else if (active === "contacts") content = <ContactsPanel refresh={refresh} />;
@@ -10320,6 +10328,7 @@ function TeamInfoV2({
     [teamStep, setTeamStep] = useState(1),
     [wizardComplete, setWizardComplete] = useState(false),
     [forceSetup, setForceSetup] = useState(false),
+    [setupCompletedThisSession, setSetupCompletedThisSession] = useState(false),
     [removeLogo, setRemoveLogo] = useState(false),
     [logoSelected, setLogoSelected] = useState(false),
     [invoiceRequested, setInvoiceRequested] = useState(Boolean(team?.invoice_requested)),
@@ -10358,7 +10367,9 @@ function TeamInfoV2({
     if (team?.id) {
       const pendingKey = teamSetupPendingKey(accountEmail);
       if (forceSetup && pendingKey) localStorage.setItem(pendingKey, "true");
-      const setupPending = forceSetup || (pendingKey && localStorage.getItem(pendingKey) === "true");
+      const locallyComplete = localStorage.getItem(`team-info-wizard-complete:${team.id}`) === "true";
+      const serverSetupPending = Number(team.portal_setup_completed ?? 1) === 0;
+      const setupPending = forceSetup || (!setupCompletedThisSession && (serverSetupPending || (pendingKey && localStorage.getItem(pendingKey) === "true")));
       const hasRequiredDetails = Boolean(
         String(team.name || "").trim() &&
         String(team.address_country || "").trim() &&
@@ -10371,10 +10382,10 @@ function TeamInfoV2({
         Number(team.expected_delegation_size) <= 16
       );
       setWizardComplete(
-        !setupPending && (localStorage.getItem(`team-info-wizard-complete:${team.id}`) === "true" || hasRequiredDetails),
+        !setupPending && (locallyComplete || hasRequiredDetails),
       );
     }
-  }, [team?.id, forceSetup, accountEmail]);
+  }, [team?.id, team?.portal_setup_completed, forceSetup, accountEmail, setupCompletedThisSession]);
   function readStepValidity() {
     const form = wizardFormRef.current;
     if (!form) return;
@@ -10475,6 +10486,7 @@ function TeamInfoV2({
       const pendingKey = teamSetupPendingKey(accountEmail);
       if (pendingKey) localStorage.removeItem(pendingKey);
       localStorage.setItem(`team-info-wizard-complete:${team.id}`, "true");
+      setSetupCompletedThisSession(true);
       setWizardComplete(true);
       setForceSetup(false);
       reload();
