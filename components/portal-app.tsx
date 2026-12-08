@@ -1084,6 +1084,13 @@ function Confirm({
   );
 }
 
+function teamSetupPendingKey(accountEmail: string) {
+  const normalizedEmail = accountEmail.trim().toLowerCase();
+  return normalizedEmail
+    ? `team-info-wizard-pending:${encodeURIComponent(normalizedEmail)}`
+    : "";
+}
+
 export default function PortalApp({ role }: { role: Role }) {
   const router = useRouter();
   const items = nav[role],
@@ -1106,14 +1113,28 @@ export default function PortalApp({ role }: { role: Role }) {
   };
   const navigate = (page: string) => {
     if (!items.some((item) => item[0] === page)) return;
-    setActive(page);
-    localStorage.setItem(`phb_active_page_${role}`, page);
+    const pendingKey = role === "team" && user?.email ? teamSetupPendingKey(user.email) : "";
+    const pageToOpen = pendingKey && localStorage.getItem(pendingKey) === "true" ? "info" : page;
+    setActive(pageToOpen);
+    localStorage.setItem(`phb_active_page_${role}`, pageToOpen);
   };
   useEffect(() => {
+    let storedUser: Row | null = null;
+    try {
+      storedUser = JSON.parse(localStorage.getItem("phb_user") || "null");
+    } catch {}
+    const pendingKey = role === "team" ? teamSetupPendingKey(String(storedUser?.email || "")) : "";
     const setupRequested =
       role === "team" && new URLSearchParams(window.location.search).get("setup") === "1";
     if (setupRequested) {
+      if (pendingKey) localStorage.setItem(pendingKey, "true");
       setActive("info");
+      localStorage.setItem(`phb_active_page_${role}`, "info");
+      return;
+    }
+    if (pendingKey && localStorage.getItem(pendingKey) === "true") {
+      setActive("info");
+      localStorage.setItem(`phb_active_page_${role}`, "info");
       return;
     }
     const saved = localStorage.getItem(`phb_active_page_${role}`);
@@ -10327,12 +10348,17 @@ function TeamInfoV2({
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("setup") !== "1") return;
+    const pendingKey = teamSetupPendingKey(accountEmail);
+    if (pendingKey) localStorage.setItem(pendingKey, "true");
     setForceSetup(true);
     url.searchParams.delete("setup");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, []);
   useEffect(() => {
     if (team?.id) {
+      const pendingKey = teamSetupPendingKey(accountEmail);
+      if (forceSetup && pendingKey) localStorage.setItem(pendingKey, "true");
+      const setupPending = forceSetup || (pendingKey && localStorage.getItem(pendingKey) === "true");
       const hasRequiredDetails = Boolean(
         String(team.name || "").trim() &&
         String(team.address_country || "").trim() &&
@@ -10345,10 +10371,10 @@ function TeamInfoV2({
         Number(team.expected_delegation_size) <= 16
       );
       setWizardComplete(
-        !forceSetup && (localStorage.getItem(`team-info-wizard-complete:${team.id}`) === "true" || hasRequiredDetails),
+        !setupPending && (localStorage.getItem(`team-info-wizard-complete:${team.id}`) === "true" || hasRequiredDetails),
       );
     }
-  }, [team?.id, forceSetup]);
+  }, [team?.id, forceSetup, accountEmail]);
   function readStepValidity() {
     const form = wizardFormRef.current;
     if (!form) return;
@@ -10446,8 +10472,11 @@ function TeamInfoV2({
       setTeamInfoDirty(false);
       setRemoveLogo(false);
       setLogoSelected(false);
+      const pendingKey = teamSetupPendingKey(accountEmail);
+      if (pendingKey) localStorage.removeItem(pendingKey);
       localStorage.setItem(`team-info-wizard-complete:${team.id}`, "true");
       setWizardComplete(true);
+      setForceSetup(false);
       reload();
     } catch (err: unknown) {
       toast.error(errorMessage(err));
