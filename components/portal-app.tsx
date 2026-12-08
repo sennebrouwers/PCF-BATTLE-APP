@@ -10457,7 +10457,7 @@ function TeamInfoV2({
               {hasEmergencyContact ? "Emergency contact details are on file" : "Emergency contact details are still needed"}
             </strong>
             <span>
-              Complete both fields by 1 April 2027. PCF BATTLE will send your team check-in time separately.
+              Complete both fields by 1 April 2027.
             </span>
           </div>
           <span className="team-info-deadline-date">Due 1 April 2027</span>
@@ -10599,9 +10599,6 @@ function TeamInfoV2({
               />
               <span>We need an invoice for the team.</span>
             </label>
-            <p className="form-help wide">
-              If you turn this off, existing billing details stay saved.
-            </p>
             <fieldset
               className="team-invoice-fieldset"
               disabled={!invoiceRequested}
