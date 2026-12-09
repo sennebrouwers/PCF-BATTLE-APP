@@ -1188,8 +1188,13 @@ export default function PortalApp({ role }: { role: Role }) {
     [refreshing, setRefreshing] = useState(false),
     [unread, setUnread] = useState(0),
     [teamSetupPending, setTeamSetupPending] = useState(role === "team"),
+    [teamSetupChecking, setTeamSetupChecking] = useState(role === "team"),
     previousUnread = useRef<number | null>(null);
   const reload = () => setRefresh((x) => x + 1);
+  const updateTeamSetupStatus = useCallback((pending: boolean, checking: boolean) => {
+    setTeamSetupPending(pending);
+    setTeamSetupChecking(checking);
+  }, []);
   const refreshAll = () => {
     if (refreshing) return;
     setRefreshing(true);
@@ -1299,7 +1304,7 @@ export default function PortalApp({ role }: { role: Role }) {
   }, [user?.id]);
   if (!user) return null;
   return (
-    <div className={`portal ${role === "team" && teamSetupPending ? "team-setup-incomplete" : ""}`}>
+    <div className={`portal ${role === "team" && teamSetupPending && !teamSetupChecking ? "team-setup-incomplete" : ""}`}>
       <header>
         <Link className="brand" href="/">
           <img src="/PFB_Logo_Pink.svg" alt="Powerchair Floorball Battle logo" />
@@ -1309,7 +1314,7 @@ export default function PortalApp({ role }: { role: Role }) {
         </Link>
         <div className="head-actions">
           <ThemeToggle />
-          {!(role === "team" && teamSetupPending) && (
+          {!(role === "team" && teamSetupPending && !teamSetupChecking) && (
             <button
               className="icon mobile"
               aria-label="Open menu"
@@ -1370,7 +1375,13 @@ export default function PortalApp({ role }: { role: Role }) {
         <div className="workspacehead">
           <div>
             <span>PCF BATTLE {tournamentYear}</span>
-            <h1>{role === "team" && teamSetupPending ? "Onboarding" : items.find((x) => x[0] === active)?.[1]}</h1>
+            <h1>
+              {role === "team" && teamSetupChecking
+                ? "Checking team setup…"
+                : role === "team" && teamSetupPending
+                  ? "Onboarding"
+                  : items.find((x) => x[0] === active)?.[1]}
+            </h1>
           </div>
           <button
             className="btn"
@@ -1397,7 +1408,7 @@ export default function PortalApp({ role }: { role: Role }) {
             accountEmail={user?.email || ""}
             onNavigate={navigate}
             reload={reload}
-            onSetupPendingChange={setTeamSetupPending}
+            onSetupStatusChange={updateTeamSetupStatus}
           />
         ) : role === "referee" ? (
           <Referee active={active} refresh={refresh} />
@@ -10080,14 +10091,14 @@ function Team({
   accountEmail,
   onNavigate,
   reload,
-  onSetupPendingChange,
+  onSetupStatusChange,
 }: {
   active: string;
   refresh: number;
   accountEmail: string;
   onNavigate: (page: string) => void;
   reload: () => void;
-  onSetupPendingChange: (pending: boolean) => void;
+  onSetupStatusChange: (pending: boolean, checking: boolean) => void;
 }) {
   const setupStatus = useData<Row[]>("/teams", refresh);
   useEffect(() => {
@@ -10098,14 +10109,18 @@ function Team({
       linkedTeam && Number(linkedTeam.portal_setup_completed ?? 1) === 0,
     );
     const hasRequiredDetails = hasRequiredTeamSetupDetails(linkedTeam);
+    const checking = setupStatus.loading && !linkedTeam;
     const pending =
-      ((serverPending || localPending) && !hasRequiredDetails) ||
-      (setupStatus.loading && !linkedTeam);
-    onSetupPendingChange(pending);
+      ((serverPending || localPending) && !hasRequiredDetails) || checking;
+    onSetupStatusChange(pending, checking);
+    if (checking) return;
     if (!serverPending || hasRequiredDetails || active === "info") return;
     if (pendingKey) localStorage.setItem(pendingKey, "true");
     onNavigate("info");
-  }, [setupStatus.data, setupStatus.loading, active, accountEmail, onNavigate, onSetupPendingChange]);
+  }, [setupStatus.data, setupStatus.loading, active, accountEmail, onNavigate, onSetupStatusChange]);
+  if (setupStatus.loading && !setupStatus.data[0]) {
+    return <section className="panel" role="status">Checking your team setup…</section>;
+  }
   let content: React.ReactNode;
   if (active === "messages") content = <ChatPanel refresh={refresh} />;
   else if (active === "contacts") content = <ContactsPanel refresh={refresh} />;
