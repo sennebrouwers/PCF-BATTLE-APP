@@ -23,7 +23,9 @@ import {
   ClipboardCheck,
   Download,
   FileText,
+  Euro,
   Hotel,
+  Info,
   LayoutDashboard,
   Link2,
   LogOut,
@@ -10927,6 +10929,25 @@ function TeamInfoV2({
     </section>
   );
 }
+function TournamentInfoCard({ icon, label, value, note }: { icon: ReactNode; label: string; value: ReactNode; note: ReactNode }) {
+  return (
+    <article className="tournament-info-card">
+      <div className="tournament-info-card-main">
+        <span className="tournament-info-icon" aria-hidden="true">{icon}</span>
+        <span className="tournament-info-card-divider" aria-hidden="true" />
+        <div className="tournament-info-card-heading">
+          <span className="tournament-info-card-label">{label}</span>
+          <h3 className="tournament-info-card-value">{value}</h3>
+        </div>
+      </div>
+      <div className="tournament-info-card-note">
+        <Info aria-hidden="true" />
+        <div className="tournament-info-card-note-copy">{note}</div>
+      </div>
+    </article>
+  );
+}
+
 function TeamTournamentInfo({ refresh }: { refresh: number }) {
   const guide = useData<Row>("/team-tournament-info", refresh);
   const tournament = guide.data?.tournament;
@@ -10955,15 +10976,9 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-dates-title">Tournament dates</h2>
         </div>
         <div className="tournament-card-grid tournament-date-grid">
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><CalendarDays aria-hidden="true" /></span><div><span>ARRIVAL</span><h4>{PCF_BATTLE_2027.arrival}</h4></div></header>
-          </article>
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><CalendarDays aria-hidden="true" /></span><div><span>COMPETITION DAYS</span><h4>{PCF_BATTLE_2027.competitionDays}</h4></div></header>
-          </article>
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><CalendarDays aria-hidden="true" /></span><div><span>DEPARTURE</span><h4>{PCF_BATTLE_2027.departure}</h4></div></header>
-          </article>
+          <TournamentInfoCard icon={<CalendarDays />} label="ARRIVAL" value={PCF_BATTLE_2027.arrival} note="Team arrival day in Leuven." />
+          <TournamentInfoCard icon={<CalendarDays />} label="COMPETITION DAYS" value={PCF_BATTLE_2027.competitionDays} note="The tournament games take place on these dates." />
+          <TournamentInfoCard icon={<CalendarDays />} label="DEPARTURE" value={PCF_BATTLE_2027.departure} note="Departure after the tournament." />
         </div>
       </section>
 
@@ -10973,16 +10988,18 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <p>Addresses and map links for both locations.</p>
         </div>
         <div className="tournament-card-grid tournament-location-grid">
-          <article className="tournament-info-card tournament-location-card">
-            <header><span className="tournament-info-icon"><MapPin aria-hidden="true" /></span><div><span>SPORTS HALL</span><h4>{venueName}</h4></div></header>
-            <address>{venueAddress}</address>
-            <a className="practical-map-link" href={venueMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" />Open in Google Maps</a>
-          </article>
-          <article className="tournament-info-card tournament-location-card">
-            <header><span className="tournament-info-icon"><Hotel aria-hidden="true" /></span><div><span>HOTEL</span><h4>{hotelName}</h4></div></header>
-            <address>{hotelAddress}</address>
-            <a className="practical-map-link" href={hotelMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" />Open in Google Maps</a>
-          </article>
+          <TournamentInfoCard
+            icon={<MapPin />}
+            label="SPORTS HALL"
+            value={venueName}
+            note={<><address>{venueAddress}</address><a className="practical-map-link" href={venueMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" />Open in Google Maps</a></>}
+          />
+          <TournamentInfoCard
+            icon={<Hotel />}
+            label="HOTEL"
+            value={hotelName}
+            note={<><address>{hotelAddress}</address><a className="practical-map-link" href={hotelMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" />Open in Google Maps</a></>}
+          />
         </div>
       </section>
 
@@ -10991,18 +11008,9 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-payments-title">Participation fee and payments</h2>
         </div>
         <div className="tournament-card-grid">
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><CircleDollarSign aria-hidden="true" /></span><div><span>PARTICIPATION FEE</span><h4>€{PCF_BATTLE_2027.participationFee} per person</h4></div></header>
-            <p className="tournament-info-card-note">The fee applies to each person in your delegation.</p>
-          </article>
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><CalendarDays aria-hidden="true" /></span><div><span>30% DEPOSIT</span><h4>{formatDate(settings.deposit, "2027-02-01")}</h4></div></header>
-            <p className="tournament-info-card-note">The deposit is due by this date.</p>
-          </article>
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><CalendarDays aria-hidden="true" /></span><div><span>REMAINING 70%</span><h4>{formatDate(settings.balance, "2027-03-01")}</h4></div></header>
-            <p className="tournament-info-card-note">The remaining balance is due by this date.</p>
-          </article>
+          <TournamentInfoCard icon={<Euro />} label="PARTICIPATION FEE" value={"€" + PCF_BATTLE_2027.participationFee + " per person"} note="The fee applies to each person in your delegation." />
+          <TournamentInfoCard icon={<CalendarDays />} label="30% DEPOSIT" value={formatDate(settings.deposit, "2027-02-01")} note="The 30% deposit is due by this date." />
+          <TournamentInfoCard icon={<CalendarDays />} label="REMAINING 70%" value={formatDate(settings.balance, "2027-03-01")} note="The remaining 70% is due by this date." />
         </div>
       </section>
 
@@ -11011,18 +11019,9 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-delegation-title">Delegation</h2>
         </div>
         <div className="tournament-card-grid tournament-delegation-grid">
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><Users aria-hidden="true" /></span><div><span>TEAM DELEGATION</span><h4>Up to {PCF_BATTLE_2027.delegationLimit} people</h4></div></header>
-            <p className="tournament-info-card-note">Each team may bring a delegation of up to {PCF_BATTLE_2027.delegationLimit} people.</p>
-          </article>
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><Trophy aria-hidden="true" /></span><div><span>PLAYER LIMIT</span><h4>Up to {PCF_BATTLE_2027.playerLimit} players</h4></div></header>
-            <p className="tournament-info-card-note">Players are included in the delegation limit.</p>
-          </article>
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><Shield aria-hidden="true" /></span><div><span>REFEREES</span><h4>Provided by the organisation</h4></div></header>
-            <p className="tournament-info-card-note">All referees will be provided by the organisation in collaboration with IPCH.</p>
-          </article>
+          <TournamentInfoCard icon={<Users />} label="TEAM DELEGATION" value={"Up to " + PCF_BATTLE_2027.delegationLimit + " people"} note="Each team may bring a delegation of up to " + PCF_BATTLE_2027.delegationLimit + " people." />
+          <TournamentInfoCard icon={<Trophy />} label="PLAYER LIMIT" value={"Up to " + PCF_BATTLE_2027.playerLimit + " players"} note="Players are included in the team's total delegation." />
+          <TournamentInfoCard icon={<Shield />} label="REFEREES" value="Provided by the organisation" note="All referees will be provided by the organisation in collaboration with IPCH." />
         </div>
       </section>
 
@@ -11031,22 +11030,10 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-meals-title">Meals</h2>
         </div>
         <div className="tournament-card-grid tournament-meals-grid">
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><Utensils aria-hidden="true" /></span><div><span>BREAKFAST</span><h4>Every morning</h4></div></header>
-            <p className="tournament-info-card-note">Breakfast is provided every morning during your stay.</p>
-          </article>
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><Utensils aria-hidden="true" /></span><div><span>LUNCH</span><h4>1 and 2 May 2027</h4></div></header>
-            <p className="tournament-info-card-note">Lunch is provided on both competition days.</p>
-          </article>
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><Utensils aria-hidden="true" /></span><div><span>DINNER</span><h4>2 May 2027</h4></div></header>
-            <p className="tournament-info-card-note">Dinner is provided on this date.</p>
-          </article>
-          <article className="tournament-info-card">
-            <header><span className="tournament-info-icon"><Utensils aria-hidden="true" /></span><div><span>OTHER MEALS</span><h4>Arranged by your team</h4></div></header>
-            <p className="tournament-info-card-note">All other meals are the responsibility of your delegation.</p>
-          </article>
+          <TournamentInfoCard icon={<Utensils />} label="BREAKFAST" value="Every morning" note="Breakfast is provided every morning during your stay." />
+          <TournamentInfoCard icon={<Utensils />} label="LUNCH" value="1 and 2 May 2027" note="Lunch is provided on both competition days." />
+          <TournamentInfoCard icon={<Utensils />} label="DINNER" value="2 May 2027" note="Dinner is provided on this date." />
+          <TournamentInfoCard icon={<Utensils />} label="OTHER MEALS" value="Team responsibility" note="All other meals are the responsibility of your delegation." />
         </div>
       </section>
 
@@ -11055,12 +11042,15 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-selected-teams-title">Selected teams</h2>
           <p>Eight teams will take part in the tournament.</p>
         </div>
-        <div className="practical-additional-grid tournament-selected-teams">
+        <div className="tournament-card-grid tournament-team-grid">
           {PCF_BATTLE_2027.selectedTeams.map((team, index) => (
-            <article key={team.name}>
-              <span className="tournament-team-number">{String(index + 1).padStart(2, "0")}</span>
-              <div><h3>{team.name}</h3><p>{team.country}</p></div>
-            </article>
+            <TournamentInfoCard
+              key={team.name}
+              icon={<Trophy />}
+              label={"TEAM " + String(index + 1).padStart(2, "0")}
+              value={team.name}
+              note={team.country}
+            />
           ))}
         </div>
       </section>
