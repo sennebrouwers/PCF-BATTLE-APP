@@ -11019,7 +11019,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-delegation-title">Delegation</h2>
         </div>
         <div className="tournament-card-grid tournament-delegation-grid">
-          <TournamentInfoCard icon={<Users />} label="TEAM DELEGATION" value={"Up to " + PCF_BATTLE_2027.delegationLimit + " people"} note="Each team may bring a delegation of up to " + PCF_BATTLE_2027.delegationLimit + " people." />
+          <TournamentInfoCard icon={<Users />} label="TEAM DELEGATION" value={"Up to " + PCF_BATTLE_2027.delegationLimit + " people"} note={"Each team may bring a delegation of up to " + PCF_BATTLE_2027.delegationLimit + " people."} />
           <TournamentInfoCard icon={<Trophy />} label="PLAYER LIMIT" value={"Up to " + PCF_BATTLE_2027.playerLimit + " players"} note="Players are included in the team's total delegation." />
           <TournamentInfoCard icon={<Shield />} label="REFEREES" value="Provided by the organisation" note="All referees will be provided by the organisation in collaboration with IPCH." />
         </div>
