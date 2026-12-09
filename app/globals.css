@@ -11675,12 +11675,23 @@ input[type="number"]::-webkit-outer-spin-button {
   border-radius:20px;
   background:var(--surface-2,var(--card));
 }
-.tournament-info-card > header {
+.tournament-info-page .tournament-info-card > header {
   display:flex;
   align-items:flex-start;
   justify-content:flex-start;
   gap:14px;
+  height:auto;
+  min-height:0;
+  width:auto;
   margin:0 0 18px;
+  padding:0;
+  border:0;
+  position:static;
+  inset:auto;
+  z-index:auto;
+  background:transparent;
+  color:inherit;
+  box-shadow:none;
   text-align:left;
 }
 .tournament-info-card > header > div { display:grid; gap:5px; min-width:0; text-align:left; }
