@@ -10926,12 +10926,9 @@ function TeamInfoV2({
   );
 }
 function TeamTournamentInfo({ refresh }: { refresh: number }) {
-  const practical = useData<Row>("/practical-data", refresh);
-  const finance = useData<Row>("/finance", refresh);
-  const tournaments = practical.data?.tournaments || [];
-  const tournament =
-    tournaments.find((item: Row) => Number(item.active) === 1) || tournaments[0];
-  const settings = finance.data?.settings || {};
+  const guide = useData<Row>("/team-tournament-info", refresh);
+  const tournament = guide.data?.tournament;
+  const settings = guide.data?.paymentDates || {};
   const formatDate = (value: string, fallback: string) => {
     const date = String(value || fallback).slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
@@ -10942,10 +10939,10 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
       timeZone: "UTC",
     }).format(new Date(date + "T00:00:00Z"));
   };
-  const venueName = String(tournament?.venue_name || PCF_BATTLE_2027.venue.name).trim();
-  const venueAddress = String(tournament?.venue_address || PCF_BATTLE_2027.venue.address).trim();
-  const hotelName = String(tournament?.hotel_name || PCF_BATTLE_2027.hotel.name).trim();
-  const hotelAddress = String(tournament?.hotel_address || PCF_BATTLE_2027.hotel.address).trim();
+  const venueName = String(tournament?.venue_name || "").trim() || PCF_BATTLE_2027.venue.name;
+  const venueAddress = String(tournament?.venue_address || "").trim() || PCF_BATTLE_2027.venue.address;
+  const hotelName = String(tournament?.hotel_name || "").trim() || PCF_BATTLE_2027.hotel.name;
+  const hotelAddress = String(tournament?.hotel_address || "").trim() || PCF_BATTLE_2027.hotel.address;
   return (
     <>
       <section className="panel tournament-info-panel">
@@ -10982,16 +10979,16 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
         <section className="panel">
           <div className="panelhead"><h3>Participation fee and payments</h3></div>
           <ul className="tournament-info-list">
-            <li>The participation fee is <strong>€325 per person</strong>.</li>
-            <li><strong>{formatDate(settings.deposit_due_date, "2027-02-01")}:</strong> 30% deposit.</li>
-            <li><strong>{formatDate(settings.final_due_date, "2027-03-01")}:</strong> remaining 70%.</li>
+            <li>The participation fee is <strong>€{PCF_BATTLE_2027.participationFee} per person</strong>.</li>
+            <li><strong>{formatDate(settings.deposit, "2027-02-01")}:</strong> 30% deposit.</li>
+            <li><strong>{formatDate(settings.balance, "2027-03-01")}:</strong> remaining 70%.</li>
           </ul>
         </section>
 
         <section className="panel">
           <div className="panelhead"><h3>Delegation</h3></div>
           <ul className="tournament-info-list">
-            <li>Each team may bring a delegation of up to 16 people, including a maximum of 8 players.</li>
+            <li>Each team may bring a delegation of up to {PCF_BATTLE_2027.delegationLimit} people, including a maximum of {PCF_BATTLE_2027.playerLimit} players.</li>
             <li>All referees will be provided by the organisation in collaboration with IPCH.</li>
           </ul>
         </section>
