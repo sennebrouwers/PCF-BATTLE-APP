@@ -7,6 +7,7 @@ import { deliverEmail } from "@/lib/email-delivery";
 import { answerTournamentQuestion, calculateGroupStandings, parseAiKnowledge } from "@/lib/tournament-assistant";
 import { getPublicFaq } from "@/lib/public-faq";
 import { optimizePracticalImage, optimizeSponsorLogo } from "@/lib/sponsor-images";
+import { PCF_BATTLE_2027 } from "@/lib/powerchair-battle-2027";
 
 const db = getDatabase;
 const now = () => new Date().toISOString();
@@ -1268,6 +1269,7 @@ function teamInviteEmail(
   code: string,
   selectedClubName?: string,
   paymentDates?: { deposit?: string | null; balance?: string | null },
+  tournamentInfo?: { venue_name?: string | null; venue_address?: string | null; hotel_name?: string | null; hotel_address?: string | null },
 ) {
   const safeOrigin = escapeEmailHtml(origin);
   const safeCode = escapeEmailHtml(code);
@@ -1275,6 +1277,11 @@ function teamInviteEmail(
   const safeInviteUrl = escapeEmailHtml(inviteUrl);
   const selected = Boolean(selectedClubName);
   const safeClubName = escapeEmailHtml(selectedClubName);
+  const safeVenueName = escapeEmailHtml(String(tournamentInfo?.venue_name || PCF_BATTLE_2027.venue.name).trim());
+  const safeVenueAddress = escapeEmailHtml(String(tournamentInfo?.venue_address || PCF_BATTLE_2027.venue.address).trim());
+  const safeHotelName = escapeEmailHtml(String(tournamentInfo?.hotel_name || PCF_BATTLE_2027.hotel.name).trim());
+  const safeHotelAddress = escapeEmailHtml(String(tournamentInfo?.hotel_address || PCF_BATTLE_2027.hotel.address).trim());
+  const selectedTeamsList = PCF_BATTLE_2027.selectedTeams.map((team) => "<li><strong>" + escapeEmailHtml(team.name) + "</strong> (" + escapeEmailHtml(team.country) + ")</li>").join("");
   const heading = selected ? "Your team has been selected" : "You have been invited";
   const preheader = selected
     ? "Your PCF BATTLE 2027 selection and team platform access code."
@@ -1291,7 +1298,10 @@ function teamInviteEmail(
   const tournamentDetails = selected
     ? `<h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Tournament information</h3>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#fafafa;border:1px solid #e4e4e7;border-radius:12px">
-        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Location</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">Sportoase, Leuven, Belgium</td></tr>
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Sports hall</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">${safeVenueName}, Leuven, Belgium</td></tr>
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Sports hall address</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">${safeVenueAddress}</td></tr>
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Hotel</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">${safeHotelName}</td></tr>
+        <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Hotel address</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">${safeHotelAddress}</td></tr>
         <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Arrival</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">30 April 2027</td></tr>
         <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Competition days</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">1 &amp; 2 May 2027</td></tr>
         <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Departure</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">3 May 2027</td></tr>
@@ -1302,7 +1312,9 @@ function teamInviteEmail(
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Delegation</h3>
       <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Each team may bring a delegation of up to 16 people, including a maximum of 8 players.</li><li>All referees will be provided by the organisation in collaboration with IPCH.</li></ul>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Meals</h3>
-      <ul style="margin:0 0 24px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Breakfast is provided every morning during your stay.</li><li>Lunch is provided on both competition days, 1 and 2 May 2027.</li><li>Dinner is provided on 2 May 2027.</li><li>All other meals are the responsibility of your delegation.</li></ul>`
+      <ul style="margin:0 0 24px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Breakfast is provided every morning during your stay.</li><li>Lunch is provided on both competition days, 1 and 2 May 2027.</li><li>Dinner is provided on 2 May 2027.</li><li>All other meals are the responsibility of your delegation.</li></ul>
+      <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Selected teams</h3>
+      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b">${selectedTeamsList}</ul>`
     : "";
   const platformDetails = selected
     ? `<h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Your team platform</h3>
@@ -3398,12 +3410,16 @@ export async function POST(
         await db().prepare("UPDATE preregistrations SET decision_email_claimed_at=NULL,portal_invitation_claimed_at=NULL WHERE id=? AND decision_email_claimed_at=? AND portal_invitation_claimed_at=?").bind(row.id, claimedAt, claimedAt).run();
         throw error;
       }
-      const paymentDates = await configuredFinanceDueDates();
+      await ensureScheduleSchema();
+      const [paymentDates, tournamentInfo] = await Promise.all([
+        configuredFinanceDueDates(),
+        db().prepare("SELECT venue_name,venue_address,hotel_name,hotel_address FROM tournaments WHERE active=1 LIMIT 1").first<any>(),
+      ]);
       const sent = await sendAppEmail(
         req,
         row.email,
         "Your team has been selected — PCF BATTLE",
-        (origin) => teamInviteEmail(origin, inviteData.code, row.club_name, paymentDates),
+        (origin) => teamInviteEmail(origin, inviteData.code, row.club_name, paymentDates, tournamentInfo),
         { operation: "preregistration_selection_invitation", registrationId: row.id },
       );
       if (!sent) {
@@ -3462,12 +3478,16 @@ export async function POST(
         await db().prepare("UPDATE preregistrations SET portal_invitation_claimed_at=NULL WHERE id=? AND portal_invitation_claimed_at=?").bind(row.id, claimedAt).run();
         throw error;
       }
-      const paymentDates = await configuredFinanceDueDates();
+      await ensureScheduleSchema();
+      const [paymentDates, tournamentInfo] = await Promise.all([
+        configuredFinanceDueDates(),
+        db().prepare("SELECT venue_name,venue_address,hotel_name,hotel_address FROM tournaments WHERE active=1 LIMIT 1").first<any>(),
+      ]);
       const emailSent = await sendAppEmail(
         req,
         row.email,
         "Your team has been selected — PCF BATTLE",
-        (origin) => teamInviteEmail(origin, inviteData.code, row.club_name, paymentDates),
+        (origin) => teamInviteEmail(origin, inviteData.code, row.club_name, paymentDates, tournamentInfo),
       );
       if (!emailSent) {
         await db().prepare("UPDATE preregistrations SET portal_invitation_claimed_at=NULL WHERE id=? AND portal_invitation_claimed_at=?").bind(row.id, claimedAt).run();
