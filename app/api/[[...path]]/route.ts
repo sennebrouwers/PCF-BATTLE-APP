@@ -652,11 +652,15 @@ async function buildTeamReview(teamId: string, prepareSchema = true) {
   return { team, members, rooms, unassigned, issues, settings, pricing: { unitPrice, singleSupplement, singleRoomCount: singleRooms.length, participantSubtotal, accommodationSupplement, total: roundMoney(total), depositPercentage, deposit, balance } };
 }
 async function buildOnboardingStatus(teamId: string) {
-  const review = await buildTeamReview(teamId, false);
+  const [review, invoiceResult, paymentResult] = await Promise.all([
+    buildTeamReview(teamId, false),
+    db().prepare("SELECT * FROM invoices WHERE team_id=? AND status!='cancelled' ORDER BY issued_at").bind(teamId).all(),
+    db().prepare("SELECT * FROM finance_payments WHERE team_id=?").bind(teamId).all(),
+  ]);
   if (!review) return null;
   const team: any = review.team;
-  const invoices: any[] = (await db().prepare("SELECT * FROM invoices WHERE team_id=? AND status!='cancelled' ORDER BY issued_at").bind(teamId).all()).results as any[];
-  const payments: any[] = (await db().prepare("SELECT * FROM finance_payments WHERE team_id=?").bind(teamId).all()).results as any[];
+  const invoices = invoiceResult.results as any[];
+  const payments = paymentResult.results as any[];
   const deposit = invoices.find((item) => item.invoice_type === "DEPOSIT");
   const balance = invoices.find((item) => item.invoice_type === "BALANCE");
   const depositPaid = payments.filter((item) => item.invoice_id === deposit?.id).reduce((sum, item) => sum + Number(item.amount || 0), 0);
