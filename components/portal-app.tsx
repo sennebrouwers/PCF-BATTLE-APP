@@ -10873,7 +10873,11 @@ function TeamInfoV2({
             </div>
             <div hidden={teamStep !== 5}>
               <Field label="Enter the expected number of people in your delegation (maximum 16)." name="expected_delegation_size" required children={<input name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required disabled={delegationLocked} />} />
-              <p className="wizard-help">{delegationLocked ? "The expected delegation size is locked after the 30% deposit is paid. Contact PCF BATTLE by email to request a count change." : "Enter the expected number of people in your delegation."}</p>
+              {delegationLocked && (
+                <p className="wizard-help">
+                  The expected delegation size is locked after the 30% deposit is paid. Contact PCF BATTLE by email to request a count change.
+                </p>
+              )}
             </div>
             <div hidden={teamStep !== 6} className="team-invoice-options-step">
               <label className="portal-field wide checkbox-field"><input name="invoice_requested" type="checkbox" value="1" checked={invoiceRequested} onChange={(event) => { setInvoiceRequested(event.target.checked); setWizardRevision((value) => value + 1); }} /><span>I would like to receive an invoice during payment for administration.</span></label>
