@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { issueSignedToken, presignUrl } from "@vercel/blob";
 import { getDatabase } from "@/lib/turso-db";
 import { deleteBlob, readBlob, writeBlob } from "@/lib/blob-storage";
 import { removeMatchAndScheduleItem } from "@/lib/match-deletion";
@@ -39,6 +40,14 @@ const MAX_JSON_BODY_BYTES = 2 * 1024 * 1024;
 // Leave room for multipart boundaries and headers under that platform limit.
 const MAX_UPLOAD_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_UPLOAD_BODY_BYTES = MAX_UPLOAD_FILE_BYTES + 64 * 1024;
+const MAX_DIRECT_UPLOAD_FILE_BYTES = 10 * 1024 * 1024;
+const DIRECT_UPLOAD_CONTENT_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "application/pdf",
+]);
 async function readJsonObject(req: NextRequest): Promise<
   | { ok: true; value: Record<string, unknown> }
   | { ok: false; status: 400 | 413 | 422; error: string }
@@ -164,15 +173,35 @@ function logServerError(request: NextRequest, error: unknown) {
   return requestId;
 }
 
-async function hasAllowedFileSignature(file: File) {
-  const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+function hasAllowedFileSignatureBytes(contentType: string, bytes: Uint8Array) {
   const startsWith = (signature: number[]) => signature.every((value, index) => bytes[index] === value);
-  if (file.type === "application/pdf") return startsWith([0x25, 0x50, 0x44, 0x46]);
-  if (file.type === "image/png") return startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  if (file.type === "image/jpeg") return startsWith([0xff, 0xd8, 0xff]);
-  if (file.type === "image/gif") return startsWith([0x47, 0x49, 0x46, 0x38]);
-  if (file.type === "image/webp") return startsWith([0x52, 0x49, 0x46, 0x46]) && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+  if (contentType === "application/pdf") return startsWith([0x25, 0x50, 0x44, 0x46]);
+  if (contentType === "image/png") return startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (contentType === "image/jpeg") return startsWith([0xff, 0xd8, 0xff]);
+  if (contentType === "image/gif") return startsWith([0x47, 0x49, 0x46, 0x38]);
+  if (contentType === "image/webp") return startsWith([0x52, 0x49, 0x46, 0x46]) && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
   return false;
+}
+async function hasAllowedFileSignature(file: Blob) {
+  return hasAllowedFileSignatureBytes(file.type, new Uint8Array(await file.slice(0, 16).arrayBuffer()));
+}
+async function readStreamPrefix(stream: ReadableStream<Uint8Array>, length = 16) {
+  const reader = stream.getReader(),
+    bytes = new Uint8Array(length);
+  let total = 0;
+  try {
+    while (total < length) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const take = Math.min(value.byteLength, length - total);
+      bytes.set(value.subarray(0, take), total);
+      total += take;
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+  return bytes.subarray(0, total);
 }
 function isOwnedUploadReference(value: unknown, ownerId: string) {
   const match = String(value || "").match(/^\/api\/files\/([A-Za-z0-9._-]{1,180})$/);
@@ -2845,6 +2874,72 @@ export async function POST(
   const body: any = bodyResult.value,
     u = (await session(req)) as SessionUser;
   try {
+    if (path === "uploads/prepare") {
+      if (!permit(u, ["ADMIN", "TEAM", "REFEREE"])) return out({ error: u ? "Forbidden" : "Unauthorized" }, u ? 403 : 401);
+      const contentType = String(body.contentType || ""),
+        fileSize = Number(body.size),
+        originalName = String(body.name || "").trim();
+      if (!originalName) return out({ error: "Choose a file to upload" }, 422);
+      if (!DIRECT_UPLOAD_CONTENT_TYPES.has(contentType))
+        return out({ error: "Only valid JPEG, PNG, WebP, GIF or PDF files are supported" }, 415);
+      if (!Number.isSafeInteger(fileSize) || fileSize <= 0 || fileSize > MAX_DIRECT_UPLOAD_FILE_BYTES)
+        return out({ error: "Files must be 10 MB or smaller" }, 413);
+      const blobConfigured = Boolean(
+        process.env.BLOB_READ_WRITE_TOKEN ||
+          process.env.BLOB_STORE_ID ||
+          process.env.VERCEL_OIDC_TOKEN,
+      );
+      if (!blobConfigured) return out({ error: "File storage is not available" }, 503);
+      const cleanName = originalName.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-80) || "upload",
+        objectKey = `${u.id}-${uuid()}-${cleanName}`;
+      if (!/^[A-Za-z0-9._-]{1,180}$/.test(objectKey))
+        return out({ error: "The upload filename is invalid" }, 422);
+      const validUntil = Date.now() + 15 * 60 * 1000,
+        signedToken = await issueSignedToken({
+          pathname: objectKey,
+          operations: ["put"],
+          allowedContentTypes: [contentType],
+          maximumSizeInBytes: fileSize,
+          validUntil,
+        }),
+        { presignedUrl } = await presignUrl(signedToken, {
+          pathname: objectKey,
+          operation: "put",
+          access: "private",
+          allowedContentTypes: [contentType],
+          maximumSizeInBytes: fileSize,
+          validUntil,
+          allowOverwrite: false,
+          addRandomSuffix: false,
+        });
+      return out({ pathname: objectKey, presignedUrl, contentType }, 201);
+    }
+    if (path === "uploads/verify") {
+      if (!permit(u, ["ADMIN", "TEAM", "REFEREE"])) return out({ error: u ? "Forbidden" : "Unauthorized" }, u ? 403 : 401);
+      const objectKey = String(body.pathname || ""),
+        requestedType = String(body.contentType || "");
+      if (!/^[A-Za-z0-9._-]{1,180}$/.test(objectKey) || !objectKey.startsWith(`${u.id}-`))
+        return out({ error: "Invalid upload reference" }, 403);
+      if (!DIRECT_UPLOAD_CONTENT_TYPES.has(requestedType))
+        return out({ error: "Only valid JPEG, PNG, WebP or GIF files and PDF documents are supported" }, 415);
+      const object = await readBlob(objectKey);
+      if (!object?.body) return out({ error: "The uploaded file could not be found. Please try again." }, 404);
+      const storedType = String(object.contentType || ""),
+        signature = await readStreamPrefix(object.body);
+      if (storedType !== requestedType || !hasAllowedFileSignatureBytes(storedType, signature)) {
+        try {
+          await deleteBlob(objectKey);
+        } catch (error) {
+          console.error(JSON.stringify({ event: "invalid_direct_upload_cleanup_failed", objectKey, error: error instanceof Error ? error.name : "UnknownError" }));
+        }
+        return out({ error: "The uploaded file is not a valid image or PDF" }, 415);
+      }
+      return out({
+        url: `/api/files/${objectKey}`,
+        name: String(body.name || objectKey).slice(0, 200),
+        type: storedType,
+      }, 201);
+    }
     if (practicalImageMatch) {
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
       const [, tournamentId, slot] = practicalImageMatch,

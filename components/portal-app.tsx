@@ -290,6 +290,8 @@ async function api(path: string, options: RequestInit = {}) {
   }
 }
 type UploadImageOptions = { maxSide?: number; optimizeSmall?: boolean };
+const MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024;
+const UPLOAD_CONTENT_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"]);
 const uploadableImageTypes = new Set([
   "image/jpeg",
   "image/png",
@@ -339,36 +341,37 @@ async function prepareUploadFile(file: File, options: UploadImageOptions = {}) {
 }
 async function uploadFile(file: File, imageOptions?: UploadImageOptions) {
   const upload = await prepareUploadFile(file, imageOptions);
-  if (upload.size > 4 * 1024 * 1024)
-    throw new Error("Files must be 4 MB or smaller. Choose a smaller file and try again.");
-  const body = new FormData();
-  body.append("file", upload);
-  let res: Response;
+  if (upload.size > MAX_UPLOAD_FILE_BYTES)
+    throw new Error("Files must be 10 MB or smaller. Choose a smaller file and try again.");
+  const contentType = upload.type;
+  if (!UPLOAD_CONTENT_TYPES.has(contentType))
+    throw new Error("Use a PNG, JPEG, WebP, GIF or PDF file.");
+  const prepared = await api("/uploads/prepare", {
+    method: "POST",
+    body: JSON.stringify({ name: upload.name, contentType, size: upload.size }),
+  });
+  if (!prepared?.presignedUrl || !prepared?.pathname)
+    throw new Error("The upload service could not prepare this file. Please try again.");
+  let response: Response;
   try {
-    res = await fetch("/api/uploads", {
-      method: "POST",
-      credentials: "same-origin",
-      body,
+    response = await fetch(prepared.presignedUrl, {
+      method: "PUT",
+      headers: { "Content-Type": contentType },
+      body: upload,
     });
   } catch {
-    throw new Error("Could not reach the upload service. Check your connection and try again.");
+    throw new Error("Could not reach Vercel Blob. Check your connection and try again.");
   }
-  const responseText = await res.text();
-  let data: any = {};
-  try {
-    data = responseText ? JSON.parse(responseText) : {};
-  } catch {
-    // Surface the HTTP status when the hosting platform returns a non-JSON error page.
-  }
-  if (!res.ok) {
-    const fallback = res.status === 413
-      ? "The upload is too large. Choose a smaller image and try again."
-      : `Upload failed (HTTP ${res.status}). Please try again; contact the organiser if it continues.`;
-    throw new Error(typeof data.error === "string" ? data.error : fallback);
-  }
-  if (!data.url)
-    throw new Error("The upload service did not return a file link. Please try again.");
-  return data;
+  if (!response.ok)
+    throw new Error(`Upload to Vercel Blob failed (HTTP ${response.status}). Please try again.`);
+  return api("/uploads/verify", {
+    method: "POST",
+    body: JSON.stringify({
+      pathname: prepared.pathname,
+      name: file.name,
+      contentType,
+    }),
+  });
 }
 async function suggestTeamColor(file: File) {
   try {
@@ -9050,6 +9053,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                   <div hidden={teamStep !== 2}><TeamCountryField defaultValue={editing?.address_country || ""} /></div>
                   <div hidden={teamStep !== 3} className="team-identity-step">
                     <Field label="Team logo" name="logo_file" type="file" required={!editing?.logo} children={<input name="logo_file" type="file" accept="image/*" required={!editing?.logo} />} />
+                    <p className="wizard-help">Maximum upload size: 10 MB. Recommended file: PNG with a transparent background.</p>
                   </div>
                   <div hidden={teamStep !== 4} className="team-contact-details-step">
                     <Field label="Contact full name" name="contact_person" defaultValue={editing?.contact_person} required />
@@ -10608,6 +10612,7 @@ function TeamInfoV2({
             <div className="team-info-section-grid">
               <Field label="Team name" name="name" defaultValue={team.name} required />
               <TeamCountryField defaultValue={team.address_country || ""} />
+              <div className="team-logo-upload-field">
               <Field
                 label="Team logo"
                 name="logo_file"
@@ -10643,6 +10648,8 @@ function TeamInfoV2({
                   </div>
                 }
               />
+              <p className="wizard-help">Maximum upload size: 10 MB. Recommended file: PNG with a transparent background.</p>
+              </div>
               {(team.logo || removeLogo) && (
                 <div className="team-media-control">
                   {team.logo && (
@@ -10790,6 +10797,7 @@ function TeamInfoV2({
             </div>
             <div hidden={teamStep !== 3} className="team-identity-step">
               <Field label="Team logo" name="logo_file" type="file" required={!team.logo || removeLogo} children={<div className="file-picker-control"><input ref={logoInputRef} name="logo_file" type="file" accept="image/*" required={!team.logo || removeLogo} onChange={(event) => { setLogoSelected(Boolean(event.target.files?.length)); setRemoveLogo(false); }} />{logoSelected && <button className="btn small icon-only" type="button" title="Clear selected logo file" aria-label="Clear selected logo file" onClick={() => { if (logoInputRef.current) logoInputRef.current.value = ""; setLogoSelected(false); }}><Trash2 /></button>}</div>} />
+              <p className="wizard-help">Maximum upload size: 10 MB. Recommended file: PNG with a transparent background.</p>
               {(team.logo || removeLogo) && <div className="team-media-control"><img className="logo-preview" src={team.logo || undefined} alt={team.logo ? "Current team logo" : ""} />{team.logo && <button className="btn danger small" type="button" onClick={() => setRemoveLogo(true)}>{removeLogo ? "Logo will be removed" : "Remove team logo"}</button>}</div>}
             </div>
             <div hidden={teamStep !== 4} className="team-contact-details-step">
