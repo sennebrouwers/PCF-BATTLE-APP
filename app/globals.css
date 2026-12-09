@@ -11636,3 +11636,11 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
   background-color: var(--input-surface);
   border-color: #c6bbcD !important;
 }
+
+.member-date-field{position:relative;display:flex;align-items:center}
+.member-date-field .member-date-input{padding-right:46px!important}
+.member-date-field .member-date-input::-webkit-calendar-picker-indicator{display:none}
+.member-date-picker-button{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.member-date-picker-button:hover{background:var(--soft);color:var(--ink)}
+.member-date-picker-button:focus-visible{outline:2px solid var(--pink);outline-offset:1px}
+.member-date-picker-button svg{width:18px;height:18px}

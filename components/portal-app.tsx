@@ -4957,6 +4957,7 @@ function Delegation({
     [memberRevision, setMemberRevision] = useState(0);
   const saveLock = useRef(false);
   const memberFormRef = useRef<HTMLFormElement>(null);
+  const dobInputRef = useRef<HTMLInputElement>(null);
   const consentStep = admin ? 5 : 4;
   const photoStep = consentStep + 1;
   const notesStep = photoConsent ? photoStep + 1 : photoStep;
@@ -5288,7 +5289,44 @@ function Delegation({
               </div>
               {admin && <div hidden={memberStep !== 1}><Field label="Team" name="team_id" children={<select name="team_id" defaultValue={editing?.team_id || (team === "all" ? "" : team)} required><option value="">Choose team</option>{teams.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>} /></div>}
               <div hidden={memberStep !== (admin ? 2 : 1)}><Field label="Full name" name="name" defaultValue={editing?.name} placeholder="e.g. John Doe" required /></div>
-              <div hidden={memberStep !== (admin ? 3 : 2)}><Field label="Date of birth" name="dob" type="date" defaultValue={editing?.dob} required /></div>
+              <div hidden={memberStep !== (admin ? 3 : 2)}>
+                <div className="portal-field member-date-field-wrapper">
+                  <span id="delegation-member-dob-label">
+                    Date of birth<i className="required-mark" aria-hidden="true">*</i>
+                  </span>
+                  <div className="member-date-field">
+                    <input
+                      ref={dobInputRef}
+                      id="delegation-member-dob"
+                      className="member-date-input"
+                      name="dob"
+                      type="date"
+                      defaultValue={editing?.dob || ""}
+                      aria-labelledby="delegation-member-dob-label"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="member-date-picker-button"
+                      aria-label="Choose date of birth"
+                      onClick={() => {
+                        const input = dobInputRef.current;
+                        if (!input) return;
+                        try {
+                          if (typeof input.showPicker === "function") {
+                            input.showPicker();
+                            return;
+                          }
+                        } catch {}
+                        input.focus();
+                        input.click();
+                      }}
+                    >
+                      <CalendarDays aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
               <div className={`wizard-member-fields wizard-member-fields-${memberType.toLowerCase() || "empty"}`} hidden={memberStep !== (admin ? 4 : 3)}>
                 <label className="portal-field referee-type-field"><span>Member type<i className="required-mark" aria-hidden="true">*</i></span><select name="role" defaultValue={memberType} required onChange={(event) => { const next = event.target.value as typeof memberType; setMemberType(next); setMemberStepValid(false); setMemberRevision((value) => value + 1); }}><option value="">Choose member type</option><option value="PLAYER">Player</option><option value="COACH">Coach</option><option value="TEAM_MANAGER">Team Manager</option><option value="ASSISTANT">Assistant</option></select></label>
                 <input type="hidden" name="member_type" value={memberType} />
