@@ -4692,7 +4692,6 @@ export async function PUT(
       String(savedTeam?.address_country || "").trim() &&
       String(savedTeam?.contact_person || "").trim() &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
-      String(savedTeam?.phone || "").trim() &&
       String(savedTeam?.logo || "").trim() &&
       Number.isInteger(expected) &&
       expected >= 1 &&
