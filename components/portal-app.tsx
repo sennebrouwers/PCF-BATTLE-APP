@@ -10641,21 +10641,19 @@ function TeamInfoV2({
         <div className="panelhead">
           <h3>Team information</h3>
         </div>
-        <div
-          className={hasEmergencyContact ? "team-info-deadline is-complete" : "team-info-deadline is-pending"}
-          role="status"
-          aria-live="polite"
-        >
-          <div>
-            <strong>
-              {hasEmergencyContact ? "Tournament contact details are on file" : "Tournament contact details are still needed"}
-            </strong>
-            <span>
-              Complete both fields by 1 April 2027.
-            </span>
+        {!hasEmergencyContact && (
+          <div
+            className="team-info-deadline is-pending"
+            role="status"
+            aria-live="polite"
+          >
+            <div>
+              <strong>Tournament contact details are still needed</strong>
+              <span>Complete both fields by 1 April 2027.</span>
+            </div>
+            <span className="team-info-deadline-date">Due 1 April 2027</span>
           </div>
-          <span className="team-info-deadline-date">Due 1 April 2027</span>
-        </div>
+        )}
         <form
           key={JSON.stringify(team)}
           className="portal-form team-info-edit-form"
