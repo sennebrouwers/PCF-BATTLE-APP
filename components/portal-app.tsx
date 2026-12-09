@@ -1161,6 +1161,20 @@ function teamSetupPendingKey(accountEmail: string) {
     : "";
 }
 
+function hasRequiredTeamSetupDetails(team: Row | null | undefined) {
+  const expectedDelegation = Number(team?.expected_delegation_size);
+  return Boolean(
+    String(team?.name || "").trim() &&
+    String(team?.address_country || "").trim() &&
+    String(team?.contact_person || "").trim() &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team?.contact_email || "").trim()) &&
+    String(team?.logo || "").trim() &&
+    Number.isInteger(expectedDelegation) &&
+    expectedDelegation >= 1 &&
+    expectedDelegation <= 16
+  );
+}
+
 export default function PortalApp({ role }: { role: Role }) {
   const router = useRouter();
   const items = nav[role],
@@ -10085,9 +10099,12 @@ function Team({
     const serverPending = Boolean(
       linkedTeam && Number(linkedTeam.portal_setup_completed ?? 1) === 0,
     );
-    const pending = serverPending || localPending || (setupStatus.loading && !linkedTeam);
+    const hasRequiredDetails = hasRequiredTeamSetupDetails(linkedTeam);
+    const pending =
+      ((serverPending || localPending) && !hasRequiredDetails) ||
+      (setupStatus.loading && !linkedTeam);
     onSetupPendingChange(pending);
-    if (!serverPending || active === "info") return;
+    if (!serverPending || hasRequiredDetails || active === "info") return;
     if (pendingKey) localStorage.setItem(pendingKey, "true");
     onNavigate("info");
   }, [setupStatus.data, setupStatus.loading, active, accountEmail, onNavigate, onSetupPendingChange]);
@@ -10448,17 +10465,8 @@ function TeamInfoV2({
       if (forceSetup && pendingKey) localStorage.setItem(pendingKey, "true");
       const locallyComplete = localStorage.getItem(`team-info-wizard-complete:${team.id}`) === "true";
       const serverSetupPending = Number(team.portal_setup_completed ?? 1) === 0;
-      const setupPending = forceSetup || (!setupCompletedThisSession && (serverSetupPending || (pendingKey && localStorage.getItem(pendingKey) === "true")));
-      const hasRequiredDetails = Boolean(
-        String(team.name || "").trim() &&
-        String(team.address_country || "").trim() &&
-        String(team.contact_person || "").trim() &&
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "").trim()) &&
-        String(team.logo || "").trim() &&
-        Number.isInteger(Number(team.expected_delegation_size)) &&
-        Number(team.expected_delegation_size) >= 1 &&
-        Number(team.expected_delegation_size) <= 16
-      );
+      const hasRequiredDetails = hasRequiredTeamSetupDetails(team);
+      const setupPending = forceSetup || (!setupCompletedThisSession && !hasRequiredDetails && (serverSetupPending || (pendingKey && localStorage.getItem(pendingKey) === "true")));
       setWizardComplete(
         !setupPending && (locallyComplete || hasRequiredDetails),
       );
