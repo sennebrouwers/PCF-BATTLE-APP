@@ -5218,29 +5218,27 @@ function Delegation({
           </div>
         ))}
       </div>
-      <div className="automatic-selections">
-        <div
-          className={
-            players.length ? "selection-complete" : "selection-pending"
-          }
-        >
-          <h4>Team selection</h4>
-          <small>
-            Automatically includes every delegation member with the Player role.
-          </small>
-          <div>
-            {players.map((p) => (
-              <span key={p.id}>
-                <b>
-                  {p.number ? `#${p.number} · ` : ""}
-                  {p.name}
-                </b>
-                <small>{teamName(teams.data, p.team_id)}</small>
-              </span>
-            ))}
+      {players.length > 0 && (
+        <div className="automatic-selections">
+          <div className="selection-complete">
+            <h4>Team selection</h4>
+            <small>
+              Automatically includes every delegation member with the Player role.
+            </small>
+            <div>
+              {players.map((p) => (
+                <span key={p.id}>
+                  <b>
+                    {p.number ? `#${p.number} · ` : ""}
+                    {p.name}
+                  </b>
+                  <small>{teamName(teams.data, p.team_id)}</small>
+                </span>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
       <Modal
         title={editing?.id ? "Edit member" : "Add member"}
         open={editing !== undefined}
