@@ -641,7 +641,7 @@ async function buildTeamReview(teamId: string, prepareSchema = true) {
       issues.push(`${member.name} is missing valid classification points`);
     }
   }
-  if (!members.length) issues.push("Add at least one delegation member");
+  if (!members.length) issues.push("Add delegation members");
   if (unassigned.length) issues.push(`${unassigned.length} delegation member(s) have no room assignment`);
   const hasValue = (value: unknown) => String(value || "").trim().length > 0;
   const expectedDelegation = Number(team.expected_delegation_size);
