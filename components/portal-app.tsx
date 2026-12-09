@@ -5333,7 +5333,9 @@ function Delegation({
                 {memberType === "PLAYER" && <Field label="Playing role" name="player_role" children={<select name="player_role" defaultValue={editing?.player_role || "KEEPER"}><option value="KEEPER">Goalkeeper</option><option value="T_STICK">T-stick</option><option value="HANDSTICK">Handstick</option></select>} />}
                 {memberType === "PLAYER" && <Field label="Shirt number" name="number" type="number" defaultValue={editing?.number} placeholder="e.g. 10" required />}
                 {memberType === "ASSISTANT" && <Field label="Linked player (optional)" name="assistant_player_id" children={<select name="assistant_player_id" defaultValue={editing?.assistant_player_id || ""}><option value="">No linked player</option>{players.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}</select>} />}
-                {memberType === "PLAYER" && <Field label="Classification points" name="classification_points" type="number" defaultValue={editing?.classification_points ?? ""} placeholder="e.g. 2.5" min={0.5} max={4.5} step={0.5} required />}
+                {memberType === "PLAYER" && editing?.id && (
+                  <Field label="Classification points" name="classification_points" type="number" defaultValue={editing.classification_points ?? ""} placeholder="e.g. 2.5" min={0.5} max={4.5} step={0.5} required />
+                )}
               </div>
               <div hidden={memberStep !== consentStep} className="wizard-consent-step">
                 <div className="wizard-consent-grid">
