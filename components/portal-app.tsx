@@ -54,6 +54,7 @@ import {
 } from "lucide-react";
 import ThemeToggle from "@/components/theme-toggle";
 import { sponsorAlt } from "@/lib/sponsor-alt";
+import { PCF_BATTLE_2027 } from "@/lib/powerchair-battle-2027";
 const ScheduleWorkspaceLazy = lazy(() => import("@/components/schedule-workspace"));
 const BracketBuilderLazy = lazy(() => import("@/components/bracket-builder"));
 const GroupBuilderLazy = lazy(() => import("@/components/group-builder"));
@@ -127,6 +128,7 @@ const nav = {
   ],
   team: [
     ["overview", "Overview", LayoutDashboard],
+    ["tournament-info", "Tournament info", Trophy],
     ["messages", "Messages", Mail],
     ["contacts", "Contacts", Phone],
     ["delegation", "Delegation", Users],
@@ -10160,7 +10162,8 @@ function Team({
     return <section className="panel" role="status">Checking your team setup…</section>;
   }
   let content: React.ReactNode;
-  if (active === "messages") content = <ChatPanel refresh={refresh} />;
+  if (active === "tournament-info") content = <TeamTournamentInfo refresh={refresh} />;
+  else if (active === "messages") content = <ChatPanel refresh={refresh} />;
   else if (active === "contacts") content = <ContactsPanel refresh={refresh} />;
   else if (active === "delegation") content = <Delegation refresh={refresh} />;
   else if (active === "rooms") content = <RoomsPanelV2 refresh={refresh} />;
@@ -10922,6 +10925,104 @@ function TeamInfoV2({
     </section>
   );
 }
+function TeamTournamentInfo({ refresh }: { refresh: number }) {
+  const practical = useData<Row>("/practical-data", refresh);
+  const finance = useData<Row>("/finance", refresh);
+  const tournaments = practical.data?.tournaments || [];
+  const tournament =
+    tournaments.find((item: Row) => Number(item.active) === 1) || tournaments[0];
+  const settings = finance.data?.settings || {};
+  const formatDate = (value: string, fallback: string) => {
+    const date = String(value || fallback).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+    return new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(date + "T00:00:00Z"));
+  };
+  const venueName = String(tournament?.venue_name || PCF_BATTLE_2027.venue.name).trim();
+  const venueAddress = String(tournament?.venue_address || PCF_BATTLE_2027.venue.address).trim();
+  const hotelName = String(tournament?.hotel_name || PCF_BATTLE_2027.hotel.name).trim();
+  const hotelAddress = String(tournament?.hotel_address || PCF_BATTLE_2027.hotel.address).trim();
+  return (
+    <>
+      <section className="panel tournament-info-panel">
+        <div className="panelhead">
+          <div>
+            <h3>Powerchair Floorball Battle 2027</h3>
+            <small>Tournament information for participating teams</small>
+          </div>
+        </div>
+        <div className="cards cost tournament-date-cards">
+          <article><small>Arrival</small><b>{PCF_BATTLE_2027.arrival}</b></article>
+          <article><small>Competition days</small><b>{PCF_BATTLE_2027.competitionDays}</b></article>
+          <article><small>Departure</small><b>{PCF_BATTLE_2027.departure}</b></article>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panelhead"><h3>Venue and hotel</h3></div>
+        <div className="tournament-location-cards">
+          <article className="tournament-location-card">
+            <h4>Sports hall</h4>
+            <strong>{venueName}</strong>
+            <address>{venueAddress}</address>
+          </article>
+          <article className="tournament-location-card">
+            <h4>Hotel</h4>
+            <strong>{hotelName}</strong>
+            <address>{hotelAddress}</address>
+          </article>
+        </div>
+      </section>
+
+      <div className="tournament-info-grid">
+        <section className="panel">
+          <div className="panelhead"><h3>Participation fee and payments</h3></div>
+          <ul className="tournament-info-list">
+            <li>The participation fee is <strong>€325 per person</strong>.</li>
+            <li><strong>{formatDate(settings.deposit_due_date, "2027-02-01")}:</strong> 30% deposit.</li>
+            <li><strong>{formatDate(settings.final_due_date, "2027-03-01")}:</strong> remaining 70%.</li>
+          </ul>
+        </section>
+
+        <section className="panel">
+          <div className="panelhead"><h3>Delegation</h3></div>
+          <ul className="tournament-info-list">
+            <li>Each team may bring a delegation of up to 16 people, including a maximum of 8 players.</li>
+            <li>All referees will be provided by the organisation in collaboration with IPCH.</li>
+          </ul>
+        </section>
+
+        <section className="panel">
+          <div className="panelhead"><h3>Meals</h3></div>
+          <ul className="tournament-info-list">
+            <li>Breakfast is provided every morning during your stay.</li>
+            <li>Lunch is provided on both competition days, 1 and 2 May 2027.</li>
+            <li>Dinner is provided on 2 May 2027.</li>
+            <li>All other meals are the responsibility of your delegation.</li>
+          </ul>
+        </section>
+      </div>
+
+      <section className="panel tournament-selected-teams-panel">
+        <div className="panelhead"><div><h3>Selected teams</h3><small>Eight teams will take part in the tournament.</small></div></div>
+        <div className="tournament-selected-teams">
+          {PCF_BATTLE_2027.selectedTeams.map((team, index) => (
+            <article className="tournament-selected-team" key={team.name}>
+              <span>{index + 1}</span>
+              <strong>{team.name}</strong>
+              <small>{team.country}</small>
+            </article>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
 function Documents({ refresh }: { refresh: number }) {
   const links = useData("/links", refresh);
   return (
