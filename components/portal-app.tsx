@@ -10955,13 +10955,13 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-dates-title">Tournament dates</h2>
         </div>
         <div className="tournament-card-grid tournament-date-grid">
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><CalendarDays aria-hidden="true" /></span><div><span>ARRIVAL</span><h4>{PCF_BATTLE_2027.arrival}</h4></div></header>
           </article>
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><CalendarDays aria-hidden="true" /></span><div><span>COMPETITION DAYS</span><h4>{PCF_BATTLE_2027.competitionDays}</h4></div></header>
           </article>
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><CalendarDays aria-hidden="true" /></span><div><span>DEPARTURE</span><h4>{PCF_BATTLE_2027.departure}</h4></div></header>
           </article>
         </div>
@@ -10973,12 +10973,12 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <p>Addresses and map links for both locations.</p>
         </div>
         <div className="tournament-card-grid tournament-location-grid">
-          <article className="format-rule-card tournament-location-card">
+          <article className="tournament-info-card tournament-location-card">
             <header><span className="tournament-info-icon"><MapPin aria-hidden="true" /></span><div><span>SPORTS HALL</span><h4>{venueName}</h4></div></header>
             <address>{venueAddress}</address>
             <a className="practical-map-link" href={venueMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" />Open in Google Maps</a>
           </article>
-          <article className="format-rule-card tournament-location-card">
+          <article className="tournament-info-card tournament-location-card">
             <header><span className="tournament-info-icon"><Hotel aria-hidden="true" /></span><div><span>HOTEL</span><h4>{hotelName}</h4></div></header>
             <address>{hotelAddress}</address>
             <a className="practical-map-link" href={hotelMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" />Open in Google Maps</a>
@@ -10991,15 +10991,15 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-payments-title">Participation fee and payments</h2>
         </div>
         <div className="tournament-card-grid">
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><CircleDollarSign aria-hidden="true" /></span><div><span>PARTICIPATION FEE</span><h4>€{PCF_BATTLE_2027.participationFee} per person</h4></div></header>
             <p className="tournament-info-card-note">The fee applies to each person in your delegation.</p>
           </article>
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><CalendarDays aria-hidden="true" /></span><div><span>30% DEPOSIT</span><h4>{formatDate(settings.deposit, "2027-02-01")}</h4></div></header>
             <p className="tournament-info-card-note">The deposit is due by this date.</p>
           </article>
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><CalendarDays aria-hidden="true" /></span><div><span>REMAINING 70%</span><h4>{formatDate(settings.balance, "2027-03-01")}</h4></div></header>
             <p className="tournament-info-card-note">The remaining balance is due by this date.</p>
           </article>
@@ -11011,15 +11011,15 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-delegation-title">Delegation</h2>
         </div>
         <div className="tournament-card-grid tournament-delegation-grid">
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><Users aria-hidden="true" /></span><div><span>TEAM DELEGATION</span><h4>Up to {PCF_BATTLE_2027.delegationLimit} people</h4></div></header>
             <p className="tournament-info-card-note">Each team may bring a delegation of up to {PCF_BATTLE_2027.delegationLimit} people.</p>
           </article>
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><Trophy aria-hidden="true" /></span><div><span>PLAYER LIMIT</span><h4>Up to {PCF_BATTLE_2027.playerLimit} players</h4></div></header>
             <p className="tournament-info-card-note">Players are included in the delegation limit.</p>
           </article>
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><Shield aria-hidden="true" /></span><div><span>REFEREES</span><h4>Provided by the organisation</h4></div></header>
             <p className="tournament-info-card-note">All referees will be provided by the organisation in collaboration with IPCH.</p>
           </article>
@@ -11031,19 +11031,19 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-meals-title">Meals</h2>
         </div>
         <div className="tournament-card-grid tournament-meals-grid">
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><Utensils aria-hidden="true" /></span><div><span>BREAKFAST</span><h4>Every morning</h4></div></header>
             <p className="tournament-info-card-note">Breakfast is provided every morning during your stay.</p>
           </article>
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><Utensils aria-hidden="true" /></span><div><span>LUNCH</span><h4>1 and 2 May 2027</h4></div></header>
             <p className="tournament-info-card-note">Lunch is provided on both competition days.</p>
           </article>
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><Utensils aria-hidden="true" /></span><div><span>DINNER</span><h4>2 May 2027</h4></div></header>
             <p className="tournament-info-card-note">Dinner is provided on this date.</p>
           </article>
-          <article className="format-rule-card">
+          <article className="tournament-info-card">
             <header><span className="tournament-info-icon"><Utensils aria-hidden="true" /></span><div><span>OTHER MEALS</span><h4>Arranged by your team</h4></div></header>
             <p className="tournament-info-card-note">All other meals are the responsibility of your delegation.</p>
           </article>

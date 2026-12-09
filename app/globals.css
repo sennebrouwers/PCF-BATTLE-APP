@@ -11660,27 +11660,53 @@ input[type="number"]::-webkit-outer-spin-button {
 
 /* Team portal tournament guide */
 
-.tournament-info-page { display:grid; gap:30px; min-width:0; }
+.tournament-info-page { display:grid; gap:32px; min-width:0; }
 .tournament-info-section { min-width:0; }
-.tournament-info-section > .practical-section-heading { margin-bottom:14px; }
-.tournament-card-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.tournament-info-section > .practical-section-heading { margin-bottom:18px; }
+.tournament-card-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
 .tournament-location-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .tournament-meals-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.tournament-info-page .format-rule-card > header { align-items:flex-start; justify-content:flex-start; text-align:left; }
-.tournament-info-page .format-rule-card > header > div { min-width:0; text-align:left; }
-.tournament-info-icon { flex:0 0 26px; width:26px; height:24px; display:flex; align-items:flex-start; justify-content:flex-start; color:var(--pink); }
-.tournament-info-icon svg { width:20px; height:20px; }
-.tournament-info-card-note { margin:0; color:var(--muted); font-size:12px; line-height:1.55; }
-.tournament-location-card address { color:var(--muted); font-style:normal; line-height:1.55; overflow-wrap:anywhere; }
-.tournament-location-card .practical-map-link { margin-top:12px; }
+.tournament-info-card {
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  padding:26px;
+  border:1px solid var(--line);
+  border-radius:20px;
+  background:var(--surface-2,var(--card));
+}
+.tournament-info-card > header {
+  display:flex;
+  align-items:flex-start;
+  justify-content:flex-start;
+  gap:14px;
+  margin:0 0 18px;
+  text-align:left;
+}
+.tournament-info-card > header > div { display:grid; gap:5px; min-width:0; text-align:left; }
+.tournament-info-card > header > div > span { color:var(--pink); font-size:10px; font-weight:900; letter-spacing:.11em; line-height:1.35; }
+.tournament-info-card > header h4 { margin:0; font-size:18px; line-height:1.35; letter-spacing:-.02em; overflow-wrap:anywhere; }
+.tournament-info-icon { flex:0 0 26px; width:26px; height:26px; display:flex; align-items:flex-start; justify-content:flex-start; margin-top:2px; color:var(--pink); }
+.tournament-info-icon svg { width:21px; height:21px; }
+.tournament-info-card-note { margin:0; color:var(--muted); font-size:14px; line-height:1.6; }
+.tournament-location-card address { color:var(--muted); font-size:14px; font-style:normal; line-height:1.6; overflow-wrap:anywhere; }
+.tournament-location-card .practical-map-link { margin-top:18px; }
 .tournament-selected-teams { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.tournament-selected-teams article { gap:14px; padding:20px; border-radius:18px; }
+.tournament-selected-teams h3 { margin:0 0 4px; font-size:15px; }
+.tournament-selected-teams p { font-size:13px; }
 .tournament-team-number { font-size:12px; font-weight:900; line-height:1; }
 @media(max-width:1000px) {
   .tournament-card-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .tournament-delegation-grid .format-rule-card:last-child { grid-column:1 / -1; }
+  .tournament-info-card { padding:22px; }
+  .tournament-delegation-grid .tournament-info-card:last-child { grid-column:1 / -1; }
 }
 @media(max-width:760px) {
-  .tournament-info-page { gap:24px; }
+  .tournament-info-page { gap:26px; }
   .tournament-card-grid,.tournament-selected-teams { grid-template-columns:1fr; }
-  .tournament-delegation-grid .format-rule-card:last-child { grid-column:auto; }
+  .tournament-info-card { padding:20px; border-radius:17px; }
+  .tournament-info-card > header { gap:12px; margin-bottom:16px; }
+  .tournament-info-card > header h4 { font-size:17px; }
+  .tournament-selected-teams article { padding:18px; }
+  .tournament-delegation-grid .tournament-info-card:last-child { grid-column:auto; }
 }
