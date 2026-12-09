@@ -11042,15 +11042,12 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-selected-teams-title">Selected teams</h2>
           <p>Eight teams will take part in the tournament.</p>
         </div>
-        <div className="tournament-card-grid tournament-team-grid">
+        <div className="practical-additional-grid tournament-selected-teams">
           {PCF_BATTLE_2027.selectedTeams.map((team, index) => (
-            <TournamentInfoCard
-              key={team.name}
-              icon={<Trophy />}
-              label={"TEAM " + String(index + 1).padStart(2, "0")}
-              value={team.name}
-              note={team.country}
-            />
+            <article key={team.name}>
+              <span className="tournament-team-number">{String(index + 1).padStart(2, "0")}</span>
+              <div><h3>{team.name}</h3><p>{team.country}</p></div>
+            </article>
           ))}
         </div>
       </section>
