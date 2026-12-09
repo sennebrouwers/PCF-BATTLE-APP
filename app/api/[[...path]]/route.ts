@@ -1307,10 +1307,10 @@ function teamInviteEmail(
         <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Departure</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">3 May 2027</td></tr>
       </table>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Participation fee &amp; payment deadlines</h3>
-      <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#52525b">The participation fee is <strong>€325 per person</strong>. Payment will be divided into two instalments:</p>
+      <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#52525b">The participation fee is <strong>€${PCF_BATTLE_2027.participationFee} per person</strong>. Payment will be divided into two instalments:</p>
       <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li><strong>${depositDueLabel}:</strong> 30% deposit</li><li><strong>${balanceDueLabel}:</strong> remaining 70%</li></ul>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Delegation</h3>
-      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Each team may bring a delegation of up to 16 people, including a maximum of 8 players.</li><li>All referees will be provided by the organisation in collaboration with IPCH.</li></ul>
+      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Each team may bring a delegation of up to ${PCF_BATTLE_2027.delegationLimit} people, including a maximum of ${PCF_BATTLE_2027.playerLimit} players.</li><li>All referees will be provided by the organisation in collaboration with IPCH.</li></ul>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Meals</h3>
       <ul style="margin:0 0 24px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Breakfast is provided every morning during your stay.</li><li>Lunch is provided on both competition days, 1 and 2 May 2027.</li><li>Dinner is provided on 2 May 2027.</li><li>All other meals are the responsibility of your delegation.</li></ul>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Selected teams</h3>
@@ -2738,6 +2738,15 @@ export async function GET(
             .first<any>()
         )?.c || 0;
       return out(stats);
+    }
+    if (path === "team-tournament-info") {
+      if (!permit(u, ["TEAM"])) return out({ error: "Forbidden" }, 403);
+      await ensureScheduleSchema();
+      const [tournament, paymentDates] = await Promise.all([
+        db().prepare("SELECT venue_name,venue_address,hotel_name,hotel_address FROM tournaments WHERE active=1 LIMIT 1").first<any>(),
+        configuredFinanceDueDates(),
+      ]);
+      return out({ tournament, paymentDates });
     }
     if (path === "my-team") {
       if (!permit(u, ["TEAM"])) return out({ error: "Forbidden" }, 403);
