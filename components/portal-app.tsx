@@ -27,6 +27,7 @@ import {
   LayoutDashboard,
   Link2,
   LogOut,
+  MapPin,
   Mail,
   MoreVertical,
   Paperclip,
@@ -48,6 +49,7 @@ import {
   Trash2,
   Trophy,
   UserRoundCog,
+  Utensils,
   Users,
   Zap,
   Monitor,
@@ -10943,83 +10945,140 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
   const venueAddress = String(tournament?.venue_address || "").trim() || PCF_BATTLE_2027.venue.address;
   const hotelName = String(tournament?.hotel_name || "").trim() || PCF_BATTLE_2027.hotel.name;
   const hotelAddress = String(tournament?.hotel_address || "").trim() || PCF_BATTLE_2027.hotel.address;
+  const venueMapUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(venueName + ", " + venueAddress);
+  const hotelMapUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(hotelName + ", " + hotelAddress);
+
   return (
-    <>
-      <section className="panel tournament-info-panel">
-        <div className="panelhead">
-          <div>
-            <h3>Powerchair Floorball Battle 2027</h3>
-            <small>Tournament information for participating teams</small>
-          </div>
+    <div className="tournament-info-page">
+      <header className="practical-section-heading tournament-info-heading">
+        <span className="practical-eyebrow">PCF BATTLE 2027</span>
+        <h2>Tournament information</h2>
+        <p>Key dates, locations and arrangements for participating teams.</p>
+      </header>
+
+      <section className="tournament-info-section" aria-labelledby="tournament-dates-title">
+        <div className="practical-section-heading compact">
+          <span className="practical-eyebrow">WHEN</span>
+          <h2 id="tournament-dates-title">Tournament dates</h2>
         </div>
-        <div className="cards cost tournament-date-cards">
-          <article><small>Arrival</small><b>{PCF_BATTLE_2027.arrival}</b></article>
-          <article><small>Competition days</small><b>{PCF_BATTLE_2027.competitionDays}</b></article>
-          <article><small>Departure</small><b>{PCF_BATTLE_2027.departure}</b></article>
+        <div className="tournament-card-grid tournament-date-grid">
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><CalendarDays aria-hidden="true" /></span><div><span>ARRIVAL</span><h4>{PCF_BATTLE_2027.arrival}</h4></div></header>
+          </article>
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><CalendarDays aria-hidden="true" /></span><div><span>COMPETITION DAYS</span><h4>{PCF_BATTLE_2027.competitionDays}</h4></div></header>
+          </article>
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><CalendarDays aria-hidden="true" /></span><div><span>DEPARTURE</span><h4>{PCF_BATTLE_2027.departure}</h4></div></header>
+          </article>
         </div>
       </section>
 
-      <section className="panel">
-        <div className="panelhead"><h3>Venue and hotel</h3></div>
-        <div className="tournament-location-cards">
-          <article className="tournament-location-card">
-            <h4>Sports hall</h4>
-            <strong>{venueName}</strong>
+      <section className="tournament-info-section" aria-labelledby="tournament-locations-title">
+        <div className="practical-section-heading compact">
+          <span className="practical-eyebrow">WHERE TO GO</span>
+          <h2 id="tournament-locations-title">Sports hall and hotel</h2>
+          <p>Addresses and map links for both locations.</p>
+        </div>
+        <div className="tournament-card-grid tournament-location-grid">
+          <article className="format-rule-card tournament-location-card">
+            <header><span className="format-rule-icon"><MapPin aria-hidden="true" /></span><div><span>SPORTS HALL</span><h4>{venueName}</h4></div></header>
             <address>{venueAddress}</address>
+            <a className="practical-map-link" href={venueMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" />Open in Google Maps</a>
           </article>
-          <article className="tournament-location-card">
-            <h4>Hotel</h4>
-            <strong>{hotelName}</strong>
+          <article className="format-rule-card tournament-location-card">
+            <header><span className="format-rule-icon"><Hotel aria-hidden="true" /></span><div><span>HOTEL</span><h4>{hotelName}</h4></div></header>
             <address>{hotelAddress}</address>
+            <a className="practical-map-link" href={hotelMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" />Open in Google Maps</a>
           </article>
         </div>
       </section>
 
-      <div className="tournament-info-grid">
-        <section className="panel">
-          <div className="panelhead"><h3>Participation fee and payments</h3></div>
-          <ul className="tournament-info-list">
-            <li>The participation fee is <strong>€{PCF_BATTLE_2027.participationFee} per person</strong>.</li>
-            <li><strong>{formatDate(settings.deposit, "2027-02-01")}:</strong> 30% deposit.</li>
-            <li><strong>{formatDate(settings.balance, "2027-03-01")}:</strong> remaining 70%.</li>
-          </ul>
-        </section>
+      <section className="tournament-info-section" aria-labelledby="tournament-payments-title">
+        <div className="practical-section-heading compact">
+          <span className="practical-eyebrow">COST AND DEADLINES</span>
+          <h2 id="tournament-payments-title">Participation fee and payments</h2>
+        </div>
+        <div className="tournament-card-grid">
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><CircleDollarSign aria-hidden="true" /></span><div><span>PARTICIPATION FEE</span><h4>€{PCF_BATTLE_2027.participationFee} per person</h4></div></header>
+            <p className="tournament-info-card-note">The fee applies to each person in your delegation.</p>
+          </article>
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><CalendarDays aria-hidden="true" /></span><div><span>30% DEPOSIT</span><h4>{formatDate(settings.deposit, "2027-02-01")}</h4></div></header>
+            <p className="tournament-info-card-note">The deposit is due by this date.</p>
+          </article>
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><CalendarDays aria-hidden="true" /></span><div><span>REMAINING 70%</span><h4>{formatDate(settings.balance, "2027-03-01")}</h4></div></header>
+            <p className="tournament-info-card-note">The remaining balance is due by this date.</p>
+          </article>
+        </div>
+      </section>
 
-        <section className="panel">
-          <div className="panelhead"><h3>Delegation</h3></div>
-          <ul className="tournament-info-list">
-            <li>Each team may bring a delegation of up to {PCF_BATTLE_2027.delegationLimit} people, including a maximum of {PCF_BATTLE_2027.playerLimit} players.</li>
-            <li>All referees will be provided by the organisation in collaboration with IPCH.</li>
-          </ul>
-        </section>
+      <section className="tournament-info-section" aria-labelledby="tournament-delegation-title">
+        <div className="practical-section-heading compact">
+          <span className="practical-eyebrow">TEAM SIZE</span>
+          <h2 id="tournament-delegation-title">Delegation</h2>
+        </div>
+        <div className="tournament-card-grid tournament-delegation-grid">
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><Users aria-hidden="true" /></span><div><span>TEAM DELEGATION</span><h4>Up to {PCF_BATTLE_2027.delegationLimit} people</h4></div></header>
+            <p className="tournament-info-card-note">Each team may bring a delegation of up to {PCF_BATTLE_2027.delegationLimit} people.</p>
+          </article>
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><Trophy aria-hidden="true" /></span><div><span>PLAYER LIMIT</span><h4>Up to {PCF_BATTLE_2027.playerLimit} players</h4></div></header>
+            <p className="tournament-info-card-note">Players are included in the delegation limit.</p>
+          </article>
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><Shield aria-hidden="true" /></span><div><span>REFEREES</span><h4>Provided by the organisation</h4></div></header>
+            <p className="tournament-info-card-note">All referees will be provided by the organisation in collaboration with IPCH.</p>
+          </article>
+        </div>
+      </section>
 
-        <section className="panel">
-          <div className="panelhead"><h3>Meals</h3></div>
-          <ul className="tournament-info-list">
-            <li>Breakfast is provided every morning during your stay.</li>
-            <li>Lunch is provided on both competition days, 1 and 2 May 2027.</li>
-            <li>Dinner is provided on 2 May 2027.</li>
-            <li>All other meals are the responsibility of your delegation.</li>
-          </ul>
-        </section>
-      </div>
+      <section className="tournament-info-section" aria-labelledby="tournament-meals-title">
+        <div className="practical-section-heading compact">
+          <span className="practical-eyebrow">FOOD</span>
+          <h2 id="tournament-meals-title">Meals</h2>
+        </div>
+        <div className="tournament-card-grid tournament-meals-grid">
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><Utensils aria-hidden="true" /></span><div><span>BREAKFAST</span><h4>Every morning</h4></div></header>
+            <p className="tournament-info-card-note">Breakfast is provided every morning during your stay.</p>
+          </article>
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><Utensils aria-hidden="true" /></span><div><span>LUNCH</span><h4>1 and 2 May 2027</h4></div></header>
+            <p className="tournament-info-card-note">Lunch is provided on both competition days.</p>
+          </article>
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><Utensils aria-hidden="true" /></span><div><span>DINNER</span><h4>2 May 2027</h4></div></header>
+            <p className="tournament-info-card-note">Dinner is provided on this date.</p>
+          </article>
+          <article className="format-rule-card">
+            <header><span className="format-rule-icon"><Utensils aria-hidden="true" /></span><div><span>OTHER MEALS</span><h4>Arranged by your team</h4></div></header>
+            <p className="tournament-info-card-note">All other meals are the responsibility of your delegation.</p>
+          </article>
+        </div>
+      </section>
 
-      <section className="panel tournament-selected-teams-panel">
-        <div className="panelhead"><div><h3>Selected teams</h3><small>Eight teams will take part in the tournament.</small></div></div>
-        <div className="tournament-selected-teams">
+      <section className="tournament-info-section" aria-labelledby="tournament-selected-teams-title">
+        <div className="practical-section-heading compact">
+          <span className="practical-eyebrow">PARTICIPATING TEAMS</span>
+          <h2 id="tournament-selected-teams-title">Selected teams</h2>
+          <p>Eight teams will take part in the tournament.</p>
+        </div>
+        <div className="practical-additional-grid tournament-selected-teams">
           {PCF_BATTLE_2027.selectedTeams.map((team, index) => (
-            <article className="tournament-selected-team" key={team.name}>
-              <span>{index + 1}</span>
-              <strong>{team.name}</strong>
-              <small>{team.country}</small>
+            <article key={team.name}>
+              <span className="tournament-team-number">{String(index + 1).padStart(2, "0")}</span>
+              <div><h3>{team.name}</h3><p>{team.country}</p></div>
             </article>
           ))}
         </div>
       </section>
-    </>
+    </div>
   );
 }
-
 function Documents({ refresh }: { refresh: number }) {
   const links = useData("/links", refresh);
   return (
