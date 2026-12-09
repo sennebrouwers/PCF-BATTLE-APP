@@ -11644,3 +11644,16 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 .member-date-picker-button:hover{background:var(--soft);color:var(--ink)}
 .member-date-picker-button:focus-visible{outline:2px solid var(--pink);outline-offset:1px}
 .member-date-picker-button svg{width:18px;height:18px}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  opacity: 1;
+  cursor: pointer;
+}
+:root[data-theme="dark"] input[type="number"] {
+  color-scheme: dark;
+}
+:root[data-theme="dark"] input[type="number"]::-webkit-inner-spin-button,
+:root[data-theme="dark"] input[type="number"]::-webkit-outer-spin-button {
+  filter: brightness(1.45);
+}
