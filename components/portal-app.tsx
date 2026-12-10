@@ -5134,23 +5134,37 @@ function Delegation({
           <h3>{admin ? "Delegation members" : "Your delegation"}</h3>
           <small>{shown.length} / 16 members · {players.length} / 8 players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned</small>
         </div>
-        {!admin && !currentTeamLocked && <button className="btn" disabled={shown.length >= 16} title={shown.length >= 16 ? "The delegation limit is 16 members." : undefined} onClick={addUnassignedAssistant}>Add Unassigned Assistant</button>}
-        {(!admin && !currentTeamLocked || admin && selectedTeamId) && <button className="btn" disabled={shown.length >= 16 || players.length >= 8} title={players.length >= 8 ? "The player limit is 8." : shown.length >= 16 ? "The delegation limit is 16 members." : undefined} onClick={() => { setMemberType("PLAYER"); setPrivacyConsent(false); setPhotoConsent(false); setMemberStep(1); setEditing(null); }}>Add Player</button>}
-        {(!admin && !currentTeamLocked || admin && selectedTeamId) && <button className="btn" disabled={shown.length >= 16} title={shown.length >= 16 ? "The delegation limit is 16 members." : undefined} onClick={() => { setMemberType("ASSISTANT"); setPrivacyConsent(false); setPhotoConsent(false); setMemberStep(1); setEditing(null); }}>Add Assistant</button>}
-        <button
-          className="btn primary"
-          disabled={currentTeamLocked}
-          title={currentTeamLocked ? "The Final Delegation List is locked." : undefined}
-          onClick={() => {
-            setMemberType("");
-            setPrivacyConsent(false);
-            setPhotoConsent(false);
-            setMemberStep(1);
-            setEditing(null);
-          }}
-        >
-          <Plus /> Add member
-        </button>
+        {(!admin && !currentTeamLocked || admin && selectedTeamId) && (
+          <select
+            className="btn primary add-member-select"
+            aria-label="Add member"
+            defaultValue=""
+            disabled={shown.length >= 16}
+            title={shown.length >= 16 ? "The delegation limit is 16 members." : "Choose which type of member to add."}
+            onChange={(event) => {
+              const selectedType = event.currentTarget.value;
+              event.currentTarget.value = "";
+              if (!selectedType) return;
+              if (selectedType === "UNASSIGNED_ASSISTANT") {
+                void addUnassignedAssistant();
+                return;
+              }
+              setMemberType(selectedType as typeof memberType);
+              setPrivacyConsent(false);
+              setPhotoConsent(false);
+              setMemberStep(1);
+              setEditing(null);
+            }}
+          >
+            <option value="" disabled>＋ Add member</option>
+            <option value="PLAYER" disabled={players.length >= 8}>Player{players.length >= 8 ? " · limit reached" : ""}</option>
+            <option value="ASSISTANT">Assistant</option>
+            <option value="UNASSIGNED_ASSISTANT">Unassigned assistant</option>
+            <option value="COACH">Coach</option>
+            <option value="TEAM_MANAGER">Team manager</option>
+            <option value="STAFF">Staff</option>
+          </select>
+        )}
       </div>
       {unassignedAssistants > 0 && !admin && <div className="review-status-banner warning"><strong>Assistant details required</strong><span>You have {unassignedAssistants} unassigned assistant positions. Please complete all assistant details by 1 April 2027.</span></div>}
       {!admin && <div className="review-status-banner"><strong>Final Delegation List · {delegationStatus}</strong><span>{currentTeamLocked ? "The delegation size is locked, but assistant details can still be modified until 1 April 2027." : Number(selectedTeam?.delegation_exception_open || 0) ? `PCF BATTLE reopened this delegation for exceptional changes. ${16 - shown.length} positions remain available.` : `You can adjust members and submit your Final Delegation List by 15 February 2027. ${16 - shown.length} positions remain available.`}</span>{!currentTeamLocked && <button className="btn primary" onClick={() => delegationAction("finalize")}>Submit Final Delegation List</button>}</div>}
