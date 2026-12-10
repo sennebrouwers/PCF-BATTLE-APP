@@ -2266,7 +2266,7 @@ function TeamReview({
             </span>
           </div>
           <small className="cost-note">
-            Payment becomes available only after Admin approves this review.
+            Payment becomes available after Admin approves this review. You do not need to submit your Final Delegation List first: pay the fixed €1,560 deposit by 1 February, then finalize your delegation by 15 February.
           </small>
         </aside>
       </div>
@@ -8359,13 +8359,20 @@ function TeamPaymentsSimple({
       : status === "awaiting_admin"
         ? "Submitted and awaiting PCF BATTLE approval"
         : "Review and submit your team confirmation";
+  const delegationStatus = String(approval.delegation?.status || "Draft");
+  const delegationStepState = delegationStatus === "Confirmed" ? "done" : "current";
+  const delegationStepDetail = delegationStatus === "Confirmed"
+    ? "Approved"
+    : delegationStatus === "Pending Approval"
+      ? "Submitted · awaiting PCF BATTLE approval"
+      : "Due 15 February · you can keep editing after paying the deposit";
   return (
     <section className="team-payments-simple">
       <div className="team-payment-hero">
         <div>
           <span className="eyebrow">PCF BATTLE payment</span>
           <h2>Your payment plan</h2>
-          <p>Team confirmation, deposit, balance and any rooming price adjustment.</p>
+          <p>Pay the fixed deposit first; your Final Delegation List can follow by 15 February.</p>
         </div>
         <span
           className={"status-pill " + (phase === "complete" ? "confirmed" : "pending")}
@@ -8388,7 +8395,7 @@ function TeamPaymentsSimple({
         {step(
           "2",
           "Fixed deposit",
-          fmtMoney(depositAmount) + " · due " + fmtDate(dueDate),
+          fmtMoney(depositAmount) + " · due " + fmtDate(dueDate) + " · before final delegation",
           phase === "deposit"
             ? "current"
             : phase === "balance" || phase === "complete"
@@ -8397,6 +8404,12 @@ function TeamPaymentsSimple({
         )}
         {step(
           "3",
+          "Final Delegation List",
+          delegationStepDetail,
+          delegationStepState,
+        )}
+        {step(
+          "4",
           "Remaining balance",
           fmtMoney(balanceAmount) + " · due " + fmtDate(finalDueDate),
           phase === "balance"
@@ -8419,8 +8432,10 @@ function TeamPaymentsSimple({
             {status === "awaiting_admin"
               ? "Once approved, your team can continue to the Payments section."
               : status === "approved_payment_open"
-                ? "Your costs are approved. PCF BATTLE is preparing the deposit payment request."
-                : "Complete the Review & confirm step first. No payment is available until Admin has approved your submission."}
+                ? "Your Team Confirmation is approved. PCF BATTLE is preparing your fixed deposit request. Pay this before submitting your Final Delegation List; you can keep changing the delegation until 15 February."
+                : status === "awaiting_admin"
+                  ? "After approval, the fixed €1,560 deposit is your next payment step. You can pay it before submitting your Final Delegation List, then keep editing the delegation until 15 February."
+                  : "Complete Review & confirm first. After Admin approves your Team Confirmation, pay the fixed €1,560 deposit before your Final Delegation List is due; you do not need to finish or submit that list before paying."}
           </p>
         </div>
       ) : (
@@ -8500,7 +8515,7 @@ function TeamPaymentsSimple({
               <div className="bank-transfer-box">
                 <h4>How to pay the deposit</h4>
                 <p>
-                  Transfer the fixed deposit of €1,560 using the details below. Include the invoice reference with your payment. Your delegation size can still be modified until 15 February 2027.
+                  Pay the fixed €1,560 deposit by 1 February 2027. You do not need to finish or submit your Final Delegation List before paying. You can keep adding, removing and editing members until 15 February 2027, even after the deposit is paid. Include the invoice reference with your transfer.
                 </p>
                 {bankTransferDetails(deposit?.invoice_number, "PCF-BATTLE-DEPOSIT")}
               </div>
@@ -8511,7 +8526,7 @@ function TeamPaymentsSimple({
           >
             <div className="team-payment-card-head">
               <div>
-                <span className="eyebrow">Milestone 3</span>
+                <span className="eyebrow">Milestone 4</span>
                 <h3>Remaining balance</h3>
               </div>
               <span
