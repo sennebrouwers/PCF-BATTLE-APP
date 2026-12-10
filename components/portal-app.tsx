@@ -1656,13 +1656,16 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
 
 const ONBOARDING_STAGE_GROUPS = [
   { key: "setup", label: "Team setup", keys: ["setup"] },
-  { key: "roster", label: "Delegation & rooms", keys: ["delegation", "rooms"] },
+  { key: "roster", label: "Draft delegation & rooms", keys: ["delegation", "rooms"] },
   {
     key: "confirmation",
     label: "Final confirmation",
     keys: ["review", "confirmation", "registration_review"],
   },
-  { key: "payments", label: "Payments", keys: ["deposit", "balance"] },
+  { key: "deposit", label: "Deposit · 1 February", keys: ["deposit"] },
+  { key: "final_delegation", label: "Final Delegation List · 15 February", keys: ["final_delegation"] },
+  { key: "balance", label: "Final payment · 1 March", keys: ["balance"] },
+  { key: "assistant_details", label: "Assistant details · 1 April", keys: ["assistant_details"] },
   { key: "preparation", label: "Final preparation", keys: ["preparation"] },
   { key: "ready", label: "Tournament Ready", keys: ["ready"] },
 ];
@@ -1692,8 +1695,8 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
           <span className="eyebrow">Tournament lifecycle</span>
           <h3>Team onboarding</h3>
           <small>
-            Team setup → Delegation & rooms → Final confirmation →
-            Payments → Final preparation → Tournament Ready
+            Team setup → Draft delegation → Final confirmation → Deposit →
+            Final Delegation List → Final payment → Assistant details → Ready
           </small>
         </div>
       </div>
@@ -10269,8 +10272,10 @@ function TeamOnboardingProgress({
             ? "completed"
             : "upcoming",
     },
-    { key: "deposit", label: "Deposit", state: "upcoming" },
-    { key: "balance", label: "Remaining balance", state: "upcoming" },
+    { key: "deposit", label: "Deposit · 1 February", done: false, state: localRegistrationReview ? "current" : "upcoming" },
+    { key: "final_delegation", label: "Final Delegation List · 15 February", done: false, state: "upcoming" },
+    { key: "balance", label: "Final payment · 1 March", done: false, state: "upcoming" },
+    { key: "assistant_details", label: "Assistant details · 1 April", done: false, state: "upcoming" },
     { key: "preparation", label: "Final preparation", done: localPreparation, state: localPreparation ? "completed" : "upcoming" },
     { key: "ready", label: "Tournament Ready", done: false, state: "upcoming" },
   ];
@@ -10282,7 +10287,9 @@ function TeamOnboardingProgress({
     "confirmation",
     "registration_review",
     "deposit",
+    "final_delegation",
     "balance",
+    "assistant_details",
     "preparation",
     "ready",
   ];
@@ -10313,7 +10320,7 @@ function TeamOnboardingProgress({
             : reviewStatus === "approved_payment_open"              ? "Payment is being prepared"
               : "Review and confirm your tournament information";
   const displayAction = depositOpen
-    ? `Pay the deposit of ${fmtMoney(Number(data.payment.deposit))}`    : !current || (current.key === "setup" && !setupStage?.done)
+    ? `Pay the fixed €1,560 deposit by 1 February. You do not need to finish your Final Delegation List first; submit it by 15 February.`    : !current || (current.key === "setup" && !setupStage?.done)
       ? localAction
       : data.action || localAction;
   const preparationActionPage =
@@ -10336,6 +10343,8 @@ function TeamOnboardingProgress({
               current?.key === "confirmation" ||
               current?.key === "registration_review"
             ? "review"
+            : current?.key === "final_delegation" || current?.key === "assistant_details"
+              ? "delegation"
             : current?.key === "deposit" || current?.key === "balance"
               ? "finance"
               : current?.key === "preparation"
