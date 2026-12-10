@@ -10173,7 +10173,7 @@ function TeamOverview({
         teamData={Array.isArray(payload) ? undefined : payload}
         onNavigate={onNavigate}
       />
-      <div className="cards cost">
+      <div className={matches.length > 0 ? "cards cost" : "cards cost team-overview-summary--without-matches"}>
         {matches.length > 0 && (
           <article>
             <small>Your matches</small>

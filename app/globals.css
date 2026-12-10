@@ -1107,6 +1107,9 @@ header nav a:hover {
 .cards.cost {
   grid-template-columns: repeat(3, 1fr);
 }
+.cards.cost.team-overview-summary--without-matches {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .panel {
   background: #fff;
   border: 1px solid var(--line);
