@@ -2005,9 +2005,9 @@ function TeamReview({
       <div className="review-hero panel">
         <div>
           <span className="eyebrow">Team confirmation</span>
-          <h2>Confirm your team details</h2>
+          <h2>Team details and registration review</h2>
           <p>
-            This step opens your fixed deposit payment after approval. You can finish your delegation and room assignments afterwards.
+            The fixed €1,560 deposit is available in Payments without waiting for this review. Your delegation can be completed separately by 15 February.
           </p>
         </div>
         <span
@@ -2032,7 +2032,7 @@ function TeamReview({
         <div className="review-status-banner success">
           <strong>Submitted for Registration Review</strong>
           <span>
-            Your fixed deposit payment opens after approval. You can continue adding delegation members and assigning rooms afterwards.
+            Your review is pending. You can already pay the fixed deposit in Payments and continue editing your delegation.
           </span>
           <Confirm
             title="Withdraw this confirmation?"
@@ -2049,8 +2049,7 @@ function TeamReview({
         <div className="review-status-banner success">
           <strong>Registration approved</strong>
           <span>
-            Your Team Confirmation has been approved. Please continue to the
-            Payments section to review your approved costs and complete payment.
+            Your team details are approved. The fixed deposit was available in Payments before approval; continue managing your delegation separately.
           </span>
           <button
             className="btn primary"
@@ -2086,8 +2085,8 @@ function TeamReview({
           </section>
           <section className="review-card">
             <div className="review-card-heading"><div><span className="review-number">2</span><div><h3>What happens next</h3><small>The delegation is managed separately</small></div></div></div>
-            <p>Submit these team and billing details for approval. After approval, pay the fixed deposit. You can continue building your delegation and submit its final list by 15 February.</p>
-            <button type="button" className="btn" onClick={() => onNavigate("delegation")}>Review delegation</button>
+            <p>Submit these team and billing details for admin review when ready. The fixed deposit is available in Payments without this approval. You can continue building your delegation and submit its final list by 15 February.</p>
+            <button type="button" className="btn primary" onClick={() => onNavigate("finance")}>Go to Payments</button>
           </section>
         </main>
         <aside className="review-cost-card">
@@ -2124,7 +2123,7 @@ function TeamReview({
           </label>
           <Confirm
             title="Submit Team Confirmation?"
-            text="Your team and billing details will be sent for approval. Once approved, the fixed €1,560 deposit invoice will be available in Payments. You can finish the delegation and rooms afterwards."
+            text="Your team and billing details will be sent for admin review. The fixed €1,560 deposit is available in Payments without waiting for approval. You can finish the delegation afterwards."
             confirmLabel="Confirm"
             warningText="You can withdraw this confirmation while it is awaiting review."
             onConfirm={submit}
@@ -8065,7 +8064,7 @@ function TeamPaymentsSimple({
     creditBalance = Math.max(0, totalPaid - totalAmount),
     paymentOverpayment = Math.max(0, totalPaid - participationTotal);
   const paymentOutstanding = Math.max(0, Math.max(totalAmount, depositAmount) - totalPaid);
-  const paymentOpen = status === "approved_payment_open" && Boolean(deposit);
+  const paymentOpen = Boolean(deposit);
   const phase = !paymentOpen
     ? status === "awaiting_admin"
       ? "admin"
@@ -8171,7 +8170,7 @@ function TeamPaymentsSimple({
               ? "Your team can continue to Payments after approval."
               : status === "approved_payment_open"
                 ? "Your deposit invoice is being prepared. You can pay the deposit before finalising your delegation."
-                : "Submit Team Confirmation first. After approval, pay the fixed deposit; you can finish the delegation afterwards."}
+                : "The deposit invoice is issued automatically and does not require Team Confirmation. You can complete your team review and delegation separately."}
           </p>
         </div>
       ) : (

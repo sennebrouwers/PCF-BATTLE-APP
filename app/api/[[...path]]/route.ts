@@ -416,6 +416,30 @@ async function teamHasPaidDeposit(teamId: string) {
   return Number(invoice.total_amount || 0) > 0 &&
     Number(payment?.paid || 0) >= Number(invoice.total_amount || 0);
 }
+async function ensureFixedDepositInvoice(teamId: string, actor: SessionUser) {
+  await ensureFinanceSchema();
+  const existing: any = await db().prepare("SELECT id,invoice_number FROM invoices WHERE team_id=? AND invoice_type='DEPOSIT' AND status!='cancelled' ORDER BY issued_at DESC LIMIT 1").bind(teamId).first();
+  if (existing) return existing;
+  const team: any = await db().prepare("SELECT id,name,address FROM teams WHERE id=?").bind(teamId).first();
+  if (!team) return null;
+  const year = new Date().getUTCFullYear();
+  const sequence: any = await db().prepare("SELECT COUNT(*) count FROM invoices WHERE invoice_number LIKE ?").bind(`PCFB-${year}-%`).first();
+  const invoiceNumber = `PCFB-${year}-${String(Number(sequence?.count || 0) + 1).padStart(4, "0")}`;
+  const timestamp = now(), id = uuid();
+  const snapshot = JSON.stringify({
+    invoice_kind: "fixed_deposit",
+    deposit_amount: 1560,
+    deposit_percentage: 30,
+    maximum_delegation_size: 16,
+    unit_price: 325,
+    team_name: team.name || "Team",
+    billing_address: team.address || null,
+  });
+  await db().prepare("INSERT INTO invoices (id,team_id,invoice_number,invoice_type,participant_count,unit_price,subtotal,deposit_percentage,total_amount,issued_at,due_at,status,snapshot,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(id, teamId, invoiceNumber, "DEPOSIT", 16, 325, 1560, 30, 1560, timestamp, "2027-02-01", "issued", snapshot, timestamp, timestamp).run();
+  await log(actor, "ISSUE_FIXED_DEPOSIT_INVOICE", "invoice", id, { team_id: teamId, invoice_number: invoiceNumber, amount: 1560 });
+  return { id, invoice_number: invoiceNumber };
+}
 function brusselsDate() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
@@ -698,7 +722,7 @@ async function buildOnboardingStatus(teamId: string) {
   const balancePaid = payments.filter((item) => item.invoice_id === balance?.id).reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const totalPaid = payments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const totalInvoiced = roundMoney(invoices.reduce((sum, item) => sum + Number(item.total_amount || 0), 0));
-  const depositOpen = team.review_status === "approved_payment_open" && Boolean(deposit);
+  const depositOpen = Boolean(deposit);
   const depositDone = depositOpen && depositPaid >= 1560;
   const balanceOpen = depositDone && Boolean(balance) && team.delegation_status === "Confirmed";
   const balanceDue = roundMoney(Math.max(0, review.pricing.total - depositPaid));
@@ -744,7 +768,7 @@ async function buildOnboardingStatus(teamId: string) {
   ];
   const ready = balanceDone && complete && preparationDone && assistantDetailsComplete && team.delegation_status === "Confirmed" && team.review_status === "approved_payment_open";
   stages.push({ key: "ready", label: "Tournament Ready", done: ready, state: ready ? "completed" : "upcoming" });
-  const nextKey = ready ? "ready" : !setupDone ? "setup" : team.review_status === "awaiting_admin" ? "registration_review" : team.review_status !== "approved_payment_open" ? "confirmation" : !depositDone ? "deposit" : team.delegation_status !== "Confirmed" ? "final_delegation" : !balanceDone ? "balance" : !assistantDetailsComplete ? "assistant_details" : !preparationDone ? "preparation" : "ready";
+  const nextKey = ready ? "ready" : !setupDone ? "setup" : !depositDone ? "deposit" : team.review_status === "awaiting_admin" ? "registration_review" : team.review_status !== "approved_payment_open" ? "confirmation" : team.delegation_status !== "Confirmed" ? "final_delegation" : !balanceDone ? "balance" : !assistantDetailsComplete ? "assistant_details" : !preparationDone ? "preparation" : "ready";
   focusOnboardingStage(stages, nextKey);
   const current = stages.find((stage) => stage.state === "current") || stages.find((stage) => !stage.done) || stages[stages.length - 1];
   const action = nextKey === "ready" ? "Tournament onboarding is complete" : nextKey === "deposit" ? "Pay the fixed €1,560 deposit by 1 February. You can finish your delegation later; submit the Final Delegation List by 15 February." : nextKey === "final_delegation" ? team.delegation_status === "Pending Approval" ? "Final Delegation List is waiting for Admin approval" : "Complete and submit your Final Delegation List by 15 February 2027" : nextKey === "balance" ? balanceOpen ? `Pay the confirmed remaining balance of ${fmtMoneyServer(balanceDue)} by 1 March 2027` : "Remaining balance payment is being prepared" : nextKey === "assistant_details" ? "Complete assistant details by 1 April 2027" : nextKey === "preparation" ? "Complete room assignments, emergency contact and individual needs by 1 April 2027" : nextKey === "registration_review" ? "No action required — Registration Review is pending" : nextKey === "confirmation" ? "Confirm your team details to open the deposit payment" : nextKey === "setup" ? "Complete your team details to continue" : "Complete the missing team information";
@@ -808,7 +832,7 @@ async function buildOnboardingStatuses(teamIds: string[]) {
     const invoices = invoicesByTeam.get(team.id) || [], deposit = invoices.find((item) => item.invoice_type === "DEPOSIT"), balance = invoices.find((item) => item.invoice_type === "BALANCE");
     const depositPaid = Number(paymentsByInvoice.get(deposit?.id) || 0), balancePaid = Number(paymentsByInvoice.get(balance?.id) || 0), depositTotal = depositAmount, balanceTotal = roundMoney(Math.max(0, total - depositPaid));
     const teamInvoices = invoicesByTeam.get(team.id) || [], totalInvoiced = roundMoney(teamInvoices.reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0)), totalPaid = roundMoney(teamInvoices.reduce((sum, invoice) => sum + Number(paymentsByInvoice.get(invoice.id) || 0), 0));
-    const depositOpen = team.review_status === "approved_payment_open" && Boolean(deposit), depositDone = depositOpen && depositPaid >= 1560, balanceOpen = depositDone && Boolean(balance) && team.delegation_status === "Confirmed", balanceDone = balanceOpen && (balanceTotal === 0 || balancePaid >= balanceTotal);
+    const depositOpen = Boolean(deposit), depositDone = depositOpen && depositPaid >= 1560, balanceOpen = depositDone && Boolean(balance) && team.delegation_status === "Confirmed", balanceDone = balanceOpen && (balanceTotal === 0 || balancePaid >= balanceTotal);
     const setupDone = hasValue(team.name) && hasValue(team.address_country) && hasValue(team.logo) && hasValue(team.contact_person) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) && validExpectedDelegation, delegationDone = team.delegation_status === "Confirmed", assistantDetailsComplete = team.delegation_status === "Confirmed" && members.filter((member) => member.member_type === "ASSISTANT").every((member) => !Number(member.unassigned_assistant || 0) && Boolean(member.name && member.dob)), roomsDone = unassigned.length === 0 && members.length > 0, complete = confirmationIssues.length === 0;
     const needsMissing = members.filter((member) => !hasValue(member.dietary) || !hasValue(member.accessibility_needs)).length;
     const emergencyContactMissing = !hasValue(team.emergency_contact_name) || !hasValue(team.emergency_contact_phone);
@@ -831,7 +855,7 @@ async function buildOnboardingStatuses(teamIds: string[]) {
     ];
     const ready = balanceDone && complete && preparationDone && assistantDetailsComplete && team.delegation_status === "Confirmed" && team.review_status === "approved_payment_open";
     stages.push({ key: "ready", label: "Tournament Ready", done: ready, state: ready ? "completed" : "upcoming" });
-    const nextKey = ready ? "ready" : !setupDone ? "setup" : team.review_status === "awaiting_admin" ? "registration_review" : team.review_status !== "approved_payment_open" ? "confirmation" : !depositDone ? "deposit" : team.delegation_status !== "Confirmed" ? "final_delegation" : !balanceDone ? "balance" : !assistantDetailsComplete ? "assistant_details" : !preparationDone ? "preparation" : "ready";
+    const nextKey = ready ? "ready" : !setupDone ? "setup" : !depositDone ? "deposit" : team.review_status === "awaiting_admin" ? "registration_review" : team.review_status !== "approved_payment_open" ? "confirmation" : team.delegation_status !== "Confirmed" ? "final_delegation" : !balanceDone ? "balance" : !assistantDetailsComplete ? "assistant_details" : !preparationDone ? "preparation" : "ready";
     focusOnboardingStage(stages, nextKey);
     const current = stages.find((stage) => stage.state === "current") || stages.find((stage) => !stage.done) || stages[stages.length - 1];
     const action = nextKey === "ready" ? "Tournament onboarding is complete" : nextKey === "deposit" ? "Pay the fixed €1,560 deposit first; you do not need to finish your Final Delegation List before paying. Submit it by 15 February 2027." : nextKey === "final_delegation" ? team.delegation_status === "Pending Approval" ? "Final Delegation List is waiting for Admin approval" : "Submit your Final Delegation List by 15 February 2027" : nextKey === "balance" ? balanceOpen ? `Pay the confirmed remaining balance of ${fmtMoneyServer(balanceTotal)} by 1 March 2027` : "Remaining balance payment is being prepared" : nextKey === "assistant_details" ? "Complete assistant details by 1 April 2027" : nextKey === "preparation" ? "Complete room assignments, emergency contact and individual needs by 1 April 2027" : nextKey === "registration_review" ? "No action required — Registration Review is pending" : nextKey === "confirmation" ? "Review your information and submit Team Confirmation" : nextKey === "setup" ? "Complete your team setup" : nextKey === "delegation" ? "Complete your draft delegation details" : nextKey === "rooms" ? "Assign delegation members to rooms" : "Complete the missing team information";
@@ -1604,17 +1628,20 @@ async function syncRoomFinancials(teamId: string, actor: SessionUser, changed = 
 }
 async function syncConfirmedBalanceInvoice(teamId: string, actor: SessionUser) {
   await ensureFinanceSchema();
+  await ensureTeamPreparationSchema();
   const [team, members, players, deposit, balance] = await Promise.all([
     db().prepare("SELECT name,delegation_status FROM teams WHERE id=?").bind(teamId).first<any>(),
     db().prepare("SELECT COUNT(*) count FROM delegation_members WHERE team_id=? AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'").bind(teamId).first<any>(),
     db().prepare("SELECT COUNT(*) count FROM delegation_members WHERE team_id=? AND role='PLAYER'").bind(teamId).first<any>(),
-    db().prepare("SELECT id,invoice_number FROM invoices WHERE team_id=? AND invoice_type='DEPOSIT' AND status!='cancelled' ORDER BY issued_at DESC LIMIT 1").bind(teamId).first<any>(),
+    db().prepare("SELECT id,invoice_number,total_amount,snapshot FROM invoices WHERE team_id=? AND invoice_type='DEPOSIT' AND status!='cancelled' ORDER BY issued_at DESC LIMIT 1").bind(teamId).first<any>(),
     db().prepare("SELECT * FROM invoices WHERE team_id=? AND invoice_type='BALANCE' AND status!='cancelled' ORDER BY issued_at DESC LIMIT 1").bind(teamId).first<any>(),
   ]);
   const depositPaidRow = deposit ? await db().prepare("SELECT COALESCE(SUM(amount),0) paid FROM finance_payments WHERE invoice_id=?").bind(deposit.id).first<any>() : null;
   const total = roundMoney(Number(members?.count || 0) * 325), depositPaid = roundMoney(Number(depositPaidRow?.paid || 0)), amount = roundMoney(Math.max(0, total - depositPaid)), timestamp = now();
   if (team?.delegation_status === "Confirmed") await db().prepare("UPDATE teams SET confirmed_delegation_size=?,confirmed_player_count=?,updated_at=? WHERE id=?").bind(Number(members?.count || 0), Number(players?.count || 0), timestamp, teamId).run();
-  if (!deposit) return { total, depositPaid, balance: amount, overpayment: Math.max(0, depositPaid - total) };
+  let hasApprovedSnapshot = false;
+  try { hasApprovedSnapshot = Boolean(JSON.parse(String(deposit?.snapshot || "{}")).approved_snapshot); } catch {}
+  if (!deposit || (team?.delegation_status !== "Confirmed" && !balance && !hasApprovedSnapshot)) return { total, depositPaid, balance: amount, overpayment: Math.max(0, depositPaid - total) };
   if (balance) {
     const paidRow: any = await db().prepare("SELECT COALESCE(SUM(amount),0) paid FROM finance_payments WHERE invoice_id=?").bind(balance.id).first();
     const paid = roundMoney(Number(paidRow?.paid || 0));
@@ -2888,6 +2915,9 @@ export async function GET(
       if (!u || !permit(u, ["ADMIN", "TEAM"])) return out({ error: "Forbidden" }, 403);
       await ensureFinanceSchema();
       await ensureTeamPreparationSchema();
+      // The fixed deposit does not depend on Team Confirmation or the final
+      // delegation. Make its invoice available as soon as the team opens Payments.
+      if (u.role === "TEAM" && u.teamId) await ensureFixedDepositInvoice(String(u.teamId), u);
       const settings: any = await db().prepare("SELECT * FROM finance_settings WHERE id='default'").first();
       if (settings && (!settings.final_due_days || settings.final_due_days === 90)) settings.final_due_days = 30;
       const where = u.role === "TEAM" ? "WHERE i.team_id=?" : "";
@@ -2913,7 +2943,7 @@ export async function GET(
           const balanceInvoice = teamInvoices.find((invoice) => invoice.invoice_type === "BALANCE"), finalPaid = payments.filter((payment) => payment.invoice_id === balanceInvoice?.id).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
           const depositStatus = depositPaid >= 1560 ? "Paid" : brusselsDate() > "2027-02-01" ? "Overdue" : "Pending";
           const finalAmount = Math.max(0, totalFee - depositPaid), finalStatus = finalPaid >= finalAmount ? "Paid" : brusselsDate() > "2027-03-01" ? "Overdue" : "Pending";
-          delegationSummary.push({ team_id: team.id, team_name: team.name, delegation_status: team.delegation_status || "Draft", delegation_size: people.length, confirmed_delegation_size: team.confirmed_delegation_size, players: people.filter((member) => member.member_type === "PLAYER").length, confirmed_player_count: team.confirmed_player_count, assigned_assistants: assistants.filter((member) => !Number(member.unassigned_assistant || 0)).length, unassigned_assistants: assistants.filter((member) => Number(member.unassigned_assistant || 0)).length, assistant_details_status: assistants.every((member) => !Number(member.unassigned_assistant || 0) && Boolean(member.name && member.dob)) ? "Complete" : "Incomplete", fixed_deposit: 1560, confirmed_deposit_payment: roundMoney(depositPaid), deposit_invoice_discrepancy: deposit && Number(deposit.total_amount) !== 1560, assistant_review_required: brusselsDate() > "2027-04-01" && assistants.some((member) => Number(member.unassigned_assistant || 0)), total_participation_fee: totalFee, estimated_or_confirmed_remaining_balance: roundMoney(finalAmount), total_outstanding: roundMoney(Math.max(0, totalFee - allPaid)), overpayment: roundMoney(Math.max(0, allPaid - totalFee)), deposit_status: depositStatus, final_payment_status: finalStatus });
+          delegationSummary.push({ team_id: team.id, team_name: team.name, delegation_status: team.delegation_status || "Draft", delegation_size: people.length, confirmed_delegation_size: team.confirmed_delegation_size, players: people.filter((member) => member.member_type === "PLAYER").length, confirmed_player_count: team.confirmed_player_count, assigned_assistants: assistants.filter((member) => !Number(member.unassigned_assistant || 0)).length, unassigned_assistants: assistants.filter((member) => Number(member.unassigned_assistant || 0)).length, assistant_details_status: assistants.every((member) => !Number(member.unassigned_assistant || 0) && Boolean(member.name && member.dob)) ? "Complete" : "Incomplete", fixed_deposit: 1560, confirmed_deposit_payment: roundMoney(depositPaid), deposit_invoice_discrepancy: deposit && Number(deposit.total_amount) !== 1560, assistant_review_required: brusselsDate() > "2027-04-01" && assistants.some((member) => Number(member.unassigned_assistant || 0)), total_participation_fee: totalFee, estimated_or_confirmed_remaining_balance: roundMoney(finalAmount), total_outstanding: roundMoney(Math.max(0, Math.max(totalFee, 1560) - allPaid)), overpayment: roundMoney(Math.max(0, allPaid - totalFee)), deposit_status: depositStatus, final_payment_status: finalStatus });
         }
       }
       return out({ settings, invoices, payments, costs, delegation_summary: delegationSummary });
@@ -3333,8 +3363,11 @@ export async function POST(
       if (outcome.kind === "overpayment") return out({ error: "Payment exceeds the remaining invoice balance", outstanding: outcome.outstanding }, 422);
       if (outcome.kind === "idempotency_conflict") return out({ error: "This payment request key was already used for a different invoice or amount" }, 409);
       if (outcome.kind === "created" || outcome.kind === "duplicate") {
-        const paidInvoice: any = await db().prepare("SELECT team_id,invoice_type FROM invoices WHERE id=?").bind(invoiceId).first();
+        const paidInvoice: any = await db().prepare("SELECT team_id,invoice_type,snapshot FROM invoices WHERE id=?").bind(invoiceId).first();
         if (paidInvoice?.invoice_type === "DEPOSIT" && await teamHasPaidDeposit(String(paidInvoice.team_id || ""))) {
+          let hasApprovedSnapshot = false;
+          try { hasApprovedSnapshot = Boolean(JSON.parse(String(paidInvoice.snapshot || "{}")).approved_snapshot); } catch {}
+          if (!hasApprovedSnapshot) await syncConfirmedBalanceInvoice(String(paidInvoice.team_id), u);
           const roomAdjustment = await syncRoomFinancialAdjustment(String(paidInvoice.team_id));
           if (roomAdjustment) await log(u, roomAdjustment.cancelled ? "VOID_ROOM_FINANCIAL_ADJUSTMENT" : roomAdjustment.invoice_type === "ROOM_CREDIT" ? "ISSUE_ROOM_CREDIT" : "ISSUE_ROOM_ADJUSTMENT", "invoice", roomAdjustment.id, { team_id: paidInvoice.team_id, amount: roomAdjustment.amount, cancelled: Boolean(roomAdjustment.cancelled) });
         }
