@@ -703,7 +703,7 @@ async function buildOnboardingStatus(teamId: string) {
   const balanceOpen = depositDone && Boolean(balance) && team.delegation_status === "Confirmed";
   const balanceDue = roundMoney(Math.max(0, review.pricing.total - depositPaid));
   const balanceDone = balanceOpen && (balanceDue === 0 || balancePaid >= balanceDue);
-  const complete = review.issues.length === 0;
+  const complete = review.confirmationIssues.length === 0;
   // A team that can access this portal has already passed the internal
   // registration, selection and invitation stages. Those stages are not part
   // of the team-facing onboarding journey.
@@ -713,7 +713,7 @@ async function buildOnboardingStatus(teamId: string) {
   const expectedDelegation = Number(team.expected_delegation_size);
   const validExpectedDelegation = Number.isInteger(expectedDelegation) && expectedDelegation >= 1 && expectedDelegation <= 16;
   const setupDone = hasValue(team.name) && hasValue(team.address_country) && hasValue(team.logo) && hasValue(team.contact_person) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) && validExpectedDelegation;
-  const delegationDone = Boolean(review.members.length && !review.members.some((member: any) => !member.name || (member.member_type === "PLAYER" && !member.player_role)));
+  const delegationDone = team.delegation_status === "Confirmed";
   const assistantDetailsComplete = team.delegation_status === "Confirmed" && review.members.filter((member: any) => member.member_type === "ASSISTANT").every((member: any) => !Number(member.unassigned_assistant || 0) && Boolean(member.name && member.dob));
   const roomsDone = review.unassigned.length === 0 && review.members.length > 0;
   const needsMissing = review.members.filter(
@@ -731,9 +731,9 @@ async function buildOnboardingStatus(teamId: string) {
     { key: "selection", label: "Selection", done: selected, state: selected ? "completed" : "current" },
     { key: "portal", label: "Portal activated", done: portal, state: portal ? "completed" : "current" },
     { key: "setup", label: "Team setup", done: setupDone, state: setupDone ? "completed" : "current" },
-    { key: "delegation", label: "Draft delegation details", done: delegationDone, state: delegationDone ? "completed" : setupDone ? "current" : "upcoming" },
-    { key: "rooms", label: "Rooms", done: roomsDone, state: roomsDone ? "completed" : delegationDone ? "current" : "upcoming" },
-    { key: "review", label: "Review", done: complete, state: complete ? "completed" : roomsDone ? "current" : "upcoming" },
+    { key: "delegation", label: "Draft delegation details", done: delegationDone, state: delegationDone ? "completed" : depositDone ? "current" : "upcoming" },
+    { key: "rooms", label: "Rooms", done: roomsDone, state: roomsDone ? "completed" : "upcoming" },
+    { key: "review", label: "Review", done: complete, state: complete ? "completed" : setupDone ? "current" : "upcoming" },
     { key: "confirmation", label: "Team Confirmation", done: ["awaiting_admin", "approved_payment_open"].includes(team.review_status), state: ["awaiting_admin", "approved_payment_open"].includes(team.review_status) ? "completed" : complete ? "current" : "upcoming" },
     { key: "registration_review", label: "Registration Review", done: team.review_status === "approved_payment_open", state: team.review_status === "awaiting_admin" ? "current" : team.review_status === "approved_payment_open" ? "completed" : "upcoming" },
     { key: "deposit", label: "Deposit", done: depositDone, state: depositDone ? "completed" : depositOpen ? "current" : "upcoming" },
@@ -744,10 +744,10 @@ async function buildOnboardingStatus(teamId: string) {
   ];
   const ready = balanceDone && complete && preparationDone && assistantDetailsComplete && team.delegation_status === "Confirmed" && team.review_status === "approved_payment_open";
   stages.push({ key: "ready", label: "Tournament Ready", done: ready, state: ready ? "completed" : "upcoming" });
-  const nextKey = ready ? "ready" : !setupDone ? "setup" : team.review_status === "awaiting_admin" ? "registration_review" : team.review_status !== "approved_payment_open" ? "confirmation" : !depositDone ? "deposit" : team.delegation_status !== "Confirmed" ? "final_delegation" : !balanceDone ? "balance" : !assistantDetailsComplete ? "assistant_details" : "preparation";
+  const nextKey = ready ? "ready" : !setupDone ? "setup" : team.review_status === "awaiting_admin" ? "registration_review" : team.review_status !== "approved_payment_open" ? "confirmation" : !depositDone ? "deposit" : team.delegation_status !== "Confirmed" ? "final_delegation" : !balanceDone ? "balance" : !assistantDetailsComplete ? "assistant_details" : !preparationDone ? "preparation" : "ready";
   focusOnboardingStage(stages, nextKey);
   const current = stages.find((stage) => stage.state === "current") || stages.find((stage) => !stage.done) || stages[stages.length - 1];
-  const action = nextKey === "ready" ? "Tournament onboarding is complete" : nextKey === "deposit" ? "Pay the fixed €1,560 deposit first; you do not need to finish your Final Delegation List before paying. Submit it by 15 February 2027." : nextKey === "final_delegation" ? team.delegation_status === "Pending Approval" ? "Final Delegation List is waiting for Admin approval" : "Submit your Final Delegation List by 15 February 2027" : nextKey === "balance" ? balanceOpen ? `Pay the confirmed remaining balance of ${fmtMoneyServer(balanceDue)} by 1 March 2027` : "Remaining balance payment is being prepared" : nextKey === "assistant_details" ? "Complete assistant details by 1 April 2027" : nextKey === "preparation" ? "Complete room assignments, emergency contact and individual needs by 1 April 2027" : nextKey === "registration_review" ? "No action required — Registration Review is pending" : nextKey === "confirmation" ? "Confirm your team details to open deposit payment" : nextKey === "setup" ? "Complete your team setup" : nextKey === "delegation" ? (review.issues[0] || "Complete your draft delegation details") : nextKey === "rooms" ? "Assign delegation members to rooms" : "Complete the missing team information";
+  const action = nextKey === "ready" ? "Tournament onboarding is complete" : nextKey === "deposit" ? "Pay the fixed €1,560 deposit by 1 February. You can finish your delegation later; submit the Final Delegation List by 15 February." : nextKey === "final_delegation" ? team.delegation_status === "Pending Approval" ? "Final Delegation List is waiting for Admin approval" : "Complete and submit your Final Delegation List by 15 February 2027" : nextKey === "balance" ? balanceOpen ? `Pay the confirmed remaining balance of ${fmtMoneyServer(balanceDue)} by 1 March 2027` : "Remaining balance payment is being prepared" : nextKey === "assistant_details" ? "Complete assistant details by 1 April 2027" : nextKey === "preparation" ? "Complete room assignments, emergency contact and individual needs by 1 April 2027" : nextKey === "registration_review" ? "No action required — Registration Review is pending" : nextKey === "confirmation" ? "Confirm your team details to open the deposit payment" : nextKey === "setup" ? "Complete your team details to continue" : "Complete the missing team information";
   return { team: { id: team.id, name: team.name }, status: team.review_status, stages, current: current.label, action, delegation: review.delegation, review: { issues: review.issues.length, members: review.members.length, unassigned: review.unassigned.length, needsMissing }, payment: { deposit: 1560, paid: depositPaid, due: deposit?.due_at || null, balance: roundMoney(Math.max(0, review.pricing.total - depositPaid)), balancePaid } };
 }
 async function buildOnboardingStatuses(teamIds: string[]) {
@@ -794,16 +794,22 @@ async function buildOnboardingStatuses(teamIds: string[]) {
     const hasValue = (value: unknown) => String(value || "").trim().length > 0;
     const expectedDelegation = Number(team.expected_delegation_size);
     const validExpectedDelegation = Number.isInteger(expectedDelegation) && expectedDelegation >= 1 && expectedDelegation <= 16;
+    const confirmationIssues: unknown[] = [];
+    if (!hasValue(team.name)) confirmationIssues.push({});
+    if (!hasValue(team.address_country)) confirmationIssues.push({});
+    if (!hasValue(team.logo)) confirmationIssues.push({});
+    if (!hasValue(team.contact_person) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || ""))) confirmationIssues.push({});
+    if (!validExpectedDelegation) confirmationIssues.push({});
     if (!members.length) issues.push({});
     if (!hasValue(team.contact_person) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) || !validExpectedDelegation) issues.push({});
     const roomOccupants = roomOccupantsByTeam.get(team.id) || new Map<string, number>();
     const singleRoomCount = [...roomOccupants.values()].filter((occupants) => occupants === 1).length;
-    const total = roundMoney(members.length * unitPrice), depositAmount = 1560, balanceAmount = roundMoney(Math.max(0, total - depositAmount));
+    const total = roundMoney(members.length * unitPrice), depositAmount = 1560;
     const invoices = invoicesByTeam.get(team.id) || [], deposit = invoices.find((item) => item.invoice_type === "DEPOSIT"), balance = invoices.find((item) => item.invoice_type === "BALANCE");
     const depositPaid = Number(paymentsByInvoice.get(deposit?.id) || 0), balancePaid = Number(paymentsByInvoice.get(balance?.id) || 0), depositTotal = depositAmount, balanceTotal = roundMoney(Math.max(0, total - depositPaid));
     const teamInvoices = invoicesByTeam.get(team.id) || [], totalInvoiced = roundMoney(teamInvoices.reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0)), totalPaid = roundMoney(teamInvoices.reduce((sum, invoice) => sum + Number(paymentsByInvoice.get(invoice.id) || 0), 0));
     const depositOpen = team.review_status === "approved_payment_open" && Boolean(deposit), depositDone = depositOpen && depositPaid >= 1560, balanceOpen = depositDone && Boolean(balance) && team.delegation_status === "Confirmed", balanceDone = balanceOpen && (balanceTotal === 0 || balancePaid >= balanceTotal);
-    const setupDone = hasValue(team.name) && hasValue(team.address_country) && hasValue(team.logo) && hasValue(team.contact_person) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) && validExpectedDelegation, delegationDone = members.length > 0 && memberIssues.length === 0, assistantDetailsComplete = team.delegation_status === "Confirmed" && members.filter((member) => member.member_type === "ASSISTANT").every((member) => !Number(member.unassigned_assistant || 0) && Boolean(member.name && member.dob)), roomsDone = unassigned.length === 0 && members.length > 0, complete = issues.length === 0 && roomsDone;
+    const setupDone = hasValue(team.name) && hasValue(team.address_country) && hasValue(team.logo) && hasValue(team.contact_person) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) && validExpectedDelegation, delegationDone = team.delegation_status === "Confirmed", assistantDetailsComplete = team.delegation_status === "Confirmed" && members.filter((member) => member.member_type === "ASSISTANT").every((member) => !Number(member.unassigned_assistant || 0) && Boolean(member.name && member.dob)), roomsDone = unassigned.length === 0 && members.length > 0, complete = confirmationIssues.length === 0;
     const needsMissing = members.filter((member) => !hasValue(member.dietary) || !hasValue(member.accessibility_needs)).length;
     const emergencyContactMissing = !hasValue(team.emergency_contact_name) || !hasValue(team.emergency_contact_phone);
     const preparationDone = Boolean(roomsDone && !emergencyContactMissing && members.length && needsMissing === 0);
@@ -825,10 +831,10 @@ async function buildOnboardingStatuses(teamIds: string[]) {
     ];
     const ready = balanceDone && complete && preparationDone && assistantDetailsComplete && team.delegation_status === "Confirmed" && team.review_status === "approved_payment_open";
     stages.push({ key: "ready", label: "Tournament Ready", done: ready, state: ready ? "completed" : "upcoming" });
-    const nextKey = ready ? "ready" : !setupDone ? "setup" : team.review_status === "awaiting_admin" ? "registration_review" : team.review_status !== "approved_payment_open" ? "confirmation" : !depositDone ? "deposit" : team.delegation_status !== "Confirmed" ? "final_delegation" : !balanceDone ? "balance" : !assistantDetailsComplete ? "assistant_details" : "preparation";
+    const nextKey = ready ? "ready" : !setupDone ? "setup" : team.review_status === "awaiting_admin" ? "registration_review" : team.review_status !== "approved_payment_open" ? "confirmation" : !depositDone ? "deposit" : team.delegation_status !== "Confirmed" ? "final_delegation" : !balanceDone ? "balance" : !assistantDetailsComplete ? "assistant_details" : !preparationDone ? "preparation" : "ready";
     focusOnboardingStage(stages, nextKey);
     const current = stages.find((stage) => stage.state === "current") || stages.find((stage) => !stage.done) || stages[stages.length - 1];
-    const action = nextKey === "ready" ? "Tournament onboarding is complete" : nextKey === "deposit" ? "Pay the fixed €1,560 deposit first; you do not need to finish your Final Delegation List before paying. Submit it by 15 February 2027." : nextKey === "final_delegation" ? team.delegation_status === "Pending Approval" ? "Final Delegation List is waiting for Admin approval" : "Submit your Final Delegation List by 15 February 2027" : nextKey === "balance" ? balanceOpen ? `Pay the confirmed remaining balance of ${fmtMoneyServer(balanceTotal)} by 1 March 2027` : "Remaining balance payment is being prepared" : nextKey === "assistant_details" ? "Complete assistant details by 1 April 2027" : nextKey === "preparation" ? "Complete room assignments, emergency contact and individual needs by 1 April 2027" : nextKey === "registration_review" ? "No action required — Registration Review is pending" : nextKey === "confirmation" ? "Confirm your team details to open deposit payment" : nextKey === "setup" ? "Complete your team setup" : nextKey === "delegation" ? "Complete your draft delegation details" : nextKey === "rooms" ? "Assign delegation members to rooms" : "Complete the missing team information";
+    const action = nextKey === "ready" ? "Tournament onboarding is complete" : nextKey === "deposit" ? "Pay the fixed €1,560 deposit first; you do not need to finish your Final Delegation List before paying. Submit it by 15 February 2027." : nextKey === "final_delegation" ? team.delegation_status === "Pending Approval" ? "Final Delegation List is waiting for Admin approval" : "Submit your Final Delegation List by 15 February 2027" : nextKey === "balance" ? balanceOpen ? `Pay the confirmed remaining balance of ${fmtMoneyServer(balanceTotal)} by 1 March 2027` : "Remaining balance payment is being prepared" : nextKey === "assistant_details" ? "Complete assistant details by 1 April 2027" : nextKey === "preparation" ? "Complete room assignments, emergency contact and individual needs by 1 April 2027" : nextKey === "registration_review" ? "No action required — Registration Review is pending" : nextKey === "confirmation" ? "Review your information and submit Team Confirmation" : nextKey === "setup" ? "Complete your team setup" : nextKey === "delegation" ? "Complete your draft delegation details" : nextKey === "rooms" ? "Assign delegation members to rooms" : "Complete the missing team information";
     return { team: { id: team.id, name: team.name }, status: team.review_status, stages, current: current.label, action, delegation: { status: team.delegation_status || "Draft", confirmedSize: team.confirmed_delegation_size, players: members.filter((member) => member.member_type === "PLAYER").length, unassignedAssistants: members.filter((member) => member.member_type === "ASSISTANT" && Number(member.unassigned_assistant || 0)).length }, review: { issues: issues.length, members: members.length, unassigned: unassigned.length, needsMissing, emergencyContactMissing }, payment: { deposit: depositTotal, paid: depositPaid, due: deposit?.due_at || null, balance: balanceTotal, balancePaid, totalInvoiced, totalPaid } };
   });
 }

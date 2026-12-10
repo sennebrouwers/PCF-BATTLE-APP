@@ -1655,26 +1655,24 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
 }
 
 const ONBOARDING_STAGE_GROUPS = [
-  { key: "setup", label: "Team setup", keys: ["setup"] },
-  { key: "roster", label: "Draft delegation & rooms", keys: ["delegation", "rooms"] },
+  { key: "setup", label: "Team information", keys: ["setup"] },
   {
     key: "confirmation",
-    label: "Final confirmation",
-    keys: ["review", "confirmation", "registration_review"],
+    label: "Registration approval",
+    keys: ["confirmation", "registration_review"],
   },
   { key: "deposit", label: "Deposit · 1 February", keys: ["deposit"] },
-  { key: "final_delegation", label: "Final Delegation List · 15 February", keys: ["final_delegation"] },
-  { key: "balance", label: "Final payment · 1 March", keys: ["balance"] },
-  { key: "assistant_details", label: "Assistant details · 1 April", keys: ["assistant_details"] },
-  { key: "preparation", label: "Final preparation", keys: ["preparation"] },
-  { key: "ready", label: "Tournament Ready", keys: ["ready"] },
+  { key: "delegation", label: "Final delegation · 15 February", keys: ["final_delegation"] },
+  { key: "payment", label: "Final payment · 1 March", keys: ["balance"] },
+  { key: "assistants", label: "Assistant details · 1 April", keys: ["assistant_details"] },
+  { key: "ready", label: "Preparation & ready", keys: ["preparation", "ready"] },
 ];
 function groupOnboardingStages(stages: Row[]) {
   return ONBOARDING_STAGE_GROUPS.map((group) => {
     const items = group.keys
       .map((key) => stages.find((stage: Row) => stage.key === key))
       .filter(Boolean) as Row[];
-    const done = items.length === group.keys.length && items.every((stage) => stage.done);
+    const done = items.length > 0 && items.every((stage) => stage.done);
     return {
       ...group,
       done,
@@ -1694,9 +1692,7 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
         <div>
           <span className="eyebrow">Tournament lifecycle</span>
           <h3>Team onboarding</h3>
-          <small>
-            Team details → Approval → Deposit → Final Delegation List → Final payment → Assistant details → Ready
-          </small>
+            <small>One clear next action per team, with payment and assistant completion tracked separately</small>
         </div>
       </div>
       <div className="admin-onboarding-list">
@@ -2078,198 +2074,27 @@ function TeamReview({
         <main className="review-sections">
           <section className="review-card">
             <div className="review-card-heading">
-              <div>
-                <span className="review-number">1</span>
-                <div>
-                  <h3>Team information</h3>
-                  <small>Used for communication and billing</small>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="review-edit-button"
-                onClick={() => onNavigate("info")}
-              >
-                Edit
-              </button>
+              <div><span className="review-number">1</span><div><h3>Team and billing details</h3><small>Used for contact and invoices</small></div></div>
+              <button type="button" className="review-edit-button" onClick={() => onNavigate("info")}>Edit details</button>
             </div>
             <div className="review-detail-grid">
-              <span>
-                <small>Team</small>
-                <b>{team.name || "Not provided"}</b>
-              </span>
-              <span>
-                <small>Contact</small>
-                <b>{team.contact_person || "Not provided"}</b>
-              </span>
-              <span>
-                <small>Billing address</small>
-                <b>{team.address || "Not provided"}</b>
-              </span>
+              <span><small>Team</small><b>{team.name || "Not provided"}</b></span>
+              <span><small>Contact</small><b>{team.contact_person || "Not provided"}</b></span>
+              <span><small>Email</small><b>{team.contact_email || "Not provided"}</b></span>
+              <span className="wide"><small>Billing address</small><b>{team.address || "Not provided"}</b></span>
             </div>
           </section>
           <section className="review-card">
-            <div className="review-card-heading">
-              <div>
-                <span className="review-number">2</span>
-                <div>
-                  <h3>Delegation</h3>
-                  <small>
-                    {data.members?.length || 0} payable members ·{" "}
-                    {data.members?.filter(
-                      (m: Row) => m.member_type === "PLAYER",
-                    ).length || 0}{" "}
-                    players
-                  </small>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="review-edit-button"
-                onClick={() => onNavigate("delegation")}
-              >
-                Edit
-              </button>
-            </div>
-            <div className="review-member-list">
-              {(data.members || []).map((member: Row) => (
-                <div key={member.id}>
-                  <span className="member-avatar">
-                    {member.name
-                      .split(" ")
-                      .map((x: string) => x[0])
-                      .join("")
-                      .slice(0, 2)}
-                  </span>
-                  <span>
-                    <b>{member.name}</b>
-                    <small>
-                      {member.member_type === "PLAYER"
-                        ? `Player · #${member.number || "—"} · ${member.player_role || "Missing role"} · ${member.classification_points ?? "Missing classification"} points`
-                        : member.staff_role || member.member_type}
-                    </small>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="review-card">
-            <div className="review-card-heading">
-              <div>
-                <span className="review-number">3</span>
-                <div>
-                  <h3>Rooms & supplements</h3>
-                  <small>Every delegation member must have a room</small>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="review-edit-button"
-                onClick={() => onNavigate("rooms")}
-              >
-                Edit
-              </button>
-            </div>
-            <div className="review-room-list">
-              {(data.rooms || []).map((room: Row) => (
-                <div key={room.id}>
-                  <span>
-                    <b>Room {room.number}</b>
-                    <small>
-                      {room.members.length} / {room.capacity} occupants
-                    </small>
-                  </span>
-                  <span>
-                    {room.members
-                      .map((member: Row) => member.name)
-                      .join(", ") || "Empty"}
-                    {room.members.length === 1 && (
-                      <small className="supplement">
-                        Single-room supplement ·{" "}
-                        {fmtMoney(pricing.singleSupplement)}
-                      </small>
-                    )}
-                  </span>
-                </div>
-              ))}
-            </div>
-            {data.unassigned?.length > 0 && (
-              <div className="review-inline-warning">
-                ⚠ {data.unassigned.length} member(s) have no room assignment.
-              </div>
-            )}
-          </section>
-          <section className="review-card">
-            <div className="review-card-heading">
-              <div>
-                <span className="review-number">4</span>
-                <div>
-                  <h3>Billing information</h3>
-                  <small>Used on the invoice</small>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="review-edit-button"
-                onClick={() => onNavigate("info")}
-              >
-                Edit
-              </button>
-            </div>
-            <div className="review-detail-grid">
-              <span>
-                <small>Organization</small>
-                <b>{team.name || "Not provided"}</b>
-              </span>
-              <span>
-                <small>Billing contact</small>
-                <b>{team.contact_person || "Not provided"}</b>
-              </span>
-              <span className="wide">
-                <small>Address</small>
-                <b>{team.address || "Not provided"}</b>
-              </span>
-            </div>
+            <div className="review-card-heading"><div><span className="review-number">2</span><div><h3>What happens next</h3><small>The delegation is managed separately</small></div></div></div>
+            <p>Submit these team and billing details for approval. After approval, pay the fixed deposit. You can continue building your delegation and submit its final list by 15 February.</p>
+            <button type="button" className="btn" onClick={() => onNavigate("delegation")}>Review delegation</button>
           </section>
         </main>
         <aside className="review-cost-card">
-          <div className="review-cost-heading">
-            <span className="eyebrow">Your calculation</span>
-            <h3>Cost summary</h3>
-          </div>
-          <div className="cost-line">
-            <span>
-              {data.members?.length || 0} × {fmtMoney(pricing.unitPrice)}{" "}
-              participation
-            </span>
-            <b>{fmtMoney(pricing.participantSubtotal)}</b>
-          </div>
-          <div className="cost-line">
-            <span>
-              {pricing.singleRoomCount || 0} ×{" "}
-              {fmtMoney(pricing.singleSupplement)} single-room supplement
-            </span>
-            <b>{fmtMoney(pricing.accommodationSupplement)}</b>
-          </div>
-          <div className="cost-total">
-            <span>Total participation cost</span>
-            <strong>{fmtMoney(pricing.total)}</strong>
-          </div>
-          <div className="cost-schedule">
-            <span>
-              <small>Fixed deposit</small>
-              <b>{fmtMoney(pricing.deposit)}</b>
-            </span>
-            <span>
-              <small>
-                Estimated remaining balance
-              </small>
-              <b>{fmtMoney(pricing.balance)}</b>
-            </span>
-          </div>
-          <small className="cost-note">
-            After approval, your fixed €1,560 deposit invoice is available in Payments. The delegation shown here is a draft; complete and submit the Final Delegation List by 15 February.
-          </small>
+          <div className="review-cost-heading"><span className="eyebrow">Payment at a glance</span><h3>Next deadlines</h3></div>
+          <div className="cost-line"><span>Fixed deposit</span><b>€1,560 · 1 February</b></div>
+          <div className="cost-line"><span>Final Delegation List</span><b>15 February</b></div>
+          <small className="cost-note">The deposit uses the maximum delegation of 16 members. Paying it does not lock your delegation.</small>
         </aside>
       </div>
       {blocked && (
@@ -5323,46 +5148,17 @@ function Delegation({
             <div className="wizard-content-inner">
               <div className="wizard-question">
                 <div className="wizard-question-icon"><UserRoundCog /></div>
-                <h3>{admin && memberStep === 1 ? "Which team is this member joining?" : memberStep === (admin ? 2 : 1) ? "What is their full name?" : memberStep === (admin ? 3 : 2) ? "What is their date of birth?" : memberStep === (admin ? 4 : 3) ? "What is their member type?" : memberStep === consentStep ? "What permissions has this person given?" : photoConsent && memberStep === photoStep ? "Add a portrait photo" : "Add the relevant details"}</h3>
+                <h3>{admin && memberStep === 1 ? "Which team is this member joining?" : memberStep === (admin ? 2 : 1) ? "Enter the member details" : "Consent and optional details"}</h3>
                 <p>{memberStep === consentStep ? "Record both permissions for this individual. Their choices apply only to them." : "Enter the information for this team member."}</p>
               </div>
               {admin && <div hidden={memberStep !== 1}><Field label="Team" name="team_id" children={<select name="team_id" defaultValue={editing?.team_id || (team === "all" ? "" : team)} required><option value="">Choose team</option>{teams.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>} /></div>}
               <div hidden={memberStep !== (admin ? 2 : 1)}><Field label="Full name" name="name" defaultValue={editing?.name} placeholder="e.g. John Doe" required /></div>
               <div hidden={memberStep !== (admin ? 3 : 2)}>
                 <div className="portal-field member-date-field-wrapper">
-                  <span id="delegation-member-dob-label">
-                    Date of birth<i className="required-mark" aria-hidden="true">*</i>
-                  </span>
+                  <span id="delegation-member-dob-label">Date of birth<i className="required-mark" aria-hidden="true">*</i></span>
                   <div className="member-date-field">
-                    <input
-                      ref={dobInputRef}
-                      id="delegation-member-dob"
-                      className="member-date-input"
-                      name="dob"
-                      type="date"
-                      defaultValue={editing?.dob || ""}
-                      aria-labelledby="delegation-member-dob-label"
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="member-date-picker-button"
-                      aria-label="Choose date of birth"
-                      onClick={() => {
-                        const input = dobInputRef.current;
-                        if (!input) return;
-                        try {
-                          if (typeof input.showPicker === "function") {
-                            input.showPicker();
-                            return;
-                          }
-                        } catch {}
-                        input.focus();
-                        input.click();
-                      }}
-                    >
-                      <CalendarDays aria-hidden="true" />
-                    </button>
+                    <input ref={dobInputRef} id="delegation-member-dob" className="member-date-input" name="dob" type="date" defaultValue={editing?.dob || ""} aria-labelledby="delegation-member-dob-label" required />
+                    <button type="button" className="member-date-picker-button" aria-label="Choose date of birth" onClick={() => { const input = dobInputRef.current; if (!input) return; try { if (typeof input.showPicker === "function") { input.showPicker(); return; } } catch {} input.focus(); input.click(); }}><CalendarDays aria-hidden="true" /></button>
                   </div>
                 </div>
               </div>
@@ -6886,7 +6682,7 @@ function Finance({
                   <b>{fmtMoney(teamReview.pricing?.deposit || 0)}</b>
                 </div>
                 <div>
-                  <span>Estimated remaining balance</span>
+                <span>{teamReview.delegation?.status === "Confirmed" ? "Confirmed remaining balance" : "Estimated remaining balance"}</span>
                   <b>{fmtMoney(teamReview.pricing?.balance || 0)}</b>
                 </div>
               </div>
@@ -8268,6 +8064,7 @@ function TeamPaymentsSimple({
     outstandingTotal = Math.max(0, totalAmount - totalPaid),
     creditBalance = Math.max(0, totalPaid - totalAmount),
     paymentOverpayment = Math.max(0, totalPaid - participationTotal);
+  const paymentOutstanding = Math.max(0, Math.max(totalAmount, depositAmount) - totalPaid);
   const paymentOpen = status === "approved_payment_open" && Boolean(deposit);
   const phase = !paymentOpen
     ? status === "awaiting_admin"
@@ -8335,44 +8132,14 @@ function TeamPaymentsSimple({
       </>
     );
   };
-  const step = (
-    key: string,
-    label: string,
-    detail: string,
-    state: "done" | "current" | "locked",
-  ) => (
-    <div className={"payment-step " + state}>
-      <span className="payment-step-marker">
-        {state === "done" ? "✓" : key}
-      </span>
-      <div>
-        <b>{label}</b>
-        <small>{detail}</small>
-      </div>
-    </div>
-  );
-  const confirmationState =
-    status === "approved_payment_open" ? "done" : "current";
-  const confirmationDetail =
-    status === "approved_payment_open"
-      ? "Approved"
-      : status === "awaiting_admin"
-        ? "Submitted and awaiting PCF BATTLE approval"
-        : "Review and submit your team confirmation";
   const delegationStatus = String(approval.delegation?.status || "Draft");
-  const delegationStepState = delegationStatus === "Confirmed" ? "done" : delegationStatus === "Pending Approval" ? "current" : depositComplete ? "current" : "locked";
-  const delegationStepDetail = delegationStatus === "Confirmed"
-    ? "Approved"
-    : delegationStatus === "Pending Approval"
-      ? "Submitted · awaiting PCF BATTLE approval"
-      : depositComplete ? "Due 15 February · complete and submit after paying the deposit" : "Due 15 February · complete after paying the fixed deposit";
   return (
     <section className="team-payments-simple">
       <div className="team-payment-hero">
         <div>
           <span className="eyebrow">PCF BATTLE payment</span>
-          <h2>Your payment plan</h2>
-          <p>Pay the fixed deposit first; your Final Delegation List can follow by 15 February.</p>
+          <h2>Your payments</h2>
+          <p>Fixed deposit: €1,560 by 1 February. Delegation list: 15 February. Final payment: 1 March.</p>
         </div>
         <span
           className={"status-pill " + (phase === "complete" ? "confirmed" : "pending")}
@@ -8390,35 +8157,6 @@ function TeamPaymentsSimple({
                     : "Balance or adjustment due"}
         </span>
       </div>
-      <div className="payment-progress" aria-label="Payment progress">
-        {step("1", "Team confirmation", confirmationDetail, confirmationState)}
-        {step(
-          "2",
-          "Fixed deposit",
-          fmtMoney(depositAmount) + " · due " + fmtDate(dueDate) + " · before final delegation",
-          phase === "deposit"
-            ? "current"
-            : phase === "balance" || phase === "complete"
-              ? "done"
-              : "locked",
-        )}
-        {step(
-          "3",
-          "Final Delegation List",
-          delegationStepDetail,
-          delegationStepState,
-        )}
-        {step(
-          "4",
-          "Remaining balance",
-          fmtMoney(balanceAmount) + " · due " + fmtDate(finalDueDate),
-          phase === "balance"
-            ? balanceComplete ? "done" : "current"
-            : phase === "complete"
-              ? "done"
-              : "locked",
-        )}
-      </div>
       {!paymentOpen ? (
         <div className="team-payment-locked">
           <h3>
@@ -8430,12 +8168,10 @@ function TeamPaymentsSimple({
           </h3>
           <p>
             {status === "awaiting_admin"
-              ? "Once approved, your team can continue to the Payments section."
+              ? "Your team can continue to Payments after approval."
               : status === "approved_payment_open"
-                ? "Your Team Confirmation is approved. The fixed €1,560 deposit invoice is available below. Pay it by 1 February; you can continue changing your delegation until you submit the Final Delegation List by 15 February."
-                : status === "awaiting_admin"
-                  ? "After approval, the fixed €1,560 deposit is your next payment step. You can pay it before submitting your Final Delegation List, then keep editing the delegation until 15 February."
-                  : "Complete Review & confirm first. After Admin approves your Team Confirmation, pay the fixed €1,560 deposit before your Final Delegation List is due; you do not need to finish or submit that list before paying."}
+                ? "Your deposit invoice is being prepared. You can pay the deposit before finalising your delegation."
+                : "Submit Team Confirmation first. After approval, pay the fixed deposit; you can finish the delegation afterwards."}
           </p>
         </div>
       ) : (
@@ -8461,8 +8197,8 @@ function TeamPaymentsSimple({
             </article>
             <article>
               <small>{creditBalance > 0 ? "Overpayment" : "Total outstanding"}</small>
-              <b>{fmtMoney(creditBalance > 0 ? creditBalance : Math.max(0, participationTotal - totalPaid))}</b>
-              <span>{creditBalance > 0 ? "Flagged for administrative review" : "Includes any unpaid deposit"}</span>
+              <b>{fmtMoney(creditBalance > 0 ? creditBalance : paymentOutstanding)}</b>
+              <span>{creditBalance > 0 ? "Flagged for administrative review" : "Includes the fixed deposit if it is still unpaid"}</span>
             </article>
           </div>
           <details className="payment-cost-breakdown">
@@ -10306,18 +10042,14 @@ function TeamOnboardingProgress({
     data.status === "approved_payment_open" &&
     Number(data.payment?.deposit || 0) > Number(data.payment?.paid || 0);
   const localAction = !localSetup
-    ? "Complete your team setup"
-    : !localDelegation
-      ? "Complete your delegation"
-      : !localRooms
-        ? "Assign everyone to a room"
-        : !localPreparation
-          ? "Complete the emergency contact, rooming and individual needs by 1 April 2027"
-          : reviewStatus === "changes_requested"
-          ? "Review the requested changes"          : reviewStatus === "awaiting_admin"
-            ? "No action required — Registration Review is pending"
-            : reviewStatus === "approved_payment_open"              ? "Payment is being prepared"
-              : "Review and confirm your tournament information";
+    ? "Complete team information"
+    : reviewStatus === "awaiting_admin"
+      ? "No action required — registration approval is pending"
+      : reviewStatus === "changes_requested"
+        ? "Review the requested changes"
+        : reviewStatus !== "approved_payment_open"
+          ? "Confirm your team information to open the deposit payment"
+          : "Continue with the fixed deposit and final delegation";
   const displayAction = depositOpen
     ? `Pay the fixed €1,560 deposit by 1 February. You do not need to finish your Final Delegation List first; submit it by 15 February.`    : !current || (current.key === "setup" && !setupStage?.done)
       ? localAction
@@ -10366,7 +10098,7 @@ function TeamOnboardingProgress({
             {data.team?.name || teamData?.team?.name || "Tournament setup"}
           </h2>
           <p>
-            Complete your tournament information through to Tournament Ready.
+            Your next action and the following two milestones.
           </p>
         </div>
         <span className="onboarding-current">
@@ -10374,15 +10106,16 @@ function TeamOnboardingProgress({
         </span>
       </div>
       <div className="onboarding-stepper">
-        {groupedStages.map((stage: Row, index: number) => (
-          <div
-            className={`onboarding-step ${stage.done ? "done" : stage.state === "current" ? "current" : "upcoming"}`}
-            key={stage.key}
-          >
-            <span>{stage.done ? "✓" : index + 1}</span>
-            <b>{stage.label}</b>
-          </div>
-        ))}
+        {(() => {
+          const currentIndex = Math.max(0, groupedStages.findIndex((stage: Row) => stage.state === "current"));
+          const start = Math.max(0, Math.min(currentIndex, groupedStages.length - 3));
+          return groupedStages.slice(start, start + 3).map((stage: Row, index: number) => (
+            <div className={`onboarding-step ${stage.done ? "done" : stage.state === "current" ? "current" : "upcoming"}`} key={stage.key}>
+              <span>{stage.done ? "✓" : start + index + 1}</span>
+              <b>{stage.label}</b>
+            </div>
+          ));
+        })()}
       </div>
       <div className="onboarding-action">
         <div>
@@ -10827,7 +10560,7 @@ function TeamInfoV2({
         <h3>Team information</h3>
       </div>
       <form ref={wizardFormRef} className="portal-form wizard-form team-portal-info-wizard" onInput={handleWizardInput} onChange={handleWizardInput} onSubmit={(event) => event.preventDefault()}>
-        <div className="wizard-topbar wizard-progress-bar" aria-label="Team information progress">
+          <div className="wizard-topbar wizard-progress-bar" aria-label="Team information progress">
           {teamSteps.map((label, index) => (
             <button type="button" key={label} disabled={index + 1 > teamStep + 1 || (index + 1 === teamStep + 1 && !stepValid)} className={teamStep === index + 1 ? "active" : teamStep > index + 1 ? "complete" : ""} onClick={() => { if (index + 1 <= teamStep + 1 && (index + 1 <= teamStep || stepValid)) setTeamStep(index + 1); }}>
               <span>{index + 1}</span>{label}
