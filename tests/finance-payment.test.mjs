@@ -40,9 +40,9 @@ test("fixed deposit, final delegation approval, assistant assignment, and recalc
     await db.prepare("INSERT INTO users (id,role,active,updated_at,team_id) VALUES (?,?,?,?,?),(?,?,?,?,?)")
       .bind("admin-test", "ADMIN", 1, updatedAt, null, "team-user", "TEAM", 1, updatedAt, "team-test")
       .run();
-    await db.prepare("CREATE TABLE teams (id text PRIMARY KEY, name text, contact_person text, contact_email text, phone text, expected_delegation_size integer, review_status text)").run();
-    await db.prepare("INSERT INTO teams (id,name,contact_person,contact_email,phone,expected_delegation_size,review_status) VALUES (?,?,?,?,?,?,?)")
-      .bind("team-test", "Test Team", "Contact Person", "contact@example.test", "+32123456789", 5, "approved_payment_open")
+    await db.prepare("CREATE TABLE teams (id text PRIMARY KEY, name text, contact_person text, contact_email text, phone text, expected_delegation_size integer, review_status text, created_at text, updated_at text)").run();
+    await db.prepare("INSERT INTO teams (id,name,contact_person,contact_email,phone,expected_delegation_size,review_status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)")
+      .bind("team-test", "Test Team", "Contact Person", "contact@example.test", "+32123456789", 5, "approved_payment_open", updatedAt, updatedAt)
       .run();
     await db.prepare("CREATE TABLE delegation_members (id text PRIMARY KEY, team_id text, name text, member_type text, role text, player_role text, classification_points real, staff_role text, custom_staff_role text, dob text, dietary text, accessibility_needs text, notes text, number integer, photo text, privacy_consent integer, photo_consent integer, assistant_player_id text, assistant_unassigned integer DEFAULT 0, created_at text, updated_at text)").run();
     await db.prepare("INSERT INTO delegation_members (id,team_id,name,member_type,role,created_at,updated_at) VALUES (?,?,?,?,?,?,?),(?,?,?,?,?,?,?),(?,?,?,?,?,?,?),(?,?,?,?,?,?,?),(?,?,?,?,?,?,?)")
