@@ -9883,7 +9883,7 @@ function Team({
     return <section className="panel" role="status">Checking your team setup…</section>;
   }
   let content: React.ReactNode;
-  if (active === "tournament-info") content = <TeamTournamentInfo refresh={refresh} onNavigate={onNavigate} />;
+  if (active === "tournament-info") content = <TeamTournamentInfo refresh={refresh} />;
   else if (active === "messages") content = <ChatPanel refresh={refresh} />;
   else if (active === "contacts") content = <ContactsPanel refresh={refresh} />;
   else if (active === "delegation") content = <Delegation refresh={refresh} />;
@@ -10668,7 +10668,7 @@ function TournamentInfoCard({ icon, label, value, note }: { icon: ReactNode; lab
   );
 }
 
-function TeamTournamentInfo({ refresh, onNavigate }: { refresh: number; onNavigate: (page: string) => void }) {
+function TeamTournamentInfo({ refresh }: { refresh: number }) {
   const guide = useData<Row>("/team-tournament-info", refresh);
   const tournament = guide.data?.tournament;
   const settings = guide.data?.paymentDates || {};
@@ -10691,13 +10691,6 @@ function TeamTournamentInfo({ refresh, onNavigate }: { refresh: number; onNaviga
 
   return (
     <div className="tournament-info-page">
-      <section className="tournament-info-quick-actions" aria-label="Team portal shortcuts">
-        <p>Key dates, costs and travel information for your team.</p>
-        <div>
-          <button type="button" className="btn primary" onClick={() => onNavigate("finance")}>Open Payments <ArrowRight aria-hidden="true" /></button>
-          <button type="button" className="btn" onClick={() => onNavigate("delegation")}>Manage delegation <ArrowRight aria-hidden="true" /></button>
-        </div>
-      </section>
       <section className="tournament-info-section" aria-labelledby="tournament-dates-title">
         <div className="practical-section-heading compact">
           <h2 id="tournament-dates-title">Tournament dates</h2>
@@ -10714,26 +10707,26 @@ function TeamTournamentInfo({ refresh, onNavigate }: { refresh: number; onNaviga
           <h2 id="tournament-important-dates-title">Important dates</h2>
         </div>
         <div className="tournament-card-grid tournament-important-dates-grid">
-          <TournamentInfoCard icon={<CalendarDays />} label="FIXED DEPOSIT · €1,560" value={formatDate(settings.deposit, "2027-02-01")} note="Due by this date. The amount is based on the maximum delegation size of 16." />
+          <TournamentInfoCard icon={<CalendarDays />} label="FIXED DEPOSIT · €1,560" value="1 February 2027" note="Calculated using the maximum delegation size of 16 members." />
           <TournamentInfoCard
             icon={<CalendarDays />}
             label="FINAL DELEGATION LIST"
             value="15 February 2027"
-            note="Submit your Final Delegation List by this date. Submission locks the delegation size and positions; assistant personal details stay editable until 1 April."
+            note="Submit your final delegation list by this date."
           />
-          <TournamentInfoCard icon={<CalendarDays />} label="FINAL PAYMENT" value={formatDate(settings.balance, "2027-03-01")} note="Pay the confirmed remaining balance by this date." />
+          <TournamentInfoCard
+            icon={<CalendarDays />}
+            label="ASSISTANT DETAILS"
+            value="1 April 2027"
+            note="Assistant details can be updated until this date."
+          />
           <TournamentInfoCard
             icon={<CalendarDays />}
             label="GROUP ANNOUNCEMENTS"
             value="31 March 2027"
             note="The tournament groups will be announced on this date."
           />
-          <TournamentInfoCard
-            icon={<CalendarDays />}
-            label="ASSISTANT DETAILS"
-            value="1 April 2027"
-            note="Complete or assign assistant details by this date. Assistant positions can remain unassigned until then."
-          />
+          <TournamentInfoCard icon={<CalendarDays />} label="FINAL PAYMENT" value="1 March 2027" note="Pay the confirmed remaining balance by this date." />
         </div>
       </section>
 
@@ -10760,10 +10753,12 @@ function TeamTournamentInfo({ refresh, onNavigate }: { refresh: number; onNaviga
 
       <section className="tournament-info-section" aria-labelledby="tournament-payments-title">
         <div className="practical-section-heading compact">
-          <h2 id="tournament-payments-title">Participation fee</h2>
+          <h2 id="tournament-payments-title">Participation fee and payments</h2>
         </div>
         <div className="tournament-card-grid">
           <TournamentInfoCard icon={<Euro />} label="PARTICIPATION FEE" value={"€" + PCF_BATTLE_2027.participationFee + " per person"} note="The fee applies to each person in your delegation." />
+          <TournamentInfoCard icon={<CalendarDays />} label="FIXED DEPOSIT · €1,560" value={formatDate(settings.deposit, "2027-02-01")} note="Calculated using the maximum delegation of 16 members. Delegation size remains editable until 15 February 2027." />
+          <TournamentInfoCard icon={<CalendarDays />} label="FINAL PAYMENT" value={formatDate(settings.balance, "2027-03-01")} note="The remaining balance is based on the confirmed delegation size and confirmed deposit paid." />
         </div>
       </section>
 
