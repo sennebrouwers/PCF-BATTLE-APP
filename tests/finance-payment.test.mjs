@@ -12,9 +12,7 @@ test("fixed deposit, final delegation approval, assistant assignment, and recalc
     TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL,
     TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN,
     SESSION_SECRET: process.env.SESSION_SECRET,
-    NODE_ENV: process.env.NODE_ENV,
   };
-  process.env.NODE_ENV = "test";
   process.env.TURSO_DATABASE_URL = "file:" + join(directory, "test.sqlite");
   process.env.TURSO_AUTH_TOKEN = "local-test-token";
   process.env.SESSION_SECRET = "local-test-session-secret-with-at-least-32-bytes";
@@ -141,7 +139,7 @@ test("fixed deposit, final delegation approval, assistant assignment, and recalc
 
     const adminAdd = await post("delegation", { team_id: "team-test", name: "Admin Added Member", role: "STAFF", member_type: "STAFF" }, adminToken);
     assert.equal(adminAdd.status, 201);
-    balance = await db.prepare("SELECT total_amount,status FROM invoices WHERE team_id=? AND invoice_type='BALANCE'").bind("team-test").first();
+    balance = await db.prepare("SELECT id,total_amount,status FROM invoices WHERE team_id=? AND invoice_type='BALANCE'").bind("team-test").first();
     assert.equal(Number(balance.total_amount), 390, "admin delegation changes recalculate an unpaid balance");
     assert.equal(balance.status, "issued");
     const depositPaid = await db.prepare("SELECT COALESCE(SUM(amount),0) total FROM finance_payments WHERE invoice_id='invoice-test'").first();
