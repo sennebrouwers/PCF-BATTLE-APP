@@ -10982,6 +10982,26 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
         </div>
       </section>
 
+      <section className="tournament-info-section" aria-labelledby="tournament-important-dates-title">
+        <div className="practical-section-heading compact">
+          <h2 id="tournament-important-dates-title">Important dates</h2>
+        </div>
+        <div className="tournament-card-grid tournament-important-dates-grid">
+          <TournamentInfoCard
+            icon={<CalendarDays />}
+            label="FINAL DELEGATION LIST"
+            value="1 March 2027"
+            note="Submit your final delegation list by this date."
+          />
+          <TournamentInfoCard
+            icon={<CalendarDays />}
+            label="GROUP ANNOUNCEMENTS"
+            value="31 March 2027"
+            note="The tournament groups will be announced on this date."
+          />
+        </div>
+      </section>
+
       <section className="tournament-info-section" aria-labelledby="tournament-locations-title">
         <div className="practical-section-heading compact">
           <h2 id="tournament-locations-title">Sports hall and hotel</h2>
