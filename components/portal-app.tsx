@@ -11040,7 +11040,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
       <section className="tournament-info-section" aria-labelledby="tournament-selected-teams-title">
         <div className="practical-section-heading compact">
           <h2 id="tournament-selected-teams-title">Selected teams</h2>
-          <p>Eight teams will take part in the tournament.</p>
+          <p>Eight teams will take part in the tournament with groups to be announced later.</p>
         </div>
         <div className="practical-additional-grid tournament-selected-teams">
           {PCF_BATTLE_2027.selectedTeams.map((team, index) => (
