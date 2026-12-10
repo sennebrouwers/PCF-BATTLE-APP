@@ -11748,3 +11748,9 @@ input[type="number"]::-webkit-outer-spin-button {
   .tournament-delegation-grid .tournament-info-card:last-child { grid-column:auto; }
   .tournament-selected-teams article { padding:12px 14px; }
 }
+
+.tournament-info-page .practical-section-heading h2 {
+  font-size:clamp(18px,1.8vw,23px);
+  line-height:1.2;
+  letter-spacing:-.025em;
+}
