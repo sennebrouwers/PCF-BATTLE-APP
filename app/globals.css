@@ -11663,6 +11663,22 @@ input[type="number"]::-webkit-outer-spin-button {
 .tournament-info-page { display:grid; gap:32px; min-width:0; }
 .tournament-info-section { min-width:0; }
 .tournament-info-section > .practical-section-heading { margin-bottom:16px; }
+.tournament-next-deadline {
+  display:grid;
+  grid-template-columns:minmax(150px,.32fr) minmax(0,1fr);
+  align-items:center;
+  gap:14px;
+  padding:15px 18px;
+  border:1px solid color-mix(in srgb,var(--pink) 28%,var(--line));
+  border-inline-start:4px solid var(--pink);
+  border-radius:14px;
+  background:color-mix(in srgb,var(--pink) 5%,var(--surface-2,var(--card)));
+}
+.tournament-next-deadline-label { color:var(--pink); font-size:11px; font-weight:850; letter-spacing:.1em; }
+.tournament-next-deadline-content { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:3px 14px; min-width:0; }
+.tournament-next-deadline-content strong { font-size:15px; }
+.tournament-next-deadline-content time { color:var(--ink); font-size:14px; font-weight:700; white-space:nowrap; }
+.tournament-next-deadline-content p { grid-column:1 / -1; margin:0; color:var(--muted); font-size:13px; line-height:1.45; }
 .tournament-card-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 .tournament-location-grid,.tournament-meals-grid,.tournament-selected-teams { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .tournament-info-card {
@@ -11736,6 +11752,10 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 @media(max-width:760px) {
   .tournament-info-page { gap:26px; }
+  .tournament-next-deadline { grid-template-columns:1fr; gap:5px; padding:14px 15px; }
+  .tournament-next-deadline-content { grid-template-columns:minmax(0,1fr) auto; gap:3px 9px; }
+  .tournament-next-deadline-content strong { font-size:14px; }
+  .tournament-next-deadline-content time { font-size:13px; }
   .tournament-card-grid,.tournament-location-grid,.tournament-meals-grid,.tournament-selected-teams { grid-template-columns:1fr; }
   .tournament-info-card { padding:16px; border-radius:15px; }
   .tournament-info-card-main { grid-template-columns:36px 1px minmax(0,1fr); column-gap:10px; }

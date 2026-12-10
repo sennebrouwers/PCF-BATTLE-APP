@@ -10673,6 +10673,25 @@ function TournamentInfoCard({ icon, label, value, note }: { icon: ReactNode; lab
 function TeamTournamentInfo({ refresh }: { refresh: number }) {
   const guide = useData<Row>("/team-tournament-info", refresh);
   const tournament = guide.data?.tournament;
+  const teamDeadlines = [
+    { date: "2027-02-01", title: "Deposit payment", detail: "Pay the fixed €1,560 deposit. You can pay before finishing your delegation." },
+    { date: "2027-02-15", title: "Final Delegation List", detail: "Submit the list to lock delegation size and the player list. Assistant details remain editable through 1 April." },
+    { date: "2027-03-01", title: "Final payment", detail: "Pay the confirmed remaining balance." },
+    { date: "2027-04-01", title: "Assistant details", detail: "Complete all assistant details; they lock after this deadline." },
+  ];
+  const brusselsToday = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Brussels",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const nextTeamDeadline = teamDeadlines.find((deadline) => deadline.date >= brusselsToday);
+  const nextTeamDeadlineDate = nextTeamDeadline && new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(nextTeamDeadline.date + "T00:00:00Z"));
   const venueName = String(tournament?.venue_name || "").trim() || PCF_BATTLE_2027.venue.name;
   const venueAddress = String(tournament?.venue_address || "").trim() || PCF_BATTLE_2027.venue.address;
   const hotelName = String(tournament?.hotel_name || "").trim() || PCF_BATTLE_2027.hotel.name;
@@ -10682,6 +10701,22 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
 
   return (
     <div className="tournament-info-page">
+      <aside className="tournament-next-deadline" aria-label="Next team deadline">
+        {nextTeamDeadline ? <>
+          <div className="tournament-next-deadline-label">NEXT TEAM DEADLINE</div>
+          <div className="tournament-next-deadline-content">
+            <strong>{nextTeamDeadline.title}</strong>
+            <time dateTime={nextTeamDeadline.date}>{nextTeamDeadlineDate}</time>
+            <p>{nextTeamDeadline.detail}</p>
+          </div>
+        </> : <>
+          <div className="tournament-next-deadline-label">TEAM DEADLINES</div>
+          <div className="tournament-next-deadline-content">
+            <strong>No upcoming team deadlines</strong>
+            <p>All listed payment and delegation deadlines have passed.</p>
+          </div>
+        </>}
+      </aside>
       <section className="tournament-info-section" aria-labelledby="tournament-dates-title">
         <div className="practical-section-heading compact">
           <h2 id="tournament-dates-title">Tournament dates</h2>
@@ -10695,8 +10730,8 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
 
       <section className="tournament-info-section" aria-labelledby="tournament-important-dates-title">
         <div className="practical-section-heading compact">
-          <h2 id="tournament-important-dates-title">Key team deadlines</h2>
-          <p>Payment and delegation actions, in deadline order.</p>
+          <h2 id="tournament-important-dates-title">Key dates</h2>
+          <p>Team actions and tournament milestones, in date order.</p>
         </div>
         <div className="tournament-card-grid tournament-important-dates-grid">
           <TournamentInfoCard icon={<CalendarDays />} label="DEPOSIT PAYMENT · €1,560" value="1 February 2027" note="Pay the fixed deposit by this date. You do not need to finish your delegation first." />
@@ -10733,7 +10768,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
         </div>
         <div className="tournament-card-grid">
           <TournamentInfoCard icon={<Euro />} label="PARTICIPATION FEE" value={"€" + PCF_BATTLE_2027.participationFee + " per person"} note="The fee applies to each person in your delegation." />
-          <TournamentInfoCard icon={<Euro />} label="PAY FIRST · DELEGATION STAYS OPEN" value="€1,560 fixed deposit" note="Calculated using the maximum delegation of 16 members. You can pay before finalising the list; it stays editable until you submit the Final Delegation List." />
+          <TournamentInfoCard icon={<Euro />} label="PAY FIRST · DELEGATION STAYS OPEN" value="€1,560 fixed deposit" note="Calculated using the maximum delegation of 16 members. The amount stays fixed as your delegation changes." />
           <TournamentInfoCard icon={<Euro />} label="FINAL PAYMENT" value="Based on confirmed delegation" note="The balance is the total fee for your confirmed delegation minus the deposit actually paid. It is not automatically 70% of the fee." />
         </div>
       </section>
