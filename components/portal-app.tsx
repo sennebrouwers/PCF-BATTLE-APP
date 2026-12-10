@@ -10990,8 +10990,14 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <TournamentInfoCard
             icon={<CalendarDays />}
             label="FINAL DELEGATION LIST"
-            value="1 March 2027"
+            value="15 February 2027"
             note="Submit your final delegation list by this date."
+          />
+          <TournamentInfoCard
+            icon={<CalendarDays />}
+            label="ASSISTANT DETAILS"
+            value="1 April 2027"
+            note="Assistant details can be updated until this date."
           />
           <TournamentInfoCard
             icon={<CalendarDays />}
