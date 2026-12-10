@@ -11873,3 +11873,12 @@ input[type="number"]::-webkit-outer-spin-button {
   .portal .workspacehead h1 { font-size:28px; }
   .portal h2 { font-size:22px; }
 }
+
+/* Align common nested cards to the shared portal card treatment. */
+.portal { font-family:Roboto,"Noto Sans","Segoe UI",Arial,sans-serif; }
+.portal .workspace :is(.tournament-info-card,.payment-summary-grid article,.team-payment-card,.team-payment-total,.team-payment-hero,.team-payment-breakdown article,.dashboard-action-card,.readiness-grid article,.finance-team-grid article,.roomgrid article,.sponsor-admin-card) {
+  border-radius:var(--m3-shape-large); border-color:var(--line); box-shadow:var(--portal-card-shadow);
+}
+.portal .workspace :is(.tournament-info-card,.payment-summary-grid article,.team-payment-card,.team-payment-breakdown article,.readiness-grid article,.finance-team-grid article,.roomgrid article) {
+  padding:var(--m3-space-4);
+}
