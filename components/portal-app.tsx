@@ -1939,13 +1939,11 @@ function AdminReviewSnapshot({
         </div>
         <div className="cost-schedule">
           <span>
-            <small>Deposit · {pricing.depositPercentage || 30}%</small>
+            <small>Fixed deposit</small>
             <b>{fmtMoney(pricing.deposit)}</b>
           </span>
           <span>
-            <small>
-              Remaining · {100 - (pricing.depositPercentage || 30)}%
-            </small>
+            <small>Remaining balance · estimated</small>
             <b>{fmtMoney(pricing.balance)}</b>
           </span>
         </div>
@@ -2257,18 +2255,18 @@ function TeamReview({
           </div>
           <div className="cost-schedule">
             <span>
-              <small>Deposit · {pricing.depositPercentage || 30}%</small>
+              <small>Fixed deposit</small>
               <b>{fmtMoney(pricing.deposit)}</b>
             </span>
             <span>
               <small>
-                Remaining · {100 - (pricing.depositPercentage || 30)}%
+                Estimated remaining balance
               </small>
               <b>{fmtMoney(pricing.balance)}</b>
             </span>
           </div>
           <small className="cost-note">
-            Payment becomes available only after Admin approves this review.
+            Payment becomes available after Admin approves this review. You do not need to submit your Final Delegation List first: pay the fixed €1,560 deposit by 1 February, then finalize your delegation by 15 February.
           </small>
         </aside>
       </div>
@@ -5006,18 +5004,12 @@ function Delegation({
         invoice.invoice_type === "DEPOSIT" && invoice.status !== "cancelled",
     ) || [],
     recordedPayments = finance.data?.payments || [],
-    lockedTeamIds = new Set(
-      depositInvoices
-        .filter((invoice: Row) => {
-          const paid = recordedPayments
-            .filter((payment: Row) => payment.invoice_id === invoice.id)
-            .reduce((sum: number, payment: Row) => sum + Number(payment.amount || 0), 0);
-          return invoice.status === "paid" || paid >= Number(invoice.total_amount || 0);
-        })
-        .map((invoice: Row) => String(invoice.team_id)),
-    ),
-    rosterLocked = (teamId: string) => lockedTeamIds.has(teamId),
-    currentTeamLocked = !admin && Boolean(teams.data[0]?.id && rosterLocked(teams.data[0].id));
+    selectedTeamId = admin ? (team === "all" ? "" : team) : String(teams.data[0]?.id || ""),
+    selectedTeam = teams.data.find((item: Row) => String(item.id) === selectedTeamId),
+    delegationStatus = String(selectedTeam?.delegation_status || "Draft"),
+    currentTeamLocked = !admin && (delegationStatus !== "Draft" || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-02-15" && !Number(selectedTeam?.delegation_exception_open || 0)),
+    assignedAssistants = shown.filter((m) => m.member_type === "ASSISTANT" && !Number(m.unassigned_assistant || 0)).length,
+    unassignedAssistants = shown.filter((m) => m.member_type === "ASSISTANT" && Number(m.unassigned_assistant || 0)).length;
   const displayMemberValue = (value: unknown) => {
     const text = String(value ?? "").trim();
     return text || "Not provided";
@@ -5117,36 +5109,71 @@ function Delegation({
       setBusy(false);
     }
   }
+  async function addUnassignedAssistant() {
+    if (!selectedTeamId) return;
+    try {
+      await api("/delegation", { method: "POST", body: JSON.stringify({ team_id: selectedTeamId, name: "Unassigned Assistant", member_type: "ASSISTANT", role: "ASSISTANT", unassigned_assistant: 1 }) });
+      members.load();
+      teams.load();
+      toast.success("Unassigned assistant position added");
+    } catch (error) { toast.error(errorMessage(error)); }
+  }
+  async function delegationAction(action: "finalize" | "approve" | "reopen") {
+    if (!selectedTeamId) return;
+    try {
+      await api(`/delegation/${action}`, { method: "POST", body: JSON.stringify({ team_id: selectedTeamId }) });
+      members.load();
+      teams.load();
+      toast.success(action === "finalize" ? "Final Delegation List submitted" : action === "approve" ? "Delegation confirmed" : "Delegation reopened");
+    } catch (error) { toast.error(errorMessage(error)); }
+  }
   return (
     <section className="panel">
       <div className="panelhead">
         <div>
           <h3>{admin ? "Delegation members" : "Your delegation"}</h3>
-          <small>
-            {shown.length} / 16 members · {players.length} / 8 players
-          </small>
+          <small>{shown.length} / 16 members · {players.length} / 8 players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned</small>
         </div>
-        <button
-          className="btn primary"
-          disabled={currentTeamLocked}
-          title={currentTeamLocked ? "Delegation size is locked after the deposit is paid." : undefined}
-          onClick={() => {
-            setMemberType("");
-            setPrivacyConsent(false);
-            setPhotoConsent(false);
-            setMemberStep(1);
-            setEditing(null);
-          }}
-        >
-          <Plus /> Add member
-        </button>
+        {(!admin && !currentTeamLocked || admin && selectedTeamId) && (
+          <select
+            className="btn primary add-member-select"
+            aria-label="Add member"
+            defaultValue=""
+            disabled={shown.length >= 16}
+            title={shown.length >= 16 ? "The delegation limit is 16 members." : "Choose which type of member to add."}
+            onChange={(event) => {
+              const selectedType = event.currentTarget.value;
+              event.currentTarget.value = "";
+              if (!selectedType) return;
+              if (selectedType === "UNASSIGNED_ASSISTANT") {
+                void addUnassignedAssistant();
+                return;
+              }
+              setMemberType(selectedType as typeof memberType);
+              setPrivacyConsent(false);
+              setPhotoConsent(false);
+              setMemberStep(1);
+              setEditing(null);
+            }}
+          >
+            <option value="" disabled>＋ Add member</option>
+            <option value="PLAYER" disabled={players.length >= 8}>Player{players.length >= 8 ? " · limit reached" : ""}</option>
+            <option value="ASSISTANT">Assistant</option>
+            <option value="UNASSIGNED_ASSISTANT">Unassigned assistant</option>
+            <option value="COACH">Coach</option>
+            <option value="TEAM_MANAGER">Team manager</option>
+            <option value="STAFF">Staff</option>
+          </select>
+        )}
       </div>
+      {unassignedAssistants > 0 && !admin && <div className="review-status-banner warning"><strong>Assistant details required</strong><span>You have {unassignedAssistants} unassigned assistant positions. Please complete all assistant details by 1 April 2027.</span></div>}
+      {!admin && <div className="review-status-banner"><strong>Final Delegation List · {delegationStatus}</strong><span>{currentTeamLocked ? "The delegation size is locked, but assistant details can still be modified until 1 April 2027." : Number(selectedTeam?.delegation_exception_open || 0) ? `PCF BATTLE reopened this delegation for exceptional changes. ${16 - shown.length} positions remain available.` : `You can adjust members and submit your Final Delegation List by 15 February 2027. ${16 - shown.length} positions remain available.`}</span>{!currentTeamLocked && <button className="btn primary" onClick={() => delegationAction("finalize")}>Submit Final Delegation List</button>}</div>}
+      {admin && selectedTeamId && <div className="review-status-banner"><strong>Final Delegation List · {delegationStatus}</strong><span>{shown.length} members · {players.length} players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned assistants</span>{delegationStatus === "Pending Approval" && <button className="btn primary" onClick={() => delegationAction("approve")}>Approve Final Delegation List</button>}{delegationStatus !== "Draft" && <button className="btn" onClick={() => delegationAction("reopen")}>Reopen Delegation</button>}</div>}
       {!admin && currentTeamLocked && (
         <div className="review-status-banner warning">
           <strong>Delegation size is locked</strong>
           <span>
-            You can update existing member details, including names. To add or
-            remove a person, please contact PCF BATTLE by email.
+            Delegation size and player details are locked. Assistant details can still be assigned or edited until 1 April 2027.
           </span>
         </div>
       )}
@@ -5173,7 +5200,7 @@ function Delegation({
                 .slice(0, 2)}
             </span>
             <span>
-              <b>{m.name}</b>
+              <b>{Number(m.unassigned_assistant || 0) ? "Unassigned Assistant" : m.name}</b>
               <small>
                 {admin
                   ? teamName(teams.data, m.team_id)
@@ -5184,7 +5211,7 @@ function Delegation({
               {m.role === "PLAYER" ? `#${m.number || "—"}` : ""}
             </span>
             <Badge>
-              {m.member_type === "PLAYER"
+              {Number(m.unassigned_assistant || 0) && admin && new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-04-01" ? "Admin review required" : Number(m.unassigned_assistant || 0) ? "Assistant · details needed" : m.member_type === "ASSISTANT" ? "Assistant" : m.member_type === "PLAYER"
                 ? "Player"
                 : m.member_type === "COACH" ||
                     m.staff_role === "HEAD_COACH" ||
@@ -5201,8 +5228,13 @@ function Delegation({
                 View details
               </button>
               <button
+                disabled={!admin && m.member_type === "ASSISTANT" && new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-04-01"}
+                title={!admin && m.member_type === "ASSISTANT" && new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-04-01" ? "Assistant details are locked after 1 April 2027." : undefined}
                 onClick={() => {
                   const type =
+                    m.member_type === "ASSISTANT"
+                      ? "ASSISTANT"
+                      :
                     m.member_type === "PLAYER" ||
                     m.member_type === "COACH" ||
                     m.staff_role === "HEAD_COACH" ||
@@ -5218,7 +5250,7 @@ function Delegation({
                   setEditing(m);
                 }}
               >
-                Edit
+                {Number(m.unassigned_assistant || 0) ? "Assign Assistant" : m.member_type === "ASSISTANT" ? "Edit / Replace Assistant" : "Edit"}
               </button>
               <Confirm
                 title="Remove member"
@@ -5230,7 +5262,7 @@ function Delegation({
                   members.load();
                 }}
               >
-                <button className="danger-link" disabled={!admin && rosterLocked(m.team_id)}>Delete</button>
+                <button className="danger-link" disabled={!admin && currentTeamLocked}>Delete</button>
               </Confirm>
             </div>
           </div>
@@ -6562,6 +6594,7 @@ function Finance({
       invoices?: Row[];
       payments?: Row[];
       costs?: Row[];
+      delegation_summary?: Row[];
     }>("/finance", refresh),
     teams = useData("/teams", refresh),
     approval = useData<Row | Row[]>(
@@ -6726,6 +6759,7 @@ function Finance({
               <b>{fmtMoney(legacyOutstanding)}</b>
             </article>
           </div>
+          {admin && (finance.data?.delegation_summary || []).length > 0 && <section className="panel"><div className="panelhead"><div><h3>Delegation and payment status</h3><small>Delegation approval, assistant completion and payments are tracked independently.</small></div></div><div className="portal-table">{(finance.data?.delegation_summary || []).map((row: Row) => <div className="portal-row payment-row" key={row.team_id}><span><b>{row.team_name}</b><small>{row.delegation_status} · {row.delegation_size}/16 current members · {row.confirmed_delegation_size ?? "—"} confirmed · {row.players}/8 players</small></span><span><b>{row.assigned_assistants} assigned · {row.unassigned_assistants} unassigned</b><small>Assistant details {row.assistant_details_status}</small></span><span><b>Deposit {row.deposit_status}</b><small>{fmtMoney(row.confirmed_deposit_payment)} / €1,560 received</small></span><span><b>Remaining {fmtMoney(row.estimated_or_confirmed_remaining_balance)}</b><small>{row.final_payment_status} · outstanding {fmtMoney(row.total_outstanding)}</small></span>{row.deposit_invoice_discrepancy && <Badge>Deposit record review</Badge>}{row.assistant_review_required && <Badge>Unassigned assistant review</Badge>}{Number(row.overpayment || 0) > 0 && <Badge>Review overpayment {fmtMoney(row.overpayment)}</Badge>}</div>)}</div></section>}
           <section className="panel">
             <div className="panelhead">
               <div>
@@ -6848,16 +6882,11 @@ function Finance({
               </div>
               <div className="payment-schedule">
                 <div>
-                  <span>
-                    Deposit · {teamReview.pricing?.depositPercentage || 30}%
-                  </span>
+                  <span>Fixed deposit</span>
                   <b>{fmtMoney(teamReview.pricing?.deposit || 0)}</b>
                 </div>
                 <div>
-                  <span>
-                    Remaining balance ·{" "}
-                    {100 - (teamReview.pricing?.depositPercentage || 30)}%
-                  </span>
+                  <span>Estimated remaining balance</span>
                   <b>{fmtMoney(teamReview.pricing?.balance || 0)}</b>
                 </div>
               </div>
@@ -6874,8 +6903,7 @@ function Finance({
             <div className="payment-locked">
               <b>Payment is not available yet</b>
               <span>
-                Complete <strong>Review & confirm</strong>. Payment opens only
-                after Admin has reviewed and approved the confirmed information.
+                Complete <strong>Review & confirm</strong>. The fixed €1,560 deposit is due 1 February 2027; final payment is due 1 March 2027.
               </span>
             </div>
           )}
@@ -6977,20 +7005,7 @@ function Finance({
             </div>
           </div>
           <form className="portal-form" onSubmit={saveSettings}>
-            <Field
-              label="Price per person"
-              name="price_per_person"
-              type="number"
-              defaultValue={finance.data?.settings?.price_per_person || 325}
-              required
-            />
-            <Field
-              label="Deposit percentage"
-              name="deposit_percentage"
-              type="number"
-              defaultValue={finance.data?.settings?.deposit_percentage || 30}
-              required
-            />
+            <p className="form-help wide">Fixed tournament pricing: €325 per person and a €1,560 deposit, due 1 February 2027. Final payment is due 1 March 2027.</p>
             <Field
               label="Legal organization name"
               name="legal_name"
@@ -7453,8 +7468,8 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
   }
   function invoiceTypeLabel(type: string) {
     const labels: Record<string, string> = {
-      DEPOSIT: String(depositPercentage) + "% deposit",
-      BALANCE: String(balancePercentage) + "% balance",
+      DEPOSIT: "Fixed deposit",
+      BALANCE: "Final payment",
       ROOM_ADJUSTMENT: "Room adjustment",
       ROOM_CREDIT: "Room credit",
       PARTICIPATION: "Participation",
@@ -7613,8 +7628,8 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                 <tr>
                   <th scope="col">Team</th>
                   <th scope="col">Status</th>
-                  <th scope="col">{depositPercentage}% deposit</th>
-                  <th scope="col">{balancePercentage}% balance</th>
+                  <th scope="col">Fixed deposit</th>
+                  <th scope="col">Final payment</th>
                   <th scope="col">Room adjustments</th>
                   <th scope="col">Outstanding</th>
                   <th scope="col">Next action</th>
@@ -7803,8 +7818,8 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                 onChange={(event) => setInvoiceTypeFilter(event.target.value)}
               >
                 <option value="all">All types</option>
-                <option value="DEPOSIT">{depositPercentage}% deposit</option>
-                <option value="BALANCE">{balancePercentage}% balance</option>
+                <option value="DEPOSIT">Fixed deposit</option>
+                <option value="BALANCE">Final payment</option>
                 <option value="ROOM_ADJUSTMENT">Room adjustment</option>
                 <option value="ROOM_CREDIT">Room credit</option>
                 <option value="PARTICIPATION">Participation</option>
@@ -8074,46 +8089,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                   name="final_due_days"
                   value={settings.final_due_days || 30}
                 />
-                <Field
-                  label="Price per person"
-                  name="price_per_person"
-                  type="number"
-                  min={0.01}
-                  step={0.01}
-                  defaultValue={settings.price_per_person || 325}
-                  required
-                />
-                <Field
-                  label="Deposit percentage"
-                  name="deposit_percentage"
-                  type="number"
-                  min={1}
-                  max={99}
-                  step={1}
-                  defaultValue={settings.deposit_percentage || 30}
-                  required
-                />
-                <Field
-                  label={String(depositPercentage) + "% deposit due date"}
-                  name="deposit_due_date"
-                  type="date"
-                  defaultValue={settings.deposit_due_date || "2027-02-01"}
-                  required
-                />
-                <Field
-                  label={String(balancePercentage) + "% balance due date"}
-                  name="final_due_date"
-                  type="date"
-                  defaultValue={settings.final_due_date || "2027-03-01"}
-                  required
-                />
-                <p className="form-help wide">
-                  Saving a changed deadline updates all unpaid invoices of that type:
-                  {" "}{unpaidDepositCount} deposit invoice
-                  {unpaidDepositCount === 1 ? "" : "s"} and{" "}
-                  {unpaidBalanceCount} balance invoice
-                  {unpaidBalanceCount === 1 ? "" : "s"} currently unpaid.
-                </p>
+                <p className="form-help wide">€325 per person · fixed €1,560 deposit due 1 February 2027 · final payment due 1 March 2027. The Final Delegation List is due 15 February 2027; assistant details are due 1 April 2027.</p>
                 <Field
                   label="Legal organization name"
                   name="legal_name"
@@ -8274,20 +8250,13 @@ function TeamPaymentsSimple({
       (sum: number, payment: Row) => sum + Number(payment.amount || 0),
       0,
     ),
-    depositAmount = Number(deposit?.total_amount ?? pricing.deposit ?? 0),
-    balanceAmount = Number(balance?.total_amount ?? pricing.balance ?? 0),
+    depositAmount = 1560,
+    participationTotal = Number(pricing.total || pricing.participantSubtotal || 0),
+    balanceAmount = Math.max(0, participationTotal - depositPaid),
     depositComplete = depositPaid >= depositAmount && depositAmount > 0,
     creditAvailable = adjustmentInvoices.filter((invoice: Row) => invoice.invoice_type === "ROOM_CREDIT").reduce((sum: number, invoice: Row) => sum + Math.abs(Number(invoice.total_amount || 0)), 0),
-    dueDate = deposit?.due_at || settings.deposit_due_date || null,
-    finalDueDate =
-      balance?.due_at ||
-      settings.final_due_date ||
-      (() => {
-        const days = Number(settings.final_due_days || 30);
-        const date = new Date();
-        date.setDate(date.getDate() + days);
-        return date.toISOString().slice(0, 10);
-      })();
+    dueDate = "2027-02-01",
+    finalDueDate = "2027-03-01";
   const baseAmount = balance
       ? depositAmount + balanceAmount
       : Number(pricing.total || depositAmount + Number(pricing.balance || 0)),
@@ -8297,7 +8266,8 @@ function TeamPaymentsSimple({
     balanceComplete = balanceAmount === 0 || balancePaid + creditAvailable >= balanceAmount,
     accountComplete = totalPaid >= totalAmount,
     outstandingTotal = Math.max(0, totalAmount - totalPaid),
-    creditBalance = Math.max(0, totalPaid - totalAmount);
+    creditBalance = Math.max(0, totalPaid - totalAmount),
+    paymentOverpayment = Math.max(0, totalPaid - participationTotal);
   const paymentOpen = status === "approved_payment_open" && Boolean(deposit);
   const phase = !paymentOpen
     ? status === "awaiting_admin"
@@ -8389,13 +8359,20 @@ function TeamPaymentsSimple({
       : status === "awaiting_admin"
         ? "Submitted and awaiting PCF BATTLE approval"
         : "Review and submit your team confirmation";
+  const delegationStatus = String(approval.delegation?.status || "Draft");
+  const delegationStepState = delegationStatus === "Confirmed" ? "done" : "current";
+  const delegationStepDetail = delegationStatus === "Confirmed"
+    ? "Approved"
+    : delegationStatus === "Pending Approval"
+      ? "Submitted · awaiting PCF BATTLE approval"
+      : "Due 15 February · you can keep editing after paying the deposit";
   return (
     <section className="team-payments-simple">
       <div className="team-payment-hero">
         <div>
           <span className="eyebrow">PCF BATTLE payment</span>
           <h2>Your payment plan</h2>
-          <p>Team confirmation, deposit, balance and any rooming price adjustment.</p>
+          <p>Pay the fixed deposit first; your Final Delegation List can follow by 15 February.</p>
         </div>
         <span
           className={"status-pill " + (phase === "complete" ? "confirmed" : "pending")}
@@ -8417,8 +8394,8 @@ function TeamPaymentsSimple({
         {step("1", "Team confirmation", confirmationDetail, confirmationState)}
         {step(
           "2",
-          "30% deposit",
-          fmtMoney(depositAmount) + " · due " + fmtDate(dueDate),
+          "Fixed deposit",
+          fmtMoney(depositAmount) + " · due " + fmtDate(dueDate) + " · before final delegation",
           phase === "deposit"
             ? "current"
             : phase === "balance" || phase === "complete"
@@ -8427,7 +8404,13 @@ function TeamPaymentsSimple({
         )}
         {step(
           "3",
-          "70% balance",
+          "Final Delegation List",
+          delegationStepDetail,
+          delegationStepState,
+        )}
+        {step(
+          "4",
+          "Remaining balance",
           fmtMoney(balanceAmount) + " · due " + fmtDate(finalDueDate),
           phase === "balance"
             ? balanceComplete ? "done" : "current"
@@ -8449,16 +8432,18 @@ function TeamPaymentsSimple({
             {status === "awaiting_admin"
               ? "Once approved, your team can continue to the Payments section."
               : status === "approved_payment_open"
-                ? "Your costs are approved. PCF BATTLE is preparing the deposit payment request."
-                : "Complete the Review & confirm step first. No payment is available until Admin has approved your submission."}
+                ? "Your Team Confirmation is approved. PCF BATTLE is preparing your fixed deposit request. Pay this before submitting your Final Delegation List; you can keep changing the delegation until 15 February."
+                : status === "awaiting_admin"
+                  ? "After approval, the fixed €1,560 deposit is your next payment step. You can pay it before submitting your Final Delegation List, then keep editing the delegation until 15 February."
+                  : "Complete Review & confirm first. After Admin approves your Team Confirmation, pay the fixed €1,560 deposit before your Final Delegation List is due; you do not need to finish or submit that list before paying."}
           </p>
         </div>
       ) : (
         <>
           <div className="team-payment-breakdown payment-summary">
             <article>
-              <small>Current total</small>
-              <b>{fmtMoney(totalAmount)}</b>
+              <small>Participation fee</small>
+              <b>{fmtMoney(participationTotal)}</b>
               <span>
                 {approval.members?.length || 0} delegation members ·{" "}
                 {fmtMoney(pricing.unitPrice || 0)} per person
@@ -8472,12 +8457,12 @@ function TeamPaymentsSimple({
             <article>
               <small>Total paid</small>
               <b>{fmtMoney(totalPaid)}</b>
-              <span>Across the deposit and balance</span>
+              <span>Confirmed payments recorded</span>
             </article>
             <article>
-              <small>{creditBalance > 0 ? "Credit balance" : "Still due"}</small>
-              <b>{fmtMoney(creditBalance > 0 ? creditBalance : outstandingTotal)}</b>
-              <span>{creditBalance > 0 ? "Contact PCF BATTLE to arrange a refund or carry-forward" : "Remaining amount"}</span>
+              <small>{creditBalance > 0 ? "Overpayment" : "Total outstanding"}</small>
+              <b>{fmtMoney(creditBalance > 0 ? creditBalance : Math.max(0, participationTotal - totalPaid))}</b>
+              <span>{creditBalance > 0 ? "Flagged for administrative review" : "Includes any unpaid deposit"}</span>
             </article>
           </div>
           <details className="payment-cost-breakdown">
@@ -8498,20 +8483,20 @@ function TeamPaymentsSimple({
             <div className="team-payment-card-head">
               <div>
                 <span className="eyebrow">Milestone 2</span>
-                <h3>30% deposit</h3>
+                <h3>Fixed deposit</h3>
               </div>
               <span
                 className={"status-pill " + (depositComplete ? "confirmed" : "pending")}
               >
                 {depositComplete
                   ? "Paid"
-                  : depositPaid
-                    ? "Partially paid"
-                    : "Due"}
+                  : new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > dueDate
+                    ? "Overdue"
+                    : "Pending"}
               </span>
             </div>
             <div className="team-payment-amount">
-              <span>30% of the approved total</span>
+              <span>Calculated on the maximum delegation of 16 members</span>
               <strong>{fmtMoney(depositAmount)}</strong>
             </div>
             <div className="team-payment-meta">
@@ -8530,8 +8515,7 @@ function TeamPaymentsSimple({
               <div className="bank-transfer-box">
                 <h4>How to pay the deposit</h4>
                 <p>
-                  Transfer the 30% deposit using the details below. Include the
-                  invoice reference with your payment.
+                  Pay the fixed €1,560 deposit by 1 February 2027. You do not need to finish or submit your Final Delegation List before paying. You can keep adding, removing and editing members until 15 February 2027, even after the deposit is paid. Include the invoice reference with your transfer.
                 </p>
                 {bankTransferDetails(deposit?.invoice_number, "PCF-BATTLE-DEPOSIT")}
               </div>
@@ -8542,23 +8526,21 @@ function TeamPaymentsSimple({
           >
             <div className="team-payment-card-head">
               <div>
-                <span className="eyebrow">Milestone 3</span>
-                <h3>70% balance</h3>
+                <span className="eyebrow">Milestone 4</span>
+                <h3>Remaining balance</h3>
               </div>
               <span
                 className={"status-pill " + (balanceComplete ? "confirmed" : "pending")}
               >
                 {balanceComplete
                   ? balancePaid >= balanceAmount ? "Paid" : "Covered by credit"
-                  : depositComplete
-                    ? balanceAmount > 0
-                      ? "Ready to pay"
-                      : "No balance"
-                    : "Locked"}
+                  : new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > finalDueDate
+                    ? "Overdue"
+                    : "Pending"}
               </span>
             </div>
             <div className="team-payment-amount">
-              <span>70% of the approved total</span>
+              <span>{approval.members?.length || 0} delegation members · {fmtMoney(pricing.unitPrice || 325)} per person</span>
               <strong>{fmtMoney(balanceAmount)}</strong>
             </div>
             <div className="team-payment-meta">
@@ -8573,18 +8555,16 @@ function TeamPaymentsSimple({
                 <b>{fmtMoney(Math.max(0, balanceAmount - balancePaid))}</b>
               </span>
             </div>
-            {!depositComplete && balanceAmount > 0 && (
+            {approval.delegation?.status !== "Confirmed" && balanceAmount > 0 && (
               <p className="team-payment-muted balance-lock-note">
-                The 70% balance payment becomes available once PCF BATTLE has
-                recorded your 30% deposit.
+                The remaining balance is an estimate based on your current delegation size. The final amount will be confirmed once your Final Delegation List has been approved. {depositComplete ? "The fixed deposit has been paid." : "The deposit remains an outstanding obligation until payment is confirmed."}
               </p>
             )}
-            {depositComplete && !balanceComplete && balanceAmount > 0 && (
+            {depositComplete && approval.delegation?.status === "Confirmed" && !balanceComplete && balanceAmount > 0 && (
               <div className="bank-transfer-box">
-                <h4>How to pay the 70% balance</h4>
+                <h4>How to pay the remaining balance</h4>
                 <p>
-                  Your 30% deposit is recorded. Transfer the remaining balance
-                  to the account below and include this payment reference.
+                  Transfer the remaining balance by 1 March 2027 using this payment reference.
                 </p>
                 {bankTransferDetails(balance?.invoice_number, "PCF-BATTLE-BALANCE")}
               </div>
@@ -10492,7 +10472,7 @@ function TeamInfoV2({
   const [reviewData, setReviewData] = useState<Record<string, string>>({});
   const depositInvoice = (finance.data?.invoices || []).find((invoice: Row) => invoice.team_id === team?.id && invoice.invoice_type === "DEPOSIT" && invoice.status !== "cancelled");
   const depositPaid = depositInvoice ? (finance.data?.payments || []).filter((payment: Row) => payment.invoice_id === depositInvoice.id).reduce((sum: number, payment: Row) => sum + Number(payment.amount || 0), 0) : 0;
-  const delegationLocked = Boolean(depositInvoice && Number(depositInvoice.total_amount || 0) > 0 && depositPaid >= Number(depositInvoice.total_amount || 0));
+  const delegationLocked = String(team?.delegation_status || "Draft") !== "Draft" || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-02-15";
   const hasEmergencyContact = Boolean(String(team?.emergency_contact_name || "").trim() && String(team?.emergency_contact_phone || "").trim());
   const wizardFormRef = useRef<HTMLFormElement>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -10769,7 +10749,7 @@ function TeamInfoV2({
               />
               {delegationLocked && (
                 <p className="form-help wide team-info-locked-note">
-                  <strong>Locked after the 30% deposit was paid.</strong> Names can still be updated. Email PCF BATTLE to request a count change.
+                  <strong>Locked after submitting the Final Delegation List.</strong> Assistant details can still be updated until 1 April 2027.
                 </p>
               )}
             </div>
@@ -10880,7 +10860,7 @@ function TeamInfoV2({
               <Field label="Enter the expected number of people in your delegation (maximum 16)." name="expected_delegation_size" required children={<input name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required disabled={delegationLocked} />} />
               {delegationLocked && (
                 <p className="wizard-help">
-                  The expected delegation size is locked after the 30% deposit is paid. Contact PCF BATTLE by email to request a count change.
+                  The delegation size can be changed until the Final Delegation List is submitted. The deposit payment does not lock the delegation.
                 </p>
               )}
             </div>
@@ -10987,6 +10967,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <h2 id="tournament-important-dates-title">Important dates</h2>
         </div>
         <div className="tournament-card-grid tournament-important-dates-grid">
+          <TournamentInfoCard icon={<CalendarDays />} label="FIXED DEPOSIT · €1,560" value="1 February 2027" note="Calculated using the maximum delegation size of 16 members." />
           <TournamentInfoCard
             icon={<CalendarDays />}
             label="FINAL DELEGATION LIST"
@@ -11005,6 +10986,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
             value="31 March 2027"
             note="The tournament groups will be announced on this date."
           />
+          <TournamentInfoCard icon={<CalendarDays />} label="FINAL PAYMENT" value="1 March 2027" note="Pay the confirmed remaining balance by this date." />
         </div>
       </section>
 
@@ -11035,8 +11017,8 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
         </div>
         <div className="tournament-card-grid">
           <TournamentInfoCard icon={<Euro />} label="PARTICIPATION FEE" value={"€" + PCF_BATTLE_2027.participationFee + " per person"} note="The fee applies to each person in your delegation." />
-          <TournamentInfoCard icon={<CalendarDays />} label="30% DEPOSIT" value={formatDate(settings.deposit, "2027-02-01")} note="The 30% deposit is due by this date." />
-          <TournamentInfoCard icon={<CalendarDays />} label="REMAINING 70%" value={formatDate(settings.balance, "2027-03-01")} note="The remaining 70% is due by this date." />
+          <TournamentInfoCard icon={<CalendarDays />} label="FIXED DEPOSIT · €1,560" value={formatDate(settings.deposit, "2027-02-01")} note="Calculated using the maximum delegation of 16 members. Delegation size remains editable until 15 February 2027." />
+          <TournamentInfoCard icon={<CalendarDays />} label="FINAL PAYMENT" value={formatDate(settings.balance, "2027-03-01")} note="The remaining balance is based on the confirmed delegation size and confirmed deposit paid." />
         </div>
       </section>
 
