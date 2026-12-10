@@ -3,6 +3,11 @@ export const PCF_BATTLE_2027 = {
   competitionDays: "1 & 2 May 2027",
   departure: "3 May 2027",
   participationFee: 325,
+  fixedDeposit: 1560,
+  depositDeadline: "2027-02-01",
+  finalDelegationDeadline: "2027-02-15",
+  finalPaymentDeadline: "2027-03-01",
+  assistantDetailsDeadline: "2027-04-01",
   delegationLimit: 16,
   playerLimit: 8,
   venue: {

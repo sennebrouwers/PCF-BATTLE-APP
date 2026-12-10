@@ -93,7 +93,7 @@ test("records invoice payments atomically and binds idempotency keys to invoice 
     const invoice = await db.prepare("SELECT status FROM invoices WHERE id=?").bind("invoice-test").first();
     assert.equal(invoice.status, "paid");
     const balance = await db.prepare("SELECT total_amount FROM invoices WHERE team_id=? AND invoice_type='BALANCE'").bind("team-test").first();
-    assert.equal(Number(balance.total_amount), 40);
+    assert.equal(balance, null, "a legacy snapshot must not create a balance before the fixed deposit is confirmed and the delegation is approved");
     const audit = await db.prepare("SELECT action FROM audit_log WHERE type='invoice'").all();
     assert.equal(audit.results.length, 2, "only the two distinct successful payments should be audited");
   } finally {

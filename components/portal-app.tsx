@@ -8061,8 +8061,8 @@ function TeamPaymentsSimple({
     balanceComplete = balanceAmount === 0 || balancePaid + creditAvailable >= balanceAmount,
     accountComplete = totalPaid >= totalAmount,
     outstandingTotal = Math.max(0, totalAmount - totalPaid),
-    creditBalance = Math.max(0, totalPaid - totalAmount),
-    paymentOverpayment = Math.max(0, totalPaid - participationTotal);
+    creditBalance = Math.max(0, totalPaid - totalAmount, depositPaid - participationTotal),
+    paymentOverpayment = Math.max(0, depositPaid - participationTotal);
   const paymentOutstanding = Math.max(0, Math.max(totalAmount, depositAmount) - totalPaid);
   const paymentOpen = Boolean(deposit);
   const phase = !paymentOpen
@@ -8269,6 +8269,8 @@ function TeamPaymentsSimple({
               >
                 {approval.delegation?.status !== "Confirmed"
                   ? "Estimate"
+                  : balanceAmount === 0
+                  ? paymentOverpayment > 0 ? "Review overpayment" : "No balance due"
                   : balanceComplete
                   ? balancePaid >= balanceAmount ? "Paid" : "Covered by credit"
                   : new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > finalDueDate

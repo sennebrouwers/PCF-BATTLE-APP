@@ -13,6 +13,12 @@ const db = getDatabase;
 const now = () => new Date().toISOString();
 const uuid = () => crypto.randomUUID();
 const roundMoney = (value: number) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+const PARTICIPATION_FEE = PCF_BATTLE_2027.participationFee;
+const FIXED_DEPOSIT = PCF_BATTLE_2027.fixedDeposit;
+const DEPOSIT_DEADLINE = PCF_BATTLE_2027.depositDeadline;
+const FINAL_DELEGATION_DEADLINE = PCF_BATTLE_2027.finalDelegationDeadline;
+const FINAL_PAYMENT_DEADLINE = PCF_BATTLE_2027.finalPaymentDeadline;
+const ASSISTANT_DETAILS_DEADLINE = PCF_BATTLE_2027.assistantDetailsDeadline;
 const secureToken = (bytes = 24) => {
   const values = crypto.getRandomValues(new Uint8Array(bytes));
   return [...values].map((value) => value.toString(16).padStart(2, "0")).join("").toUpperCase();
@@ -403,23 +409,59 @@ async function ensureTeamPreparationSchema() {
 }
 async function teamHasPaidDeposit(teamId: string) {
   await ensureFinanceSchema();
-  const invoice: any = await db()
-    .prepare("SELECT id,total_amount,status FROM invoices WHERE team_id=? AND invoice_type='DEPOSIT' AND status!='cancelled' ORDER BY issued_at DESC LIMIT 1")
-    .bind(teamId)
-    .first();
-  if (!invoice) return false;
-  if (invoice.status === "paid") return true;
-  const payment: any = await db()
-    .prepare("SELECT COALESCE(SUM(amount),0) AS paid FROM finance_payments WHERE invoice_id=?")
-    .bind(invoice.id)
-    .first();
-  return Number(invoice.total_amount || 0) > 0 &&
-    Number(payment?.paid || 0) >= Number(invoice.total_amount || 0);
+  const payment: any = await db().prepare(
+    "SELECT COALESCE(SUM(p.amount),0) AS paid FROM finance_payments p JOIN invoices i ON i.id=p.invoice_id WHERE i.team_id=? AND i.invoice_type='DEPOSIT' AND i.status!='cancelled'",
+  ).bind(teamId).first();
+  // An invoice status can be stale or migrated. Only confirmed payment rows
+  // satisfy the fixed deposit obligation.
+  return roundMoney(Number(payment?.paid || 0)) >= FIXED_DEPOSIT;
 }
 async function ensureFixedDepositInvoice(teamId: string, actor: SessionUser) {
   await ensureFinanceSchema();
-  const existing: any = await db().prepare("SELECT id,invoice_number FROM invoices WHERE team_id=? AND invoice_type='DEPOSIT' AND status!='cancelled' ORDER BY issued_at DESC LIMIT 1").bind(teamId).first();
-  if (existing) return existing;
+  const existing: any = await db().prepare("SELECT * FROM invoices WHERE team_id=? AND invoice_type='DEPOSIT' AND status!='cancelled' ORDER BY issued_at DESC LIMIT 1").bind(teamId).first();
+  if (existing) {
+    const paidRow: any = await db().prepare("SELECT COALESCE(SUM(amount),0) paid FROM finance_payments WHERE invoice_id=?").bind(existing.id).first();
+    const paid = roundMoney(Number(paidRow?.paid || 0));
+    const originalSnapshot = (() => { try { return JSON.parse(String(existing.snapshot || "{}")); } catch { return {}; } })();
+    const mismatched = Number(existing.total_amount) !== FIXED_DEPOSIT ||
+      Number(existing.participant_count) !== PCF_BATTLE_2027.delegationLimit ||
+      Number(existing.unit_price) !== PARTICIPATION_FEE ||
+      Number(existing.deposit_percentage) !== 30 || existing.due_at !== DEPOSIT_DEADLINE;
+    if (mismatched) {
+      const needsReview = paid > 0 || paid > FIXED_DEPOSIT || Boolean(originalSnapshot.fixed_deposit_review_required);
+      const snapshot = JSON.stringify({
+        ...originalSnapshot,
+        invoice_kind: "fixed_deposit",
+        deposit_amount: FIXED_DEPOSIT,
+        deposit_percentage: 30,
+        maximum_delegation_size: PCF_BATTLE_2027.delegationLimit,
+        unit_price: PARTICIPATION_FEE,
+        ...(needsReview ? { fixed_deposit_review_required: true } : {}),
+        legacy_deposit_values: {
+          total_amount: Number(existing.total_amount || 0),
+          participant_count: Number(existing.participant_count || 0),
+          unit_price: Number(existing.unit_price || 0),
+          deposit_percentage: Number(existing.deposit_percentage || 0),
+          due_at: existing.due_at || null,
+        },
+      });
+      const status = paid >= FIXED_DEPOSIT ? "paid" : paid > 0 ? "partially_paid" : "issued";
+      await db().prepare("UPDATE invoices SET participant_count=?,unit_price=?,subtotal=?,deposit_percentage=?,total_amount=?,due_at=?,status=?,snapshot=?,updated_at=? WHERE id=?")
+        .bind(PCF_BATTLE_2027.delegationLimit, PARTICIPATION_FEE, FIXED_DEPOSIT, 30, FIXED_DEPOSIT, DEPOSIT_DEADLINE, status, snapshot, now(), existing.id).run();
+      if (!originalSnapshot.fixed_deposit_migration_logged) {
+        await log(actor, "MIGRATE_FIXED_DEPOSIT_INVOICE", "invoice", existing.id, {
+          team_id: teamId,
+          invoice_number: existing.invoice_number,
+          previous_amount: Number(existing.total_amount || 0),
+          recorded_payments: paid,
+          review_required: needsReview,
+        });
+        const markedSnapshot = JSON.stringify({ ...JSON.parse(snapshot), fixed_deposit_migration_logged: true });
+        await db().prepare("UPDATE invoices SET snapshot=? WHERE id=?").bind(markedSnapshot, existing.id).run();
+      }
+    }
+    return { id: existing.id, invoice_number: existing.invoice_number };
+  }
   const team: any = await db().prepare("SELECT id,name,address FROM teams WHERE id=?").bind(teamId).first();
   if (!team) return null;
   const year = new Date().getUTCFullYear();
@@ -428,16 +470,16 @@ async function ensureFixedDepositInvoice(teamId: string, actor: SessionUser) {
   const timestamp = now(), id = uuid();
   const snapshot = JSON.stringify({
     invoice_kind: "fixed_deposit",
-    deposit_amount: 1560,
+    deposit_amount: FIXED_DEPOSIT,
     deposit_percentage: 30,
-    maximum_delegation_size: 16,
-    unit_price: 325,
+    maximum_delegation_size: PCF_BATTLE_2027.delegationLimit,
+    unit_price: PARTICIPATION_FEE,
     team_name: team.name || "Team",
     billing_address: team.address || null,
   });
   await db().prepare("INSERT INTO invoices (id,team_id,invoice_number,invoice_type,participant_count,unit_price,subtotal,deposit_percentage,total_amount,issued_at,due_at,status,snapshot,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-    .bind(id, teamId, invoiceNumber, "DEPOSIT", 16, 325, 1560, 30, 1560, timestamp, "2027-02-01", "issued", snapshot, timestamp, timestamp).run();
-  await log(actor, "ISSUE_FIXED_DEPOSIT_INVOICE", "invoice", id, { team_id: teamId, invoice_number: invoiceNumber, amount: 1560 });
+    .bind(id, teamId, invoiceNumber, "DEPOSIT", PCF_BATTLE_2027.delegationLimit, PARTICIPATION_FEE, FIXED_DEPOSIT, 30, FIXED_DEPOSIT, timestamp, DEPOSIT_DEADLINE, "issued", snapshot, timestamp, timestamp).run();
+  await log(actor, "ISSUE_FIXED_DEPOSIT_INVOICE", "invoice", id, { team_id: teamId, invoice_number: invoiceNumber, amount: FIXED_DEPOSIT });
   return { id, invoice_number: invoiceNumber };
 }
 function brusselsDate() {
@@ -702,7 +744,7 @@ async function buildTeamReview(teamId: string, prepareSchema = true) {
   if (!hasValue(team.contact_person) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || ""))) confirmationIssues.push("Add a team contact name and valid email address");
   if (!validExpectedDelegation) confirmationIssues.push("Choose an expected delegation size from 1 to 16");
   const participantSubtotal = members.length * unitPrice, accommodationSupplement = singleRooms.length * singleSupplement, total = participantSubtotal, depositPercentage = 30;
-  const deposit = 1560, balance = roundMoney(Math.max(0, total - deposit));
+  const deposit = FIXED_DEPOSIT, balance = roundMoney(Math.max(0, total - deposit));
   const assistants = members.filter((member: any) => member.member_type === "ASSISTANT");
   return { team, members, rooms, unassigned, issues, confirmationIssues, settings, delegation: { status: team.delegation_status || "Draft", confirmedAt: team.delegation_confirmed_at || null, assistantCount: assistants.length, assignedAssistants: assistants.filter((member: any) => !Number(member.unassigned_assistant || 0)).length, unassignedAssistants: assistants.filter((member: any) => Number(member.unassigned_assistant || 0)).length }, pricing: { unitPrice, singleSupplement, singleRoomCount: singleRooms.length, participantSubtotal, accommodationSupplement, total: roundMoney(total), depositPercentage, deposit, balance, depositPaid: 0 } };
 }
@@ -1637,22 +1679,20 @@ async function syncConfirmedBalanceInvoice(teamId: string, actor: SessionUser) {
     db().prepare("SELECT * FROM invoices WHERE team_id=? AND invoice_type='BALANCE' AND status!='cancelled' ORDER BY issued_at DESC LIMIT 1").bind(teamId).first<any>(),
   ]);
   const depositPaidRow = deposit ? await db().prepare("SELECT COALESCE(SUM(amount),0) paid FROM finance_payments WHERE invoice_id=?").bind(deposit.id).first<any>() : null;
-  const total = roundMoney(Number(members?.count || 0) * 325), depositPaid = roundMoney(Number(depositPaidRow?.paid || 0)), amount = roundMoney(Math.max(0, total - depositPaid)), timestamp = now();
+  const total = roundMoney(Number(members?.count || 0) * PARTICIPATION_FEE), depositPaid = roundMoney(Number(depositPaidRow?.paid || 0)), amount = roundMoney(Math.max(0, total - depositPaid)), timestamp = now();
   if (team?.delegation_status === "Confirmed") await db().prepare("UPDATE teams SET confirmed_delegation_size=?,confirmed_player_count=?,updated_at=? WHERE id=?").bind(Number(members?.count || 0), Number(players?.count || 0), timestamp, teamId).run();
-  let hasApprovedSnapshot = false;
-  try { hasApprovedSnapshot = Boolean(JSON.parse(String(deposit?.snapshot || "{}")).approved_snapshot); } catch {}
-  if (!deposit || (team?.delegation_status !== "Confirmed" && !balance && !hasApprovedSnapshot)) return { total, depositPaid, balance: amount, overpayment: Math.max(0, depositPaid - total) };
+  if (!deposit || (team?.delegation_status !== "Confirmed" && !balance)) return { total, depositPaid, balance: amount, overpayment: Math.max(0, depositPaid - total) };
   if (balance) {
     const paidRow: any = await db().prepare("SELECT COALESCE(SUM(amount),0) paid FROM finance_payments WHERE invoice_id=?").bind(balance.id).first();
     const paid = roundMoney(Number(paidRow?.paid || 0));
-    const status = amount === 0 || paid >= amount ? "paid" : paid > 0 ? "partially_paid" : "issued";
-    await db().prepare("UPDATE invoices SET participant_count=?,unit_price=325,subtotal=?,total_amount=?,status=?,due_at='2027-03-01',updated_at=? WHERE id=?").bind(Number(members?.count || 0), amount, amount, status, timestamp, balance.id).run();
+    const status = paid > 0 && paid >= amount ? "paid" : paid > 0 ? "partially_paid" : "issued";
+    await db().prepare("UPDATE invoices SET participant_count=?,unit_price=?,subtotal=?,total_amount=?,status=?,due_at=?,updated_at=? WHERE id=?").bind(Number(members?.count || 0), PARTICIPATION_FEE, amount, amount, status, FINAL_PAYMENT_DEADLINE, timestamp, balance.id).run();
     if (paid > amount) await log(actor, "PAYMENT_DISCREPANCY_REVIEW", "invoice", balance.id, { team_id: teamId, paid, revised_balance: amount, overpayment: roundMoney(paid - amount) });
-  } else if (depositPaid > 0) {
+  } else if (depositPaid > 0 && amount > 0) {
     const priorBalances: any = await db().prepare("SELECT COUNT(*) count FROM invoices WHERE team_id=? AND invoice_type='BALANCE'").bind(teamId).first();
     const suffix = Number(priorBalances?.count || 0) ? `-BAL-${String(Number(priorBalances.count) + 1).padStart(2, "0")}` : "-BAL";
-    const invoiceId = uuid(), invoiceNumber = `${deposit.invoice_number}${suffix}`, snapshot = JSON.stringify({ team_name: team?.name || "Team", delegation_size: Number(members?.count || 0), unit_price: 325, total_participation_fee: total, confirmed_deposit_payment: depositPaid, remaining_balance: amount });
-    await db().prepare("INSERT INTO invoices (id,team_id,invoice_number,invoice_type,participant_count,unit_price,subtotal,deposit_percentage,total_amount,issued_at,due_at,status,snapshot,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(invoiceId, teamId, invoiceNumber, "BALANCE", Number(members?.count || 0), 325, amount, 0, amount, timestamp, "2027-03-01", amount === 0 ? "paid" : "issued", snapshot, timestamp, timestamp).run();
+    const invoiceId = uuid(), invoiceNumber = `${deposit.invoice_number}${suffix}`, snapshot = JSON.stringify({ team_name: team?.name || "Team", delegation_size: Number(members?.count || 0), unit_price: PARTICIPATION_FEE, total_participation_fee: total, confirmed_deposit_payment: depositPaid, remaining_balance: amount });
+    await db().prepare("INSERT INTO invoices (id,team_id,invoice_number,invoice_type,participant_count,unit_price,subtotal,deposit_percentage,total_amount,issued_at,due_at,status,snapshot,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(invoiceId, teamId, invoiceNumber, "BALANCE", Number(members?.count || 0), PARTICIPATION_FEE, amount, 0, amount, timestamp, FINAL_PAYMENT_DEADLINE, "issued", snapshot, timestamp, timestamp).run();
   }
   await log(actor, "RECALCULATE_CONFIRMED_BALANCE", "team", teamId, { delegation_size: Number(members?.count || 0), total, confirmed_deposit_payment: depositPaid, remaining_balance: amount });
   return { total, depositPaid, balance: amount, overpayment: Math.max(0, depositPaid - total) };
@@ -2937,13 +2977,17 @@ export async function GET(
         const members: any[] = (await db().prepare(`SELECT id,team_id,member_type,role,unassigned_assistant,name,dob FROM delegation_members WHERE team_id IN (${marks}) AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'`).bind(...teamIds).all()).results as any[];
         for (const team of teamRows) {
           const people = members.filter((member) => member.team_id === team.id), assistants = people.filter((member) => member.member_type === "ASSISTANT");
-          const teamInvoices = invoices.filter((invoice) => invoice.team_id === team.id), deposit = teamInvoices.find((invoice) => invoice.invoice_type === "DEPOSIT");
+          const teamInvoices = invoices.filter((invoice) => invoice.team_id === team.id && invoice.status !== "cancelled"), activeInvoiceIds = new Set(teamInvoices.map((invoice) => invoice.id)), deposit = teamInvoices.find((invoice) => invoice.invoice_type === "DEPOSIT");
           const depositPaid = payments.filter((payment) => payment.invoice_id === deposit?.id).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-          const totalFee = roundMoney(people.length * 325), allPaid = payments.filter((payment) => payment.team_id === team.id).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+          const totalFee = roundMoney(people.length * PARTICIPATION_FEE), allPaid = payments.filter((payment) => payment.team_id === team.id && activeInvoiceIds.has(payment.invoice_id)).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
           const balanceInvoice = teamInvoices.find((invoice) => invoice.invoice_type === "BALANCE"), finalPaid = payments.filter((payment) => payment.invoice_id === balanceInvoice?.id).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-          const depositStatus = depositPaid >= 1560 ? "Paid" : brusselsDate() > "2027-02-01" ? "Overdue" : "Pending";
-          const finalAmount = Math.max(0, totalFee - depositPaid), finalStatus = finalPaid >= finalAmount ? "Paid" : brusselsDate() > "2027-03-01" ? "Overdue" : "Pending";
-          delegationSummary.push({ team_id: team.id, team_name: team.name, delegation_status: team.delegation_status || "Draft", delegation_size: people.length, confirmed_delegation_size: team.confirmed_delegation_size, players: people.filter((member) => member.member_type === "PLAYER").length, confirmed_player_count: team.confirmed_player_count, assigned_assistants: assistants.filter((member) => !Number(member.unassigned_assistant || 0)).length, unassigned_assistants: assistants.filter((member) => Number(member.unassigned_assistant || 0)).length, assistant_details_status: assistants.every((member) => !Number(member.unassigned_assistant || 0) && Boolean(member.name && member.dob)) ? "Complete" : "Incomplete", fixed_deposit: 1560, confirmed_deposit_payment: roundMoney(depositPaid), deposit_invoice_discrepancy: deposit && Number(deposit.total_amount) !== 1560, assistant_review_required: brusselsDate() > "2027-04-01" && assistants.some((member) => Number(member.unassigned_assistant || 0)), total_participation_fee: totalFee, estimated_or_confirmed_remaining_balance: roundMoney(finalAmount), total_outstanding: roundMoney(Math.max(0, Math.max(totalFee, 1560) - allPaid)), overpayment: roundMoney(Math.max(0, allPaid - totalFee)), deposit_status: depositStatus, final_payment_status: finalStatus });
+          let depositSnapshot: any = {};
+          try { depositSnapshot = JSON.parse(String(deposit?.snapshot || "{}")); } catch {}
+          const depositStatus = depositPaid >= FIXED_DEPOSIT ? "Paid" : brusselsDate() > DEPOSIT_DEADLINE ? "Overdue" : "Pending";
+          const finalAmount = Math.max(0, totalFee - depositPaid), finalStatus = finalAmount === 0 ? "No balance due" : finalPaid >= finalAmount ? "Paid" : brusselsDate() > FINAL_PAYMENT_DEADLINE ? "Overdue" : "Pending";
+          const invoiceTotal = teamInvoices.reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0);
+          const depositDiscrepancy = Boolean(deposit && (Number(deposit.total_amount) !== FIXED_DEPOSIT || depositSnapshot.fixed_deposit_review_required));
+          delegationSummary.push({ team_id: team.id, team_name: team.name, delegation_status: team.delegation_status || "Draft", delegation_size: people.length, confirmed_delegation_size: team.confirmed_delegation_size, players: people.filter((member) => member.member_type === "PLAYER").length, confirmed_player_count: team.confirmed_player_count, assigned_assistants: assistants.filter((member) => !Number(member.unassigned_assistant || 0)).length, unassigned_assistants: assistants.filter((member) => Number(member.unassigned_assistant || 0)).length, assistant_details_status: assistants.every((member) => !Number(member.unassigned_assistant || 0) && Boolean(member.name && member.dob)) ? "Complete" : "Incomplete", fixed_deposit: FIXED_DEPOSIT, confirmed_deposit_payment: roundMoney(depositPaid), deposit_invoice_discrepancy: depositDiscrepancy, assistant_review_required: brusselsDate() > ASSISTANT_DETAILS_DEADLINE && assistants.some((member) => Number(member.unassigned_assistant || 0)), total_participation_fee: totalFee, estimated_or_confirmed_remaining_balance: roundMoney(finalAmount), total_outstanding: roundMoney(Math.max(0, invoiceTotal - allPaid)), overpayment: roundMoney(Math.max(0, depositPaid - totalFee)), deposit_status: depositStatus, final_payment_status: finalStatus });
         }
       }
       return out({ settings, invoices, payments, costs, delegation_summary: delegationSummary });
@@ -3241,16 +3285,7 @@ export async function POST(
       try { approvedSnapshot = JSON.parse(String(team.review_snapshot)); } catch { return out({ error: "Submitted financial snapshot is invalid" }, 409); }
       const pricing = approvedSnapshot?.pricing;
       if (!pricing || !Number.isFinite(Number(pricing.deposit))) return out({ error: "Submitted financial snapshot is incomplete" }, 409);
-      const existingInvoice: any = await db().prepare("SELECT id FROM invoices WHERE team_id=? AND invoice_type='DEPOSIT' AND status!='cancelled' LIMIT 1").bind(teamId).first();
-      if (!existingInvoice) {
-        const settings: any = await db().prepare("SELECT deposit_due_days,deposit_due_date FROM finance_settings WHERE id='default'").first();
-        const year = new Date().getUTCFullYear(), sequence: any = await db().prepare("SELECT COUNT(*) count FROM invoices WHERE invoice_number LIKE ?").bind(`PCFB-${year}-%`).first();
-        const invoiceNumber = `PCFB-${year}-${String(Number(sequence?.count || 0) + 1).padStart(4, "0")}`;
-        const issued = now(), due = "2027-02-01", invoiceId = uuid();
-        const invoiceSnapshot = JSON.stringify({ approved_snapshot: approvedSnapshot, invoice_kind: "deposit", total_participation_cost: pricing.total, deposit_percentage: pricing.depositPercentage, deposit_amount: pricing.deposit, team_name: approvedSnapshot.team?.name || team.name, billing_address: approvedSnapshot.team?.address || team.address || null });
-        await db().prepare("INSERT INTO invoices (id,team_id,invoice_number,invoice_type,participant_count,unit_price,subtotal,deposit_percentage,total_amount,issued_at,due_at,status,snapshot,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(invoiceId, teamId, invoiceNumber, "DEPOSIT", 16, 325, pricing.deposit, 30, 1560, issued, due, "issued", invoiceSnapshot, issued, issued).run();
-        await log(u, "ISSUE_DEPOSIT_INVOICE", "invoice", invoiceId, { team_id: teamId, invoice_number: invoiceNumber, amount: pricing.deposit });
-      }
+      await ensureFixedDepositInvoice(teamId, u);
       await db().prepare("UPDATE teams SET review_status='approved_payment_open',approved_snapshot=review_snapshot,admin_reviewed_at=?,admin_reviewed_by=?,review_message=NULL,updated_at=? WHERE id=?").bind(now(), u.id, now(), teamId).run();
       await log(u, "TEAM_REVIEW_APPROVED", "team", teamId);
       const roomAdjustment = await syncRoomFinancialAdjustment(teamId);
@@ -3333,22 +3368,6 @@ export async function POST(
         const status = paidTotal >= total ? "paid" : "partially_paid";
         await transaction.prepare("INSERT INTO finance_payments (id,invoice_id,team_id,amount,method,reference,received_at,note,idempotency_key,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(paymentId, invoiceId, invoice.team_id, amount, "BANK_TRANSFER", reference || null, receivedAt.toISOString(), note || null, idempotencyKey, timestamp, timestamp).run();
         await transaction.prepare("UPDATE invoices SET status=?,updated_at=? WHERE id=?").bind(status, timestamp, invoiceId).run();
-        if (invoice.invoice_type === "DEPOSIT" && paidTotal >= total) {
-          const existingBalance: any = await transaction.prepare("SELECT id FROM invoices WHERE team_id=? AND invoice_type='BALANCE' AND status!='cancelled' LIMIT 1").bind(invoice.team_id).first();
-          if (!existingBalance) {
-            let snapshot: any = {};
-            try { snapshot = JSON.parse(String(invoice.snapshot || "{}")); } catch { snapshot = {}; }
-            const approved = snapshot.approved_snapshot || {};
-            const pricing = approved.pricing || {};
-            const balanceAmount = roundMoney(Number(pricing.balance || 0));
-            if (balanceAmount > 0) {
-              const balanceId = uuid();
-              const balanceNumber = `${invoice.invoice_number}-BAL`;
-              const due = "2027-03-01";
-              await transaction.prepare("INSERT INTO invoices (id,team_id,invoice_number,invoice_type,participant_count,unit_price,subtotal,deposit_percentage,total_amount,issued_at,due_at,status,snapshot,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(balanceId, invoice.team_id, balanceNumber, "BALANCE", invoice.participant_count, invoice.unit_price, balanceAmount, invoice.deposit_percentage, balanceAmount, timestamp, due, "issued", invoice.snapshot, timestamp, timestamp).run();
-            }
-          }
-        }
         return {
           kind: "created" as const,
           paymentId,
@@ -3365,9 +3384,7 @@ export async function POST(
       if (outcome.kind === "created" || outcome.kind === "duplicate") {
         const paidInvoice: any = await db().prepare("SELECT team_id,invoice_type,snapshot FROM invoices WHERE id=?").bind(invoiceId).first();
         if (paidInvoice?.invoice_type === "DEPOSIT" && await teamHasPaidDeposit(String(paidInvoice.team_id || ""))) {
-          let hasApprovedSnapshot = false;
-          try { hasApprovedSnapshot = Boolean(JSON.parse(String(paidInvoice.snapshot || "{}")).approved_snapshot); } catch {}
-          if (!hasApprovedSnapshot) await syncConfirmedBalanceInvoice(String(paidInvoice.team_id), u);
+          await syncConfirmedBalanceInvoice(String(paidInvoice.team_id), u);
           const roomAdjustment = await syncRoomFinancialAdjustment(String(paidInvoice.team_id));
           if (roomAdjustment) await log(u, roomAdjustment.cancelled ? "VOID_ROOM_FINANCIAL_ADJUSTMENT" : roomAdjustment.invoice_type === "ROOM_CREDIT" ? "ISSUE_ROOM_CREDIT" : "ISSUE_ROOM_ADJUSTMENT", "invoice", roomAdjustment.id, { team_id: paidInvoice.team_id, amount: roomAdjustment.amount, cancelled: Boolean(roomAdjustment.cancelled) });
         }
