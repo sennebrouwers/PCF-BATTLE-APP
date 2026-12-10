@@ -171,6 +171,7 @@ function logServerError(request: NextRequest, error: unknown) {
     requestId,
     path: new URL(request.url).pathname,
     error: error instanceof Error ? error.name : "UnknownError",
+    ...(process.env.NODE_ENV === "test" ? { detail: error instanceof Error ? error.message : String(error) } : {}),
   }));
   return requestId;
 }
