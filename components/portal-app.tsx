@@ -4992,16 +4992,6 @@ function Delegation({
         )}
       </div>
       {unassignedAssistants > 0 && !admin && <div className="review-status-banner warning"><strong>Assistant details required</strong><span>You have {unassignedAssistants} unassigned assistant positions. Please complete all assistant details by 1 April 2027.</span></div>}
-      {!admin && <div className="review-status-banner"><strong>Final Delegation List · {delegationStatus}</strong><span>{currentTeamLocked ? "The delegation size is locked, but assistant details can still be modified until 1 April 2027." : Number(selectedTeam?.delegation_exception_open || 0) ? `PCF BATTLE reopened this delegation for exceptional changes. ${16 - shown.length} positions remain available.` : `You can adjust members and submit your Final Delegation List by 15 February 2027. ${16 - shown.length} positions remain available.`}</span>{!currentTeamLocked && <Confirm title="Submit and lock the Final Delegation List?" text="Submitting this list sends it for approval and locks the delegation size, player details and confirmed positions. You will need an administrator to reopen it for changes." warningText="Assistant details can still be completed or edited until 1 April 2027." confirmLabel="Submit and lock" onConfirm={() => delegationAction("finalize")}><button className="btn primary" type="button">Submit Final Delegation List</button></Confirm>}</div>}
-      {admin && selectedTeamId && <div className="review-status-banner"><strong>Final Delegation List · {delegationStatus}</strong><span>{shown.length} members · {players.length} players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned assistants</span>{delegationStatus === "Pending Approval" && <button className="btn primary" onClick={() => delegationAction("approve")}>Approve Final Delegation List</button>}{delegationStatus !== "Draft" && <button className="btn" onClick={() => delegationAction("reopen")}>Reopen Delegation</button>}</div>}
-      {!admin && currentTeamLocked && (
-        <div className="review-status-banner warning">
-          <strong>Delegation size is locked</strong>
-          <span>
-            Delegation size and player details are locked. Assistant details can still be assigned or edited until 1 April 2027.
-          </span>
-        </div>
-      )}
       {admin && (
         <div className="filters">
           <select value={team} onChange={(e) => setTeam(e.target.value)}>
@@ -5114,6 +5104,8 @@ function Delegation({
           </div>
         </div>
       )}
+      {!admin && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus}</strong><span>{currentTeamLocked ? "The delegation size is locked, but assistant details can still be modified until 1 April 2027." : Number(selectedTeam?.delegation_exception_open || 0) ? `PCF BATTLE reopened this delegation for exceptional changes. ${16 - shown.length} positions remain available.` : `You can adjust members and submit your Final Delegation List by 15 February 2027. ${16 - shown.length} positions remain available.`}</span>{!currentTeamLocked && <Confirm title="Submit and lock the Final Delegation List?" text="Submitting this list sends it for approval and locks the delegation size, player details and confirmed positions. You will need an administrator to reopen it for changes." warningText="Assistant details can still be completed or edited until 1 April 2027." confirmLabel="Submit and lock" onConfirm={() => delegationAction("finalize")}><button className="btn primary" type="button">Submit Final Delegation List</button></Confirm>}</div>}
+      {admin && selectedTeamId && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus}</strong><span>{shown.length} members · {players.length} players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned assistants</span>{delegationStatus === "Pending Approval" && <button className="btn primary" onClick={() => delegationAction("approve")}>Approve Final Delegation List</button>}{delegationStatus !== "Draft" && <button className="btn" onClick={() => delegationAction("reopen")}>Reopen Delegation</button>}</div>}
       <Modal
         title={editing?.id ? "Edit member" : "Add member"}
         open={editing !== undefined}
