@@ -10174,11 +10174,13 @@ function TeamOverview({
         onNavigate={onNavigate}
       />
       <div className="cards cost">
-        <article>
-          <small>Your matches</small>
-          <b>{matches.length}</b>
-          <em>tournament total</em>
-        </article>
+        {matches.length > 0 && (
+          <article>
+            <small>Your matches</small>
+            <b>{matches.length}</b>
+            <em>tournament total</em>
+          </article>
+        )}
         <article>
           <small>Delegation</small>
           <b>{payload?.members?.length || 0} / 16</b>
@@ -10190,19 +10192,21 @@ function TeamOverview({
           <em>{payload?.rooms?.length || 0} room(s) used</em>
         </article>
       </div>
-      <section className="panel">
-        <div className="panelhead">
-          <h3>Your matches</h3>
-        </div>
-        {matches.map((m: Row) => (
-          <MatchCard
-            key={m.id}
-            match={m}
-            teams={teams.data}
-            onChanged={mine.load}
-          />
-        ))}
-      </section>
+      {matches.length > 0 && (
+        <section className="panel">
+          <div className="panelhead">
+            <h3>Your matches</h3>
+          </div>
+          {matches.map((m: Row) => (
+            <MatchCard
+              key={m.id}
+              match={m}
+              teams={teams.data}
+              onChanged={mine.load}
+            />
+          ))}
+        </section>
+      )}
     </>
   );
 }
