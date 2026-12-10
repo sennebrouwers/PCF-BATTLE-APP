@@ -12,7 +12,9 @@ test("fixed deposit, final delegation approval, assistant assignment, and recalc
     TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL,
     TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN,
     SESSION_SECRET: process.env.SESSION_SECRET,
+    NODE_ENV: process.env.NODE_ENV,
   };
+  process.env.NODE_ENV = "test";
   process.env.TURSO_DATABASE_URL = "file:" + join(directory, "test.sqlite");
   process.env.TURSO_AUTH_TOKEN = "local-test-token";
   process.env.SESSION_SECRET = "local-test-session-secret-with-at-least-32-bytes";
