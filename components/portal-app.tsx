@@ -4953,7 +4953,7 @@ function Delegation({
     } catch (error) { toast.error(errorMessage(error)); }
   }
   return (
-    <section className="panel">
+    <section className="panel delegation-panel">
       <div className="panelhead">
         <div>
           <h3>{admin ? "Delegation members" : "Your delegation"}</h3>
@@ -5016,7 +5016,7 @@ function Delegation({
       )}
       <div className="portal-table">
         {shown.map((m) => (
-          <div className="portal-row member-row" key={m.id}>
+          <div className={`portal-row member-row ${Number(m.unassigned_assistant || 0) ? "member-row-unassigned" : ""}`} key={m.id}>
             <span className="member-avatar">
               {m.name
                 .split(" ")
