@@ -2186,22 +2186,6 @@ body {
 .practical-section-heading > p { margin: 0; color: var(--muted); }
 .practical-eyebrow { color: var(--pink); font-size: 11px; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
 .practical-about { margin: 0 0 56px; padding-top: 36px; }
-.practical-team-overview { margin: 30px 0 48px; padding: 22px; border: 1px solid color-mix(in srgb, var(--pink) 24%, var(--line)); border-radius: 18px; background: color-mix(in srgb, var(--pink) 4%, var(--card)); }
-.practical-team-overview .practical-section-heading { margin-bottom: 16px; }
-.practical-team-overview .practical-section-heading > p { font-size: 14px; }
-.team-overview-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, 1.35fr); gap: 12px; }
-.team-planning-card { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-content: start; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
-.team-overview-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: color-mix(in srgb, var(--pink) 11%, var(--card)); color: var(--pink); }
-.team-overview-icon svg { width: 17px; height: 17px; }
-.team-planning-card > div { min-width: 0; }
-.team-planning-card small { display: block; margin: 1px 0 6px; color: var(--muted); font-size: 11px; font-weight: 850; letter-spacing: .07em; text-transform: uppercase; }
-.team-planning-card strong { display: block; font-size: 16px; line-height: 1.35; }
-.team-planning-card p { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.team-overview-deadlines ul { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
-.team-overview-deadlines li { display: grid; grid-template-columns: 105px minmax(0, 1fr); gap: 7px; align-items: baseline; font-size: 12px; line-height: 1.35; }
-.team-overview-deadlines time { color: var(--ink); font-weight: 850; }
-.team-overview-deadlines li span { color: var(--muted); }
-.team-overview-note { margin: 13px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .practical-glance { margin: 30px 0 48px; }
 .practical-stats-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 .practical-stat { min-width: 0; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 10px; padding: 14px 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
@@ -2335,8 +2319,6 @@ body {
   .format-rule-card:first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 800px) {
-  .team-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .team-overview-deadlines { grid-column: 1 / -1; }
   .practical-place, .practical-place.reverse { grid-template-columns: minmax(0, 1fr); }
   .practical-place.reverse .practical-place-photo { order: 0; }
   .practical-place-photo { min-height: 0; aspect-ratio: 16 / 9; }
@@ -2346,11 +2328,6 @@ body {
 @media (max-width: 560px) {
   .practical-event-guide { padding-top: 30px; }
   .practical-event-guide .practical-hero > p { font-size: 15px; }
-  .practical-team-overview { margin: 22px 0 36px; padding: 16px 13px; border-radius: 15px; }
-  .team-overview-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
-  .team-overview-deadlines { grid-column: auto; }
-  .team-planning-card { padding: 13px; }
-  .team-overview-deadlines li { grid-template-columns: 98px minmax(0, 1fr); font-size: 11px; }
   .practical-glance { margin: 24px 0 38px; }
   .practical-price { margin: -14px 0 36px; padding: 17px 15px; border-radius: 14px; }
   .practical-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
