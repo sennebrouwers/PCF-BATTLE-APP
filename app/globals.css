@@ -11808,3 +11808,14 @@ input[type="number"]::-webkit-outer-spin-button {
   .delegation-panel .review-status-banner .confirm-trigger > button { width:100%; min-width:0; }
   .delegation-panel .member-row .row-actions { padding-left:0; }
 }
+
+/* Keep the Admin delegation team filter in the card toolbar. */
+.delegation-panel-tools { display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-left:auto; }
+.delegation-panel-tools .delegation-team-filter { margin:0; padding:0; background:transparent; }
+.delegation-panel-tools .delegation-team-filter select { min-width:180px; max-width:260px; }
+@media(max-width:600px) {
+  .delegation-panel-tools { width:100%; align-items:stretch; flex-direction:column; margin-left:0; }
+  .delegation-panel-tools .delegation-team-filter,
+  .delegation-panel-tools .delegation-team-filter select,
+  .delegation-panel .panelhead .add-member-select { width:100%; max-width:none; }
+}

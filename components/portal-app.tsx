@@ -4959,6 +4959,13 @@ function Delegation({
           <h3>{admin ? "Delegation members" : "Your delegation"}</h3>
           <small>{shown.length} / 16 members · {players.length} / 8 players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned</small>
         </div>
+        <div className="delegation-panel-tools">
+        {admin && <div className="filters delegation-team-filter">
+          <select aria-label="Filter delegation by team" value={team} onChange={(e) => setTeam(e.target.value)}>
+            <option value="all">All teams</option>
+            {teams.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </div>}
         {(!admin && !currentTeamLocked || admin && selectedTeamId) && (
           <select
             className="btn primary add-member-select"
@@ -4990,20 +4997,9 @@ function Delegation({
             <option value="STAFF">Staff</option>
           </select>
         )}
+        </div>
       </div>
       {unassignedAssistants > 0 && !admin && <div className="review-status-banner warning"><strong>Assistant details required</strong><span>You have {unassignedAssistants} unassigned assistant positions. Please complete all assistant details by 1 April 2027.</span></div>}
-      {admin && (
-        <div className="filters">
-          <select value={team} onChange={(e) => setTeam(e.target.value)}>
-            <option value="all">All teams</option>
-            {teams.data.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
       <div className="portal-table">
         {shown.map((m) => (
           <div className={`portal-row member-row ${Number(m.unassigned_assistant || 0) ? "member-row-unassigned" : ""}`} key={m.id}>
