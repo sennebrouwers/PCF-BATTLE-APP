@@ -1689,6 +1689,36 @@ function About() {
           <p>Your guide to the venue, accommodation and tournament weekend in Leuven.</p>
           <TournamentHeroDetails tournament={t} />
         </div>
+        <section className="practical-team-overview" aria-labelledby="team-overview-title">
+          <div className="practical-section-heading compact">
+            <span className="practical-eyebrow">FOR PARTICIPATING TEAMS</span>
+            <h2 id="team-overview-title">Plan your team’s next steps</h2>
+            <p>Key costs, delegation limits and deadlines in one place.</p>
+          </div>
+          <div className="team-overview-grid">
+            <article className="team-planning-card team-overview-payment">
+              <span className="team-overview-icon"><Users aria-hidden="true" /></span>
+              <div><small>Participation fee</small><strong>{formatPrice(participationPrice || 325)} per person</strong><p>Up to 16 delegation members, including a maximum of 8 players.</p></div>
+            </article>
+            <article className="team-planning-card team-overview-payment">
+              <span className="team-overview-icon"><Info aria-hidden="true" /></span>
+              <div><small>Fixed deposit</small><strong>€1,560 · due 1 February 2027</strong><p>The deposit is based on the maximum delegation of 16. You can still update your delegation after paying.</p></div>
+            </article>
+            <article className="team-planning-card team-overview-deadlines">
+              <span className="team-overview-icon"><CalendarDays aria-hidden="true" /></span>
+              <div><small>Key deadlines</small>
+                <ul>
+                  <li><time dateTime="2027-02-01">1 February</time><span>Deposit payment</span></li>
+                  <li><time dateTime="2027-02-15">15 February</time><span>Final Delegation List</span></li>
+                  <li><time dateTime="2027-03-01">1 March</time><span>Final payment</span></li>
+                  <li><time dateTime="2027-03-31">31 March</time><span>Group announcements</span></li>
+                  <li><time dateTime="2027-04-01">1 April</time><span>Assistant details complete</span></li>
+                </ul>
+              </div>
+            </article>
+          </div>
+          <p className="team-overview-note">The delegation list deadline and assistant details deadline are separate. Assistant positions may remain unassigned until 1 April 2027.</p>
+        </section>
         <section className="practical-about">
           <div className="practical-section-heading compact"><span className="practical-eyebrow">ABOUT</span><h2>{copy.pcfTitle}</h2></div>
           <p className="about-lead">{localized(t.pcf_battle_info, language) || copy.pcfText}</p>
