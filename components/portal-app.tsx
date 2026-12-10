@@ -10673,17 +10673,6 @@ function TournamentInfoCard({ icon, label, value, note }: { icon: ReactNode; lab
 function TeamTournamentInfo({ refresh }: { refresh: number }) {
   const guide = useData<Row>("/team-tournament-info", refresh);
   const tournament = guide.data?.tournament;
-  const settings = guide.data?.paymentDates || {};
-  const formatDate = (value: string, fallback: string) => {
-    const date = String(value || fallback).slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
-    return new Intl.DateTimeFormat("en-GB", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(date + "T00:00:00Z"));
-  };
   const venueName = String(tournament?.venue_name || "").trim() || PCF_BATTLE_2027.venue.name;
   const venueAddress = String(tournament?.venue_address || "").trim() || PCF_BATTLE_2027.venue.address;
   const hotelName = String(tournament?.hotel_name || "").trim() || PCF_BATTLE_2027.hotel.name;
@@ -10706,21 +10695,22 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
 
       <section className="tournament-info-section" aria-labelledby="tournament-important-dates-title">
         <div className="practical-section-heading compact">
-          <h2 id="tournament-important-dates-title">Important dates</h2>
+          <h2 id="tournament-important-dates-title">Key team deadlines</h2>
+          <p>Payment and delegation actions, in deadline order.</p>
         </div>
         <div className="tournament-card-grid tournament-important-dates-grid">
-          <TournamentInfoCard icon={<CalendarDays />} label="FIXED DEPOSIT · €1,560" value="1 February 2027" note="Calculated using the maximum delegation size of 16 members." />
+          <TournamentInfoCard icon={<CalendarDays />} label="DEPOSIT PAYMENT · €1,560" value="1 February 2027" note="Pay the fixed deposit by this date. You do not need to finish your delegation first." />
           <TournamentInfoCard
             icon={<CalendarDays />}
             label="FINAL DELEGATION LIST"
             value="15 February 2027"
-            note="Submit your final delegation list by this date."
+            note="Submitting locks the delegation size and player list. Submit by this date; assistant details remain editable through 1 April."
           />
           <TournamentInfoCard
             icon={<CalendarDays />}
-            label="ASSISTANT DETAILS"
-            value="1 April 2027"
-            note="Assistant details can be updated until this date."
+            label="FINAL PAYMENT"
+            value="1 March 2027"
+            note="Pay the confirmed remaining balance by this date."
           />
           <TournamentInfoCard
             icon={<CalendarDays />}
@@ -10728,7 +10718,34 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
             value="31 March 2027"
             note="The tournament groups will be announced on this date."
           />
-          <TournamentInfoCard icon={<CalendarDays />} label="FINAL PAYMENT" value="1 March 2027" note="Pay the confirmed remaining balance by this date." />
+          <TournamentInfoCard
+            icon={<CalendarDays />}
+            label="ASSISTANT DETAILS"
+            value="1 April 2027"
+            note="Complete all assistant details by this date. Details lock afterwards; administrators can reopen them for exceptions."
+          />
+        </div>
+      </section>
+
+      <section className="tournament-info-section" aria-labelledby="tournament-payments-title">
+        <div className="practical-section-heading compact">
+          <h2 id="tournament-payments-title">Payment details</h2>
+        </div>
+        <div className="tournament-card-grid">
+          <TournamentInfoCard icon={<Euro />} label="PARTICIPATION FEE" value={"€" + PCF_BATTLE_2027.participationFee + " per person"} note="The fee applies to each person in your delegation." />
+          <TournamentInfoCard icon={<Euro />} label="PAY FIRST · DELEGATION STAYS OPEN" value="€1,560 fixed deposit" note="Calculated using the maximum delegation of 16 members. You can pay before finalising the list; it stays editable until you submit the Final Delegation List." />
+          <TournamentInfoCard icon={<Euro />} label="FINAL PAYMENT" value="Based on confirmed delegation" note="The balance is the total fee for your confirmed delegation minus the deposit actually paid. It is not automatically 70% of the fee." />
+        </div>
+      </section>
+
+      <section className="tournament-info-section" aria-labelledby="tournament-delegation-title">
+        <div className="practical-section-heading compact">
+          <h2 id="tournament-delegation-title">Delegation</h2>
+        </div>
+        <div className="tournament-card-grid tournament-delegation-grid">
+          <TournamentInfoCard icon={<Users />} label="TEAM DELEGATION" value={"Up to " + PCF_BATTLE_2027.delegationLimit + " people"} note={"Each team may bring a delegation of up to " + PCF_BATTLE_2027.delegationLimit + " people."} />
+          <TournamentInfoCard icon={<Trophy />} label="PLAYER LIMIT" value={"Up to " + PCF_BATTLE_2027.playerLimit + " players"} note="Players are included in the team's total delegation." />
+          <TournamentInfoCard icon={<Shield />} label="REFEREES" value="Provided by the organisation" note="All referees will be provided by the organisation in collaboration with IPCH." />
         </div>
       </section>
 
@@ -10750,28 +10767,6 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
             value={hotelName}
             note={<><address>{hotelAddress}</address><a className="practical-map-link" href={hotelMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" />Open in Google Maps</a></>}
           />
-        </div>
-      </section>
-
-      <section className="tournament-info-section" aria-labelledby="tournament-payments-title">
-        <div className="practical-section-heading compact">
-          <h2 id="tournament-payments-title">Participation fee and payments</h2>
-        </div>
-        <div className="tournament-card-grid">
-          <TournamentInfoCard icon={<Euro />} label="PARTICIPATION FEE" value={"€" + PCF_BATTLE_2027.participationFee + " per person"} note="The fee applies to each person in your delegation." />
-          <TournamentInfoCard icon={<CalendarDays />} label="FIXED DEPOSIT · €1,560" value={formatDate(settings.deposit, "2027-02-01")} note="Calculated using the maximum delegation of 16 members. Delegation size remains editable until 15 February 2027." />
-          <TournamentInfoCard icon={<CalendarDays />} label="FINAL PAYMENT" value={formatDate(settings.balance, "2027-03-01")} note="The remaining balance is based on the confirmed delegation size and confirmed deposit paid." />
-        </div>
-      </section>
-
-      <section className="tournament-info-section" aria-labelledby="tournament-delegation-title">
-        <div className="practical-section-heading compact">
-          <h2 id="tournament-delegation-title">Delegation</h2>
-        </div>
-        <div className="tournament-card-grid tournament-delegation-grid">
-          <TournamentInfoCard icon={<Users />} label="TEAM DELEGATION" value={"Up to " + PCF_BATTLE_2027.delegationLimit + " people"} note={"Each team may bring a delegation of up to " + PCF_BATTLE_2027.delegationLimit + " people."} />
-          <TournamentInfoCard icon={<Trophy />} label="PLAYER LIMIT" value={"Up to " + PCF_BATTLE_2027.playerLimit + " players"} note="Players are included in the team's total delegation." />
-          <TournamentInfoCard icon={<Shield />} label="REFEREES" value="Provided by the organisation" note="All referees will be provided by the organisation in collaboration with IPCH." />
         </div>
       </section>
 
