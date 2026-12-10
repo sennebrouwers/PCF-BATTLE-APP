@@ -9910,6 +9910,24 @@ function TeamOnboardingProgress({
 }) {
   const onboarding = useData<Row>("/team-onboarding", refresh);
   const data = onboarding.data || {};
+  const hasTeamData = Boolean(teamData && !Array.isArray(teamData));
+  const hasServerStages = Array.isArray(data.stages) && data.stages.length > 0;
+  if (!hasTeamData || (onboarding.loading && !hasServerStages)) {
+    return (
+      <section
+        className="onboarding-shell panel onboarding-shell-loading"
+        aria-label="Tournament onboarding progress"
+        role="status"
+        aria-busy="true"
+      >
+        <span className="eyebrow">Team onboarding</span>
+        <div className="onboarding-loading-copy">
+          <RefreshCw className="spin" aria-hidden="true" />
+          <span>Loading your current steps…</span>
+        </div>
+      </section>
+    );
+  }
   const members = teamData?.members || [];
   const hasValue = (value: unknown) => String(value || "").trim().length > 0;
   const localTeam = teamData?.team || {};
@@ -10152,7 +10170,7 @@ function TeamOverview({
     <>
       <TeamOnboardingProgress
         refresh={refresh}
-        teamData={payload || undefined}
+        teamData={Array.isArray(payload) ? undefined : payload}
         onNavigate={onNavigate}
       />
       <div className="cards cost">
