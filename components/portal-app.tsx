@@ -1554,7 +1554,7 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
           <div>
             <h3>Registration Review</h3>
             <small>
-              Review the complete team submission before opening payment.
+              Review team and billing details to open deposit payment. Teams can complete their roster and room plan afterwards.
             </small>
           </div>
         </div>
@@ -1695,8 +1695,7 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
           <span className="eyebrow">Tournament lifecycle</span>
           <h3>Team onboarding</h3>
           <small>
-            Team setup → Draft delegation → Final confirmation → Deposit →
-            Final Delegation List → Final payment → Assistant details → Ready
+            Team details → Approval → Deposit → Final Delegation List → Final payment → Assistant details → Ready
           </small>
         </div>
       </div>
@@ -2002,16 +2001,17 @@ function TeamReview({
   }
   if (review.loading && !review.data)
     return <section className="panel">Loading review…</section>;
-  const blocked = data.issues?.length > 0,
+  const confirmationIssues: string[] = data.confirmationIssues || [],
+    blocked = confirmationIssues.length > 0,
     status = team.review_status || "information_incomplete";
   return (
     <section className="review-page">
       <div className="review-hero panel">
         <div>
-          <span className="eyebrow">Final team confirmation</span>
-          <h2>Review & confirm</h2>
+          <span className="eyebrow">Team confirmation</span>
+          <h2>Confirm your team details</h2>
           <p>
-            Check everything once before your information is sent to PCF BATTLE.
+            This step opens your fixed deposit payment after approval. You can finish your delegation and room assignments afterwards.
           </p>
         </div>
         <span
@@ -2036,8 +2036,7 @@ function TeamReview({
         <div className="review-status-banner success">
           <strong>Submitted for Registration Review</strong>
           <span>
-            Your Team Confirmation is waiting for PCF BATTLE to review. Payment
-            is still locked.
+            Your fixed deposit payment opens after approval. You can continue adding delegation members and assigning rooms afterwards.
           </span>
           <Confirm
             title="Withdraw this confirmation?"
@@ -2269,7 +2268,7 @@ function TeamReview({
             </span>
           </div>
           <small className="cost-note">
-            Payment becomes available after Admin approves this review. You do not need to submit your Final Delegation List first: pay the fixed €1,560 deposit by 1 February, then finalize your delegation by 15 February.
+            After approval, your fixed €1,560 deposit invoice is available in Payments. The delegation shown here is a draft; complete and submit the Final Delegation List by 15 February.
           </small>
         </aside>
       </div>
@@ -2277,7 +2276,7 @@ function TeamReview({
         <div className="review-status-banner warning">
           <strong>Action required</strong>
           <div>
-            {data.issues.map((issue: string) => (
+            {confirmationIssues.map((issue: string) => (
               <span key={issue}>• {issue}</span>
             ))}
           </div>
@@ -2292,16 +2291,15 @@ function TeamReview({
               onChange={(event) => setChecked(event.target.checked)}
             />
             <span>
-              <b>I confirm that everything is correct</b>
+              <b>I confirm the team and billing details</b>
               <small>
-                I reviewed the delegation, rooms, billing information and
-                calculated costs.
+                The delegation shown here is a draft. I can continue editing it after paying the fixed deposit and will submit the Final Delegation List by 15 February.
               </small>
             </span>
           </label>
           <Confirm
             title="Submit Team Confirmation?"
-            text="Your Team Confirmation will be sent to Registration Review. Once PCF BATTLE approves it, please continue to the Payments section to complete your payment."
+            text="Your team and billing details will be sent for approval. Once approved, the fixed €1,560 deposit invoice will be available in Payments. You can finish the delegation and rooms afterwards."
             confirmLabel="Confirm"
             warningText="You can withdraw this confirmation while it is awaiting review."
             onConfirm={submit}
@@ -6841,8 +6839,7 @@ function Finance({
               <span className="eyebrow">Approved financial snapshot</span>
               <h3>Payment</h3>
               <small>
-                Your payment amount is based on the information approved by both
-                your team and PCF BATTLE.
+                Your team and billing details are approved. The delegation remains a draft until the Final Delegation List is approved.
               </small>
             </div>
             <Badge>
@@ -8363,12 +8360,12 @@ function TeamPaymentsSimple({
         ? "Submitted and awaiting PCF BATTLE approval"
         : "Review and submit your team confirmation";
   const delegationStatus = String(approval.delegation?.status || "Draft");
-  const delegationStepState = delegationStatus === "Confirmed" ? "done" : "current";
+  const delegationStepState = delegationStatus === "Confirmed" ? "done" : delegationStatus === "Pending Approval" ? "current" : depositComplete ? "current" : "locked";
   const delegationStepDetail = delegationStatus === "Confirmed"
     ? "Approved"
     : delegationStatus === "Pending Approval"
       ? "Submitted · awaiting PCF BATTLE approval"
-      : "Due 15 February · you can keep editing after paying the deposit";
+      : depositComplete ? "Due 15 February · complete and submit after paying the deposit" : "Due 15 February · complete after paying the fixed deposit";
   return (
     <section className="team-payments-simple">
       <div className="team-payment-hero">
@@ -8387,7 +8384,7 @@ function TeamPaymentsSimple({
               : phase === "admin"
                 ? "Awaiting Admin approval"
                 : phase === "payment_setup"
-                  ? "Payment being prepared"
+                  ? "Deposit invoice available"
                   : phase === "deposit"
                     ? "Deposit due"
                     : "Balance or adjustment due"}
@@ -8428,14 +8425,14 @@ function TeamPaymentsSimple({
             {status === "awaiting_admin"
               ? "Your information is waiting for Admin approval"
               : status === "approved_payment_open"
-                ? "Your payment request is being prepared"
+                ? "Your fixed deposit invoice is available in Payments"
                 : "Review & confirm your information"}
           </h3>
           <p>
             {status === "awaiting_admin"
               ? "Once approved, your team can continue to the Payments section."
               : status === "approved_payment_open"
-                ? "Your Team Confirmation is approved. PCF BATTLE is preparing your fixed deposit request. Pay this before submitting your Final Delegation List; you can keep changing the delegation until 15 February."
+                ? "Your Team Confirmation is approved. The fixed €1,560 deposit invoice is available below. Pay it by 1 February; you can continue changing your delegation until you submit the Final Delegation List by 15 February."
                 : status === "awaiting_admin"
                   ? "After approval, the fixed €1,560 deposit is your next payment step. You can pay it before submitting your Final Delegation List, then keep editing the delegation until 15 February."
                   : "Complete Review & confirm first. After Admin approves your Team Confirmation, pay the fixed €1,560 deposit before your Final Delegation List is due; you do not need to finish or submit that list before paying."}
@@ -8445,7 +8442,7 @@ function TeamPaymentsSimple({
         <>
           <div className="team-payment-breakdown payment-summary">
             <article>
-              <small>Participation fee</small>
+              <small>{approval.delegation?.status === "Confirmed" ? "Confirmed participation fee" : "Estimated participation fee"}</small>
               <b>{fmtMoney(participationTotal)}</b>
               <span>
                 {approval.members?.length || 0} delegation members ·{" "}
@@ -8530,12 +8527,14 @@ function TeamPaymentsSimple({
             <div className="team-payment-card-head">
               <div>
                 <span className="eyebrow">Milestone 4</span>
-                <h3>Remaining balance</h3>
+                <h3>{approval.delegation?.status === "Confirmed" ? "Confirmed remaining balance" : "Estimated remaining balance"}</h3>
               </div>
               <span
                 className={"status-pill " + (balanceComplete ? "confirmed" : "pending")}
               >
-                {balanceComplete
+                {approval.delegation?.status !== "Confirmed"
+                  ? "Estimate"
+                  : balanceComplete
                   ? balancePaid >= balanceAmount ? "Paid" : "Covered by credit"
                   : new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > finalDueDate
                     ? "Overdue"
