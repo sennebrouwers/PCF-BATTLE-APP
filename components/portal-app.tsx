@@ -8046,7 +8046,8 @@ function TeamPaymentsSimple({
     totalAmount = Math.round((baseAmount + adjustmentInvoices.reduce((sum: number, invoice: Row) => sum + Number(invoice.total_amount || 0), 0) + Number.EPSILON) * 100) / 100,
     visibleInvoiceIds = new Set([deposit?.id, balance?.id, ...adjustmentInvoices.map((invoice: Row) => invoice.id)].filter(Boolean)),
     totalPaid = payments.filter((payment: Row) => visibleInvoiceIds.has(payment.invoice_id)).reduce((sum: number, payment: Row) => sum + Number(payment.amount || 0), 0),
-    balanceComplete = balanceAmount === 0 || balancePaid + creditAvailable >= balanceAmount,
+    delegationConfirmed = approval.delegation?.status === "Confirmed",
+    balanceComplete = depositComplete && delegationConfirmed && (balanceAmount === 0 || balancePaid + creditAvailable >= balanceAmount),
     accountComplete = totalPaid >= totalAmount,
     outstandingTotal = Math.max(0, totalAmount - totalPaid),
     creditBalance = Math.max(0, totalPaid - totalAmount, depositPaid - participationTotal),
@@ -8061,7 +8062,7 @@ function TeamPaymentsSimple({
         : "review"
     : !depositComplete
       ? "deposit"
-      : accountComplete
+      : accountComplete && delegationConfirmed
         ? "complete"
         : "balance";
   const copyPaymentDetail = async (value: string, label: string) => {
@@ -8141,7 +8142,7 @@ function TeamPaymentsSimple({
                   ? "Deposit invoice available"
                   : phase === "deposit"
                     ? "Deposit due"
-                    : "Balance or adjustment due"}
+                    : delegationConfirmed ? "Balance or adjustment due" : "Delegation estimate"}
         </span>
       </div>
       {!paymentOpen ? (
@@ -8245,7 +8246,7 @@ function TeamPaymentsSimple({
             )}
           </section>
           <section
-            className={"team-payment-card payment-stage-card " + (phase === "balance" ? "current" : balanceComplete ? "completed" : !depositComplete ? "locked" : "")}
+            className={"team-payment-card payment-stage-card " + (balanceComplete ? "completed" : phase === "balance" && delegationConfirmed ? "current" : !depositComplete || !delegationConfirmed ? "locked" : "")}
           >
             <div className="team-payment-card-head">
               <div>
