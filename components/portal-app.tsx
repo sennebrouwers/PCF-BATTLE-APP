@@ -10062,6 +10062,13 @@ function TeamOnboardingProgress({
   const depositOpen =
     data.status === "approved_payment_open" &&
     Number(data.payment?.deposit || 0) > Number(data.payment?.paid || 0);
+  const phaseStatus = (stage: Row) => {
+    if (stage.done) return { state: "completed", label: "Completed" };
+    if (stage.key === "deposit" && depositOpen) return { state: "available", label: "Available now" };
+    if (stage.key === "registration" && reviewStatus === "awaiting_admin") return { state: "waiting", label: "Waiting for approval" };
+    if (stage.state === "current") return { state: "available", label: "Available now" };
+    return { state: "upcoming", label: "Upcoming" };
+  };
   const localAction = !localSetup
     ? "Complete team information"
     : reviewStatus === "awaiting_admin"
@@ -10123,19 +10130,25 @@ function TeamOnboardingProgress({
           </p>
         </div>
         <span className="onboarding-current">
-          {currentGroup?.label || "Team setup"}
+          {depositOpen ? "Deposit available now" : currentGroup?.label || "Team setup"}
         </span>
       </div>
       <div className="onboarding-stepper">
-        {groupedStages.slice(0, 3).map((stage: Row, index: number) => (
-          <div className={`onboarding-step ${stage.done ? "done" : stage.state === "current" ? "current" : "upcoming"}`} key={stage.key}>
-            <span>{stage.done ? "✓" : index + 1}</span>
-            <div className="onboarding-step-copy">
-              <b>{stage.label}</b>
-              <small>{stage.detail}</small>
+        {groupedStages.slice(0, 3).map((stage: Row) => {
+          const status = phaseStatus(stage);
+          const visualState = status.state === "completed" ? "done" : status.state === "available" ? "current" : status.state;
+          return (
+            <div className={`onboarding-step ${visualState}`} key={stage.key}>
+              <div className="onboarding-step-copy">
+                <div className="onboarding-step-heading">
+                  <b>{stage.label}</b>
+                  <span className={`onboarding-phase-status ${status.state}`}>{status.label}</span>
+                </div>
+                <small>{stage.detail}</small>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <div className="onboarding-action">
         <div>
