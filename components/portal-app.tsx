@@ -10119,7 +10119,7 @@ function TeamOnboardingProgress({
             {data.team?.name || teamData?.team?.name || "Tournament setup"}
           </h2>
           <p>
-            The full journey in four phases, with every action and deadline.
+            Registration, deposit and final payment progress with key deadlines.
           </p>
         </div>
         <span className="onboarding-current">
