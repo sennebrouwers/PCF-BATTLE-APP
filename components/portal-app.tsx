@@ -5107,7 +5107,7 @@ function Delegation({
           </div>
         </div>
       )}
-      {!admin && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus}</strong><span>{currentTeamLocked ? "The delegation size is locked, but assistant details can still be modified until 31 March 2027." : Number(selectedTeam?.delegation_exception_open || 0) ? `PCF BATTLE reopened this delegation for exceptional changes. ${16 - shown.length} positions remain available.` : `You can adjust members and submit your Final Delegation List by 15 February 2027. ${16 - shown.length} positions remain available.`}</span>{!currentTeamLocked && <Confirm title="Submit and lock the Final Delegation List?" text="Submitting this list sends it for approval and locks the delegation size, player details and confirmed positions. You will need an administrator to reopen it for changes." warningText="Assistant details can still be completed or edited until 1 April 2027." confirmLabel="Submit and lock" onConfirm={() => delegationAction("finalize")}><button className="btn primary" type="button">Submit Final Delegation List</button></Confirm>}</div>}
+      {!admin && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus}</strong><span>{currentTeamLocked ? "The delegation size is locked, but assistant details can still be modified until 31 March 2027." : Number(selectedTeam?.delegation_exception_open || 0) ? `PCF BATTLE reopened this delegation for exceptional changes. ${16 - shown.length} positions remain available.` : `You can adjust members and submit your Final Delegation List by 15 February 2027. ${16 - shown.length} positions remain available.`}</span>{!currentTeamLocked && <Confirm title="Submit and lock the Final Delegation List?" text="Submitting this list sends it for approval and locks the delegation size, player details and confirmed positions. You will need an administrator to reopen it for changes." warningText="Assistant details can still be completed or edited until 31 March 2027." confirmLabel="Submit and lock" onConfirm={() => delegationAction("finalize")}><button className="btn primary" type="button">Submit Final Delegation List</button></Confirm>}</div>}
       {admin && selectedTeamId && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus}</strong><span>{shown.length} members · {players.length} players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned assistants</span>{delegationStatus === "Pending Approval" && <button className="btn primary" onClick={() => delegationAction("approve")}>Approve Final Delegation List</button>}{delegationStatus !== "Draft" && <button className="btn" onClick={() => delegationAction("reopen")}>Reopen Delegation</button>}</div>}
       <Modal
         title={editing?.id ? "Edit member" : "Add member"}
@@ -10514,7 +10514,7 @@ function TeamInfoV2({
               />
               {delegationLocked && (
                 <p className="form-help wide team-info-locked-note">
-                  <strong>Locked after submitting the Final Delegation List.</strong> Assistant details can still be updated until 1 April 2027.
+                  <strong>Locked after submitting the Final Delegation List.</strong> Assistant details can still be updated until 31 March 2027.
                 </p>
               )}
             </div>
@@ -10698,7 +10698,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
   const tournament = guide.data?.tournament;
   const teamDeadlines = [
     { date: "2027-02-01", title: "Deposit payment", detail: "Pay the fixed €1,560 deposit. You can pay before finishing your delegation." },
-    { date: "2027-02-15", title: "Final Delegation List", detail: "Submit the list to lock delegation size and the player list. Assistant details remain editable through 1 April." },
+    { date: "2027-02-15", title: "Final Delegation List", detail: "Submit the list to lock delegation size and the player list. Assistant details remain editable through 31 March." },
     { date: "2027-03-01", title: "Final payment", detail: "Pay the confirmed remaining balance." },
     { date: "2027-03-31", title: "Assistant details", detail: "Complete all assistant details by this date; they lock afterwards." },
   ];
