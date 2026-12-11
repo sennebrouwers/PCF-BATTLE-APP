@@ -11887,3 +11887,21 @@ input[type="number"]::-webkit-outer-spin-button {
 /* Keep the conversation avatar and identity together in the chat header. */
 .chat-identity{display:flex;align-items:center;gap:12px;min-width:0}
 .chat-identity .chat-person{min-width:0}
+
+
+/* Four onboarding phases keep the full team journey visible without crowding the card. */
+.onboarding-stepper{grid-template-columns:repeat(4,minmax(0,1fr))}
+.onboarding-step{align-items:flex-start;min-height:112px}
+.onboarding-step-copy{display:grid;gap:6px;min-width:0}
+.onboarding-step-copy b{line-height:1.25}
+.onboarding-step-copy small{color:var(--muted);font-size:.72rem;line-height:1.45;white-space:normal}
+.admin-onboarding-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.admin-onboarding-phase{display:grid;grid-template-columns:18px minmax(0,1fr);align-content:start;gap:6px;padding:.55rem!important;border:1px solid var(--line);border-radius:12px!important;white-space:normal!important;color:var(--muted)}
+.admin-onboarding-phase>i{font-style:normal;font-weight:800}
+.admin-onboarding-phase>div{display:grid;gap:5px;min-width:0}
+.admin-onboarding-phase b{font-size:.76rem;line-height:1.25}
+.admin-onboarding-phase small{font-size:.68rem;line-height:1.4;color:var(--muted)}
+.admin-onboarding-phase.done{color:#16834b;border-color:#16834b}
+.admin-onboarding-phase.current{color:var(--pink);border-color:var(--pink);font-weight:800}
+@media(max-width:760px){.onboarding-stepper,.admin-onboarding-stages{grid-template-columns:repeat(2,minmax(0,1fr))}.onboarding-step{min-height:100px}.admin-onboarding-stages{overflow:visible;flex-wrap:initial}}
+@media(max-width:390px){.onboarding-stepper,.admin-onboarding-stages{grid-template-columns:1fr}}
