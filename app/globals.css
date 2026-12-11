@@ -11980,3 +11980,27 @@ button.onboarding-step{display:flex!important;flex-direction:column!important;al
 .onboarding-step-heading>b{display:block;flex:none;width:100%;min-width:0;overflow-wrap:anywhere;line-height:1.35}
 .onboarding-step .onboarding-phase-status{position:static!important;align-self:flex-start!important;flex:0 1 auto!important;width:auto!important;height:auto!important;max-width:100%;margin:0!important;white-space:normal;overflow-wrap:anywhere}
 .onboarding-step-copy>small{display:block;flex:none;width:100%;height:auto;min-width:0;margin:0;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+
+
+/* Logo removal actions must remain visible and clearly labelled. */
+.file-clear-action,
+.logo-delete-action {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  width: auto !important;
+  min-width: 112px;
+  min-height: 38px !important;
+  height: auto !important;
+  padding: 8px 12px !important;
+  white-space: nowrap;
+  line-height: 1.2 !important;
+}
+.file-clear-action svg,
+.logo-delete-action svg {
+  display: block !important;
+  flex: 0 0 16px;
+  width: 16px !important;
+  height: 16px !important;
+}

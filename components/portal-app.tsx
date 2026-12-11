@@ -9517,17 +9517,20 @@ function TeamInfoV2({
                     />
                     {logoSelected && (
                       <button
-                        className="btn small icon-only"
+                        className="btn danger small file-clear-action"
                         type="button"
-                        title="Clear selected logo file"
-                        aria-label="Clear selected logo file"
-                        onClick={() => {
+                        title="Remove selected image"
+                        aria-label="Remove selected image"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
                           if (logoInputRef.current) logoInputRef.current.value = "";
                           setLogoSelected(false);
                           setTeamInfoDirty(true);
                         }}
                       >
-                        <Trash2 />
+                        <Trash2 aria-hidden="true" />
+                        <span>Remove image</span>
                       </button>
                     )}
                   </div>
@@ -9680,9 +9683,9 @@ function TeamInfoV2({
               <TeamCountryField defaultValue={team.address_country || ""} />
             </div>
             <div hidden={teamStep !== 1} className="team-identity-step">
-              <Field label="Team logo" name="logo_file" type="file" required={!team.logo || removeLogo} children={<div className="file-picker-control"><input ref={logoInputRef} name="logo_file" type="file" accept="image/*" required={!team.logo || removeLogo} onChange={(event) => { setLogoSelected(Boolean(event.target.files?.length)); setRemoveLogo(false); }} />{logoSelected && <button className="btn small icon-only" type="button" title="Clear selected logo file" aria-label="Clear selected logo file" onClick={() => { if (logoInputRef.current) logoInputRef.current.value = ""; setLogoSelected(false); }}><Trash2 /></button>}</div>} />
+              <Field label="Team logo" name="logo_file" type="file" required={!team.logo || removeLogo} children={<div className="file-picker-control"><input ref={logoInputRef} name="logo_file" type="file" accept="image/*" required={!team.logo || removeLogo} onChange={(event) => { setLogoSelected(Boolean(event.target.files?.length)); setRemoveLogo(false); }} />{logoSelected && <button className="btn danger small file-clear-action" type="button" title="Remove selected image" aria-label="Remove selected image" onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (logoInputRef.current) logoInputRef.current.value = ""; setLogoSelected(false); }}><Trash2 aria-hidden="true" /><span>Remove image</span></button>}</div>} />
               <p className="wizard-help">Maximum upload size: 10 MB. Recommended file: PNG with a transparent background.</p>
-              {(team.logo || removeLogo) && <div className="team-media-control"><img className="logo-preview" src={team.logo || undefined} alt={team.logo ? "Current team logo" : ""} />{team.logo && <button className="btn danger small" type="button" onClick={() => setRemoveLogo(true)}><Trash2 aria-hidden="true" />{removeLogo ? "Logo will be removed" : "Remove team logo"}</button>}</div>}
+              {(team.logo || removeLogo) && <div className="team-media-control"><img className="logo-preview" src={team.logo || undefined} alt={team.logo ? "Current team logo" : ""} />{team.logo && <button className="btn danger small logo-delete-action" type="button" onClick={() => setRemoveLogo(true)}><Trash2 aria-hidden="true" /><span>{removeLogo ? "Logo will be removed" : "Delete logo"}</span></button>}</div>}
             </div>
             <div hidden={teamStep !== 2} className="team-contact-details-step">
               <Field label="Contact full name" name="contact_person" defaultValue={team.contact_person} required />
