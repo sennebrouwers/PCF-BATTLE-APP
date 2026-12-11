@@ -1658,7 +1658,7 @@ const ONBOARDING_STAGE_GROUPS = [
   {
     key: "registration",
     label: "Registration",
-    detail: "Team information · delegation · rooms · review · confirmation · approval",
+    detail: "Team information · delegation · rooms",
     keys: ["setup", "delegation", "rooms", "review", "confirmation", "registration_review"],
   },
   {
