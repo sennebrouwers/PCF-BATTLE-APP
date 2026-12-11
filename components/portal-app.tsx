@@ -10110,16 +10110,8 @@ function TeamOnboardingProgress({
               : current?.key === "preparation"
                 ? preparationActionPage
                 : null;
-  return (    <section
-      className={`onboarding-shell panel${actionPage ? " is-clickable" : ""}`}
-      aria-label="Tournament onboarding progress"
-      onClick={() => actionPage && onNavigate(actionPage)}      onKeyDown={(event) => {
-        if (actionPage && (event.key === "Enter" || event.key === " ")) {
-          event.preventDefault();
-          onNavigate(actionPage);        }
-      }}
-      role={actionPage ? "button" : undefined}
-      tabIndex={actionPage ? 0 : undefined}    >
+  return (
+    <section className="onboarding-shell panel" aria-label="Tournament onboarding progress">
       <div className="onboarding-heading">
         <div>
           <span className="eyebrow">Team onboarding</span>
@@ -10138,16 +10130,18 @@ function TeamOnboardingProgress({
         {groupedStages.slice(0, 3).map((stage: Row) => {
           const status = phaseStatus(stage);
           const visualState = status.state === "completed" ? "done" : status.state === "available" ? "current" : status.state;
+          const targetPage = stage.key === "registration" ? "info" : stage.key === "deposit" ? "finance" : current?.key === "balance" ? "finance" : "delegation";
+          const locked = status.state === "upcoming" || status.state === "waiting";
           return (
-            <div className={`onboarding-step ${visualState}`} key={stage.key}>
-              <div className="onboarding-step-copy">
-                <div className="onboarding-step-heading">
+            <button type="button" className={`onboarding-step ${visualState}`} key={stage.key} disabled={locked} onClick={() => onNavigate(targetPage)} aria-label={`${stage.label}: ${status.label}`}>
+              <span className="onboarding-step-copy">
+                <span className="onboarding-step-heading">
                   <b>{stage.label}</b>
                   <span className={`onboarding-phase-status ${status.state}`}>{status.label}</span>
-                </div>
+                </span>
                 <small>{stage.detail}</small>
-              </div>
-            </div>
+              </span>
+            </button>
           );
         })}
       </div>
@@ -10157,15 +10151,7 @@ function TeamOnboardingProgress({
           <strong>{displayAction}</strong>
           {data.payment?.due && <em>Due {fmtDate(data.payment.due)}</em>}
         </div>
-        {current && (
-          <span className="onboarding-state">
-            {current.state === "current"
-              ? "Action required"
-              : current.state === "completed"
-                ? "Completed"
-                : "Waiting"}
-          </span>
-        )}
+        {actionPage && <button type="button" className="onboarding-action-link" onClick={() => onNavigate(actionPage)}>Open next action</button>}
       </div>
     </section>
   );
