@@ -11526,7 +11526,7 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
 .team-information-panel .team-portal-info-wizard .wizard-content-inner > div:not(.wizard-question):not([hidden]) {
   gap: 20px !important;
 }
-.team-information-panel .team-portal-info-wizard .wizard-content-inner > .team-identity-step {
+.team-information-panel .team-portal-info-wizard .wizard-content-inner > div.team-identity-step:not(.wizard-question):not([hidden]) {
   margin-top: 20px !important;
 }
 .team-information-panel .team-portal-info-wizard .wizard-footer {
