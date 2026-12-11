@@ -11892,8 +11892,8 @@ input[type="number"]::-webkit-outer-spin-button {
 
 /* Four onboarding phases keep the full team journey visible without crowding the card. */
 .onboarding-stepper{grid-template-columns:repeat(4,minmax(0,1fr))}
-.onboarding-step{align-items:flex-start;min-height:112px}
-.onboarding-step-copy{display:grid;gap:6px;min-width:0}
+.onboarding-step{align-items:center;min-height:72px}
+.onboarding-step-copy{display:grid;gap:0;min-width:0}
 .onboarding-step-copy b{line-height:1.25}
 .onboarding-step-copy small{color:var(--muted);font-size:.72rem;line-height:1.45;white-space:normal}
 .admin-onboarding-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
@@ -11909,8 +11909,8 @@ input[type="number"]::-webkit-outer-spin-button {
 
 
 /* Status labels replace ordinal numbers in the team onboarding phases. */
-.onboarding-step{align-items:stretch}
-.onboarding-step-copy{width:100%;align-content:start}
+.onboarding-step{align-items:center}
+.onboarding-step-copy{width:100%;align-content:center}
 .onboarding-step-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .onboarding-step .onboarding-phase-status{flex:0 0 auto;width:auto;height:auto;min-width:0;padding:3px 8px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;font-size:.67rem;font-weight:700;line-height:1.35;white-space:nowrap}
 .onboarding-phase-status.completed{color:#16834b;background:#e5f7ed;border:1px solid #16834b}

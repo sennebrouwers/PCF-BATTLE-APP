@@ -1661,25 +1661,25 @@ const ONBOARDING_STAGE_GROUPS = [
   {
     key: "registration",
     label: "Registration",
-    detail: "Team information · draft delegation · rooms. Draft work can continue while deposit payment is arranged.",
+    detail: "Team information, delegation and rooms",
     keys: ["setup", "delegation", "rooms", "review", "confirmation", "registration_review"],
   },
   {
     key: "deposit",
     label: "Deposit",
-    detail: "Pay €1,560 by 1 February · delegation stays editable",
+    detail: "€1,560 deposit · due 1 February",
     keys: ["deposit"],
   },
   {
     key: "delegation_payment",
     label: "Final delegation & payment",
-    detail: "Submit the list by 15 February · pay the remaining balance by 1 March",
+    detail: "Final list · 15 February",
     keys: ["final_delegation", "balance"],
   },
   {
     key: "tournament_ready",
     label: "Tournament preparation",
-    detail: "Assistant details due 31 March · groups announced 31 March · final preparation by 1 April",
+    detail: "Assistant details · 31 March",
     keys: ["assistant_details", "preparation", "ready"],
   },
 ];
@@ -9144,9 +9144,6 @@ function TeamOnboardingProgress({
   const stages = serverStages.length ? serverStages : fallbackStages;
   const current = stages.find((stage: Row) => stage.label === data.current);
   const groupedStages = groupOnboardingStages(stages);
-  const currentGroup =
-    groupedStages.find((stage: Row) => stage.keys.includes(String(current?.key || ""))) ||
-    groupedStages.find((stage: Row) => !stage.done);
   const setupStage = stages.find((stage: Row) => stage.key === "setup");
   const depositOpen =
     data.status === "approved_payment_open" &&
@@ -9214,9 +9211,6 @@ function TeamOnboardingProgress({
             The full journey in four phases, with every action and deadline.
           </p>
         </div>
-        <span className="onboarding-current">
-          {depositOpen && teamData?.team?.delegation_status !== "Confirmed" ? "Deposit and delegation can proceed together" : depositOpen ? "Deposit available now" : currentGroup?.label || "Team setup"}
-        </span>
       </div>
       <div className="onboarding-stepper">
         {groupedStages.map((stage: Row) => {
@@ -9237,7 +9231,6 @@ function TeamOnboardingProgress({
                   <b>{stage.label}</b>
                   <span className={`onboarding-phase-status ${status.state}`}>{status.label}</span>
                 </div>
-                <small>{stage.detail}</small>
               </div>
             </button>
           );
