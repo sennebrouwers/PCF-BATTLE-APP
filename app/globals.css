@@ -11930,3 +11930,14 @@ button.onboarding-step:disabled{cursor:not-allowed;opacity:.72}
 .onboarding-action-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}.onboarding-action-link{flex:0 0 auto;border:0;border-radius:999px;background:var(--pink);color:#fff;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}.onboarding-action-link.secondary{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 .onboarding-action-link:hover{filter:brightness(1.05)}
 @media(max-width:600px){.onboarding-action-link{width:100%}}
+
+/* Give the four team onboarding phases enough room for clear, uncluttered reading. */
+.onboarding-stepper{gap:1rem;padding:.25rem 0 .45rem}
+button.onboarding-step{min-height:132px;padding:1.15rem 1.25rem;align-items:stretch;border-radius:16px}
+.onboarding-step-copy{align-content:start;gap:.65rem}
+.onboarding-step-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.6rem}
+.onboarding-step-heading>b{font-size:.96rem;line-height:1.35;min-width:0}
+.onboarding-step .onboarding-phase-status{justify-self:end;margin-top:1px;padding:5px 10px;font-size:.7rem}
+.onboarding-step-copy>small{display:block;color:var(--muted);font-size:.82rem;line-height:1.5;white-space:normal}
+@media(max-width:1100px){.onboarding-stepper{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.onboarding-stepper{grid-template-columns:1fr;gap:.7rem}button.onboarding-step{min-height:0;padding:1rem 1.1rem}.onboarding-step-copy{gap:.45rem}.onboarding-step-heading>b{font-size:.92rem}.onboarding-step-copy>small{font-size:.8rem}}
