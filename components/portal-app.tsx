@@ -9231,6 +9231,7 @@ function TeamOnboardingProgress({
                   <b>{stage.label}</b>
                   <span className={`onboarding-phase-status ${status.state}`}>{status.label}</span>
                 </div>
+                {stage.detail && <small>{stage.detail}</small>}
               </div>
             </button>
           );
