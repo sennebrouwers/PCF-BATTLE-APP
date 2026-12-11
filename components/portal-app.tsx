@@ -7542,18 +7542,6 @@ function TeamPaymentsSimple({
               </div>
             </article>
           </section>
-          <details className="payment-cost-breakdown">
-            <summary>View cost breakdown</summary>
-            <div className="payment-cost-breakdown-content">
-              <span>
-                Participation fee <b>{fmtMoney(pricing.participantSubtotal || 0)}</b>
-              </span>
-              <span>
-                Single-room supplements{" "}
-                <b>{fmtMoney(pricing.accommodationSupplement || 0)}</b>
-              </span>
-            </div>
-          </details>
           <section
             className={"team-payment-card payment-stage-card " + (phase === "deposit" ? "current" : depositComplete ? "completed" : "")}
           >
@@ -7682,6 +7670,18 @@ function TeamPaymentsSimple({
               </section>
             );
           })}
+          <details className="payment-cost-breakdown">
+            <summary>Participation fee breakdown</summary>
+            <div className="payment-cost-breakdown-content">
+              <span>
+                Participation fee <b>{fmtMoney(pricing.participantSubtotal || 0)}</b>
+              </span>
+              <span>
+                Single-room supplements{" "}
+                <b>{fmtMoney(pricing.accommodationSupplement || 0)}</b>
+              </span>
+            </div>
+          </details>
         </>
       )}
     </section>
