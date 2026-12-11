@@ -1537,7 +1537,7 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
       });
       toast.success(
         action === "approve"
-          ? "Costs approved and payment opened"
+          ? "Registration approved"
           : action === "withdraw"
             ? "Team review withdrawn"
             : "Changes requested",
@@ -1557,7 +1557,7 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
           <div>
             <h3>Registration Review</h3>
             <small>
-              Approval of team and billing details opens the deposit payment. Teams can continue building their draft delegation and room plan before or after paying.
+              Registration review covers team and billing details. Teams can pay the deposit independently and continue their draft delegation and room plan at the same time.
             </small>
           </div>
         </div>
@@ -1661,25 +1661,25 @@ const ONBOARDING_STAGE_GROUPS = [
   {
     key: "registration",
     label: "Registration",
-    detail: "Team information, delegation and rooms",
+    detail: "Team details · delegation · rooms",
     keys: ["setup", "delegation", "rooms", "review", "confirmation", "registration_review"],
   },
   {
     key: "deposit",
     label: "Deposit",
-    detail: "€1,560 deposit · due 1 February",
+    detail: "€1,560 due 1 Feb · list stays editable",
     keys: ["deposit"],
   },
   {
     key: "delegation_payment",
     label: "Final delegation & payment",
-    detail: "Final list · 15 February",
+    detail: "List by 15 Feb · balance by 1 Mar",
     keys: ["final_delegation", "balance"],
   },
   {
     key: "tournament_ready",
     label: "Tournament preparation",
-    detail: "Assistant details · 31 March",
+    detail: "Assistant details by 31 Mar · prep by 1 Apr",
     keys: ["assistant_details", "preparation", "ready"],
   },
 ];
@@ -2100,7 +2100,7 @@ function TeamReview({
           </section>
           <section className="review-card">
             <div className="review-card-heading"><div><span className="review-number">2</span><div><h3>What happens next</h3><small>The delegation is managed separately</small></div></div></div>
-            <p>Submit these team and billing details for Registration approval. The deposit opens after approval, but you do not need to finalise your delegation before paying. You can keep building your delegation and submit its final list by 15 February.</p>
+            <p>Submit these team and billing details for Registration review. The €1,560 deposit is available separately in Payments, and you can keep building your delegation before or after paying. Submit the Final Delegation List by 15 February.</p>
             <button type="button" className="btn primary" onClick={() => onNavigate("finance")}>Go to Payments</button>
           </section>
         </main>
@@ -7485,10 +7485,10 @@ function TeamPaymentsSimple({
           </h3>
           <p>
             {status === "awaiting_admin"
-              ? "Once your team information is approved, the fixed deposit becomes available. You can continue building your draft delegation while you wait and after you pay."
+              ? "Your deposit is available separately in Payments. You can pay it while Registration review is pending and continue building your draft delegation."
               : status === "approved_payment_open"
                 ? "Your deposit invoice is being prepared. You can pay the deposit before finalising your delegation."
-                : "The fixed deposit is separate from your delegation size. Complete Team Information and receive Registration approval to open payment; you do not need to finalise your delegation first."}
+                : "The fixed €1,560 deposit is separate from Registration review and delegation size. It becomes available in Payments without waiting for approval or finalising your delegation."}
           </p>
         </div>
       ) : (
@@ -9146,11 +9146,11 @@ function TeamOnboardingProgress({
   const groupedStages = groupOnboardingStages(stages);
   const setupStage = stages.find((stage: Row) => stage.key === "setup");
   const depositOpen =
-    data.status === "approved_payment_open" &&
-    Number(data.payment?.deposit || 0) > Number(data.payment?.paid || 0);
+    Number(data.payment?.deposit ?? 1560) > Number(data.payment?.paid || 0);
   const phaseStatus = (stage: Row) => {
     if (stage.done) return { state: "completed", label: "Completed" };
-    if (stage.key === "deposit" && depositOpen) return { state: "available", label: "Available now" };
+    // The fixed deposit is available independently of registration review and draft completion.
+    if (stage.key === "deposit") return { state: "available", label: "Available now" };
     if (stage.key === "registration" && reviewStatus === "awaiting_admin") return { state: "available", label: "Continue draft" };
     if (stage.key === "registration") return { state: "available", label: "Available now" };
     if (stage.state === "current") return { state: "available", label: "Available now" };
