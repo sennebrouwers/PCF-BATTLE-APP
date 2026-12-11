@@ -10899,6 +10899,10 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
   margin: 0 !important;
 }
 .team-portal-info-wizard [hidden] { display: none !important; }
+/* Keep the logo field clearly separated from the country selector. */
+.team-portal-info-wizard .team-identity-step {
+  margin-top: 18px !important;
+}
 .team-portal-info-wizard .team-media-control { margin-top: 4px; }
 .team-portal-info-wizard .address-fields,
 .team-portal-info-wizard .team-contact-details-step,
