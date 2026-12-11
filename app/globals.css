@@ -11954,3 +11954,13 @@ button.onboarding-step{box-sizing:border-box;width:100%;min-width:0;max-width:10
 .onboarding-step-copy>small{max-width:100%;overflow-wrap:anywhere}
 @container onboarding (max-width: 860px){.onboarding-stepper{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container onboarding (max-width: 560px){.onboarding-stepper{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Let onboarding cards grow to their wrapped content instead of clipping it. */
+button.onboarding-step{display:grid!important;grid-template-columns:minmax(0,1fr);align-content:start;height:auto!important;min-height:160px;overflow:visible}
+.onboarding-step-copy{width:100%;height:auto;min-height:0;align-self:start;align-content:start}
+.onboarding-step-heading{height:auto;min-height:0}
+.onboarding-step-heading>b{overflow-wrap:anywhere;word-break:normal}
+.onboarding-step-copy>small{display:block;height:auto;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+@container onboarding (max-width: 860px){button.onboarding-step{min-height:176px}}
+@container onboarding (max-width: 560px){button.onboarding-step{min-height:152px}}
