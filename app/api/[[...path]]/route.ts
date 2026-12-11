@@ -1407,7 +1407,13 @@ function teamInviteEmail(
     formatEmailDate(paymentDates?.deposit || "2027-02-01"),
   );
   const balanceDueLabel = escapeEmailHtml(
-    formatEmailDate(paymentDates?.balance || "2027-03-01"),
+    formatEmailDate(paymentDates?.balance || PCF_BATTLE_2027.finalPaymentDeadline),
+  );
+  const delegationDueLabel = escapeEmailHtml(
+    formatEmailDate(PCF_BATTLE_2027.finalDelegationDeadline),
+  );
+  const assistantDueLabel = escapeEmailHtml(
+    formatEmailDate(PCF_BATTLE_2027.assistantDetailsDeadline),
   );
   const intro = selected
     ? `Dear <strong>${safeClubName}</strong>,<br><br>We are delighted to inform you that your team has been officially selected to participate in the <strong>Powerchair Floorball Battle 2027!</strong><br><br>We look forward to welcoming your delegation to Leuven, Belgium, for an exciting international tournament bringing together eight teams.`
@@ -1424,8 +1430,13 @@ function teamInviteEmail(
         <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Departure</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">3 May 2027</td></tr>
       </table>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Participation fee &amp; payment deadlines</h3>
-      <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#52525b">The participation fee is <strong>€${PCF_BATTLE_2027.participationFee} per person</strong>. The deposit is fixed at €1,560, calculated from the maximum delegation of 16 people. Your delegation size may still change until 15 February 2027. The remaining balance is based on your confirmed delegation size, less the deposit actually paid. Assistant positions may remain unassigned until 31 March 2027; assistant details can be edited or replaced until that date.</p>
-      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li><strong>${depositDueLabel}:</strong> fixed deposit of €1,560</li><li><strong>${balanceDueLabel}:</strong> remaining balance based on the confirmed delegation size</li></ul>
+      <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#52525b">The participation fee is <strong>€${PCF_BATTLE_2027.participationFee} per person</strong>. The deposit is fixed at €1,560, based on the maximum delegation of 16 people. You can pay it before your delegation is final; paying does not lock your list.</p>
+      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b">
+        <li><strong>${depositDueLabel}:</strong> Pay the fixed €1,560 deposit.</li>
+        <li><strong>${delegationDueLabel}:</strong> Submit your Final Delegation List. This locks the delegation size and player list; assistant details remain editable.</li>
+        <li><strong>${balanceDueLabel}:</strong> Pay the remaining balance based on your confirmed delegation size. Only a confirmed deposit payment is deducted; an unpaid deposit remains outstanding.</li>
+        <li><strong>${assistantDueLabel}:</strong> Complete assistant details and final preparation, including rooms, tournament contact and individual needs. Assistant positions may remain unassigned until then; details may be edited or replaced.</li>
+      </ul>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Delegation</h3>
       <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Each team may bring a delegation of up to ${PCF_BATTLE_2027.delegationLimit} people, including a maximum of ${PCF_BATTLE_2027.playerLimit} players.</li><li>All referees will be provided by the organisation in collaboration with IPCH.</li></ul>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Meals</h3>

@@ -21,7 +21,7 @@ export const PCF_BATTLE_2027 = {
   selectedTeams: [
     { name: "Team Belgium", country: "Belgium" },
     { name: "Helsinki Outsiders", country: "Finland" },
-    { name: "ERHC Dreiech", country: "Germany" },
+    { name: "ERHC Dreieich", country: "Germany" },
     { name: "HC Hoogeveen", country: "Netherlands" },
     { name: "De Pont Rotterdam", country: "Netherlands" },
     { name: "Upward Arnhem", country: "Netherlands" },
