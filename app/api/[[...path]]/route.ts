@@ -3322,6 +3322,13 @@ export async function POST(
       await log(u, "UPDATE", "finance_settings", "default", { fields: submittedFields.sort(), sensitiveChange: submittedFields.some((field) => ["iban", "bic", "bank_name", "legal_name"].includes(field)) });
       return out({ ok: true });
     }
+    if (path === "finance/ensure-deposit") {
+      if (!permit(u, ["TEAM"]) || !u.teamId) return out({ error: "Forbidden" }, 403);
+      await ensureFinanceSchema();
+      const invoice = await ensureFixedDepositInvoice(String(u.teamId), u);
+      if (!invoice) return out({ error: "Team was not found" }, 404);
+      return out({ ok: true, invoice_id: invoice.id });
+    }
     if (path === "finance/record-payment") {
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
       const invoiceId = String(body.invoice_id || ""), amount = roundMoney(Number(body.amount));
