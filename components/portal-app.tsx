@@ -1663,7 +1663,7 @@ const ONBOARDING_STAGE_GROUPS = [
   },
   {
     key: "deposit",
-    label: "Fixed deposit",
+    label: "Deposit",
     detail: "Pay €1,560 by 1 February · delegation stays editable",
     keys: ["deposit"],
   },
