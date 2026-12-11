@@ -1310,8 +1310,18 @@ async function encryptTotpSecret(secret: string) {
   return `v1${hex(iv)}${hex(new Uint8Array(ciphertext))}`;
 }
 async function decryptTotpSecret(stored: string) {
-  const [, ivHex, cipherHex] = stored.split("$");
-  if (!/^[a-f0-9]{24}$/i.test(ivHex || "") || !/^[a-f0-9]{64,}$/i.test(cipherHex || "")) throw new Error("Stored MFA secret is invalid");
+  let version: string | undefined, ivHex: string | undefined, cipherHex: string | undefined;
+  const parts = stored.split("$");
+  if (parts.length === 3) [version, ivHex, cipherHex] = parts;
+  else if (stored.startsWith("v1")) {
+    // Older MFA builds omitted separators when storing the encrypted value.
+    // Parse those existing pending secrets so admins can finish enrollment.
+    const compact = stored.slice(2);
+    version = "v1";
+    ivHex = compact.slice(0, 24);
+    cipherHex = compact.slice(24);
+  }
+  if (version !== "v1" || !/^[a-f0-9]{24}$/i.test(ivHex || "") || !/^[a-f0-9]{64,}$/i.test(cipherHex || "")) throw new Error("Stored MFA secret is invalid");
   const iv = new Uint8Array((ivHex.match(/.{2}/g) || []).map((part) => parseInt(part, 16)));
   const ciphertext = new Uint8Array((cipherHex.match(/.{2}/g) || []).map((part) => parseInt(part, 16)));
   const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await mfaEncryptionKey(), ciphertext);
