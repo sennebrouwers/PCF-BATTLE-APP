@@ -10127,7 +10127,7 @@ function TeamOnboardingProgress({
         </span>
       </div>
       <div className="onboarding-stepper">
-        {groupedStages.map((stage: Row, index: number) => (
+        {groupedStages.slice(0, 3).map((stage: Row, index: number) => (
           <div className={`onboarding-step ${stage.done ? "done" : stage.state === "current" ? "current" : "upcoming"}`} key={stage.key}>
             <span>{stage.done ? "✓" : index + 1}</span>
             <div className="onboarding-step-copy">
