@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { errorMessage, type Match, type Referee, type Team, type Tournament } from "@/types/app";
+import { errorMessage, type Match, type Referee, type Team } from "@/types/app";
 import { clientApi } from "@/lib/api-client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 type Item = {

@@ -498,7 +498,7 @@ async function delegationState(teamId: string) {
 }
 async function teamCanEditDelegation(teamId: string) {
   const row: any = await db().prepare("SELECT delegation_status,delegation_exception_open FROM teams WHERE id=?").bind(teamId).first();
-  return String(row?.delegation_status || "Draft") === "Draft" && (brusselsDate() <= "2027-02-15" || Number(row?.delegation_exception_open || 0) === 1);
+  return String(row?.delegation_status || "Draft") === "Draft" && (brusselsDate() <= FINAL_DELEGATION_DEADLINE || Number(row?.delegation_exception_open || 0) === 1);
 }
 async function invalidateTeamConfirmationAfterEdit(teamId: string) {
   if (!teamId) return;
@@ -762,8 +762,6 @@ async function buildOnboardingStatus(teamId: string) {
   const balance = invoices.find((item) => item.invoice_type === "BALANCE");
   const depositPaid = payments.filter((item) => item.invoice_id === deposit?.id).reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const balancePaid = payments.filter((item) => item.invoice_id === balance?.id).reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const totalPaid = payments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const totalInvoiced = roundMoney(invoices.reduce((sum, item) => sum + Number(item.total_amount || 0), 0));
   const depositOpen = Boolean(deposit);
   const depositDone = depositOpen && depositPaid >= 1560;
   const balanceOpen = depositDone && Boolean(balance) && team.delegation_status === "Confirmed";
@@ -822,26 +820,21 @@ async function buildOnboardingStatuses(teamIds: string[]) {
   await ensureTeamPreparationSchema();
   await ensureConsentSchema();
   const placeholders = teamIds.map(() => "?").join(",");
-  const [teamRows, memberRows, assignmentRows, invoiceRows, paymentRows, settings, tournament] = await Promise.all([
+  const [teamRows, memberRows, assignmentRows, invoiceRows, paymentRows] = await Promise.all([
     db().prepare(`SELECT * FROM teams WHERE id IN (${placeholders}) ORDER BY name`).bind(...teamIds).all(),
     db().prepare(`SELECT id,team_id,name,member_type,player_role,classification_points,dietary,accessibility_needs,dob,unassigned_assistant FROM delegation_members WHERE team_id IN (${placeholders}) AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE' ORDER BY team_id,member_type,name`).bind(...teamIds).all(),
-    db().prepare(`SELECT ra.member_id,ra.room_id,dm.team_id FROM room_assignments ra JOIN delegation_members dm ON dm.id=ra.member_id WHERE dm.team_id IN (${placeholders}) AND COALESCE(dm.role,'')!='REFEREE' AND COALESCE(dm.member_type,'')!='REFEREE'`).bind(...teamIds).all(),
+    db().prepare(`SELECT ra.member_id,dm.team_id FROM room_assignments ra JOIN delegation_members dm ON dm.id=ra.member_id WHERE dm.team_id IN (${placeholders}) AND COALESCE(dm.role,'')!='REFEREE' AND COALESCE(dm.member_type,'')!='REFEREE'`).bind(...teamIds).all(),
     db().prepare(`SELECT id,team_id,invoice_type,total_amount,due_at,status FROM invoices WHERE team_id IN (${placeholders}) AND status!='cancelled' ORDER BY issued_at`).bind(...teamIds).all(),
     db().prepare(`SELECT invoice_id,team_id,amount FROM finance_payments WHERE team_id IN (${placeholders})`).bind(...teamIds).all(),
-    db().prepare("SELECT price_per_person,deposit_percentage FROM finance_settings WHERE id='default'").first<any>(),
-    db().prepare("SELECT fixed_tournament_costs,single_room_supplement FROM tournaments WHERE active=1 LIMIT 1").first<any>(),
   ]);
-  const membersByTeam = new Map<string, any[]>(), assignedByTeam = new Map<string, Set<string>>(), invoicesByTeam = new Map<string, any[]>(), paymentsByInvoice = new Map<string, number>(), roomOccupantsByTeam = new Map<string, Map<string, number>>();
+  const membersByTeam = new Map<string, any[]>(), assignedByTeam = new Map<string, Set<string>>(), invoicesByTeam = new Map<string, any[]>(), paymentsByInvoice = new Map<string, number>();
   for (const member of memberRows.results as any[]) (membersByTeam.get(member.team_id) || (membersByTeam.set(member.team_id, []), membersByTeam.get(member.team_id)!)).push(member);
   for (const assignment of assignmentRows.results as any[]) {
     (assignedByTeam.get(assignment.team_id) || (assignedByTeam.set(assignment.team_id, new Set()), assignedByTeam.get(assignment.team_id)!)).add(assignment.member_id);
-    const rooms = roomOccupantsByTeam.get(assignment.team_id) || new Map<string, number>();
-    rooms.set(assignment.room_id, (rooms.get(assignment.room_id) || 0) + 1);
-    roomOccupantsByTeam.set(assignment.team_id, rooms);
   }
   for (const invoice of invoiceRows.results as any[]) (invoicesByTeam.get(invoice.team_id) || (invoicesByTeam.set(invoice.team_id, []), invoicesByTeam.get(invoice.team_id)!)).push(invoice);
   for (const payment of paymentRows.results as any[]) paymentsByInvoice.set(payment.invoice_id, roundMoney((paymentsByInvoice.get(payment.invoice_id) || 0) + Number(payment.amount || 0)));
-  const unitPrice = 325, depositPercentage = 30, singleSupplement = Number(tournament?.single_room_supplement || 0);
+  const unitPrice = 325;
   return (teamRows.results as any[]).map((team) => {
     const members = membersByTeam.get(team.id) || [], assigned = assignedByTeam.get(team.id) || new Set<string>(), unassigned = members.filter((member) => !assigned.has(member.id));
     const memberIssues = members.filter((member) => {
@@ -868,8 +861,6 @@ async function buildOnboardingStatuses(teamIds: string[]) {
     if (!validExpectedDelegation) confirmationIssues.push({});
     if (!members.length) issues.push({});
     if (!hasValue(team.contact_person) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(team.contact_email || "")) || !validExpectedDelegation) issues.push({});
-    const roomOccupants = roomOccupantsByTeam.get(team.id) || new Map<string, number>();
-    const singleRoomCount = [...roomOccupants.values()].filter((occupants) => occupants === 1).length;
     const total = roundMoney(members.length * unitPrice), depositAmount = 1560;
     const invoices = invoicesByTeam.get(team.id) || [], deposit = invoices.find((item) => item.invoice_type === "DEPOSIT"), balance = invoices.find((item) => item.invoice_type === "BALANCE");
     const depositPaid = Number(paymentsByInvoice.get(deposit?.id) || 0), balancePaid = Number(paymentsByInvoice.get(balance?.id) || 0), depositTotal = depositAmount, balanceTotal = roundMoney(Math.max(0, total - depositPaid));
@@ -1336,7 +1327,7 @@ async function sendEmail(
   }
   return true;
 }
-function emailOrigin(req: NextRequest) {
+function emailOrigin() {
   const configured = runtimeEnv.SITE_ORIGIN?.trim();
   // Email links must never depend on the incoming request host. In production,
   // a missing optional override should use the app's canonical domain rather
@@ -1528,7 +1519,7 @@ async function sendAppEmail(
   context: { operation?: string; registrationId?: string } = {},
 ) {
   try {
-    return await sendEmail(to, subject, template(emailOrigin(req)), context);
+    return await sendEmail(to, subject, template(emailOrigin()), context);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     const reason = message === "SITE_ORIGIN is required in production"
@@ -2080,11 +2071,6 @@ function parseJson<T>(value: unknown, fallback: T): T {
   if (Array.isArray(value) || (value && typeof value === "object")) return value as T;
   try { return JSON.parse(String(value || "")) as T; } catch { return fallback; }
 }
-function addDays(date: string, amount: number) {
-  const value = new Date(`${date}T12:00:00Z`);
-  value.setUTCDate(value.getUTCDate() + amount);
-  return value.toISOString().slice(0, 10);
-}
 function timeToMinutes(value: string) {
   const [hours, minutes] = String(value || "00:00").split(":").map(Number);
   return (hours || 0) * 60 + (minutes || 0);
@@ -2123,7 +2109,6 @@ async function resolveBracketProgression(tournamentId: string) {
   const data: any = parseJson(bracket.data, {});
   const standings = { A: await groupStandingsFor(tournamentId, "A"), B: await groupStandingsFor(tournamentId, "B") };
   const games = [...(data.consolation || []), ...(data.championship || []), ...(data.finals || [])];
-  const byKey: Record<string, any> = Object.fromEntries(games.map((game) => [game.key, game]));
   const matches: any[] = (await db().prepare("SELECT * FROM matches WHERE tournament_id=? AND group_id LIKE 'KO:%'").bind(tournamentId).all()).results as any[];
   const matchByKey: Record<string, any> = Object.fromEntries(matches.map((match) => [match.group_id, match]));
   const sources: Record<string, [any, any]> = {
@@ -2163,12 +2148,12 @@ async function resolveBracketProgression(tournamentId: string) {
   }
   await db().prepare("UPDATE brackets SET data=?,updated_at=? WHERE id=?").bind(JSON.stringify(data), now(), bracket.id).run();
 }
-async function mayControlMatch(u: SessionUser | null, matchId: string) {
+async function mayControlMatch(u: SessionUser | null) {
   if (!u) return false;
   return ["ADMIN", "SCOREBOARD"].includes(u.role);
 }
 async function mayViewMatch(u: SessionUser | null, matchId: string) {
-  if (await mayControlMatch(u, matchId)) return true;
+  if (await mayControlMatch(u)) return true;
   // Teams may read the goal/incident timeline of matches they played in
   // (shown on their portal overview).
   if (u?.role === "TEAM") {
@@ -3869,7 +3854,7 @@ export async function POST(
       const matchId = String(body.match_id || ""),
         teamId = String(body.team_id || ""),
         playerId = String(body.player_id || "");
-      if (!(await mayControlMatch(u, matchId)))
+      if (!(await mayControlMatch(u)))
         return out({ error: "Forbidden" }, 403);
       const match: any = await db()
         .prepare("SELECT * FROM matches WHERE id=?")
@@ -3922,7 +3907,7 @@ export async function POST(
     if (path === "match-events") {
       const matchId = String(body.match_id || ""),
         type = String(body.type || "").toUpperCase();
-      if (!(await mayControlMatch(u, matchId))) return out({ error: "Forbidden" }, 403);
+      if (!(await mayControlMatch(u))) return out({ error: "Forbidden" }, 403);
       const locked: any = await db().prepare("SELECT confirmed FROM matches WHERE id=?").bind(matchId).first();
       if (locked?.confirmed) return out({ error: "This match is confirmed and locked" }, 423);
       if (!["CARD", "PENALTY", "NOTE"].includes(type)) return out({ error: "Choose card, penalty or note" }, 422);
@@ -5066,7 +5051,7 @@ export async function DELETE(
       )
       .bind(rid)
       .first();
-    if (!event || !(await mayControlMatch(u, event.match_id)))
+    if (!event || !(await mayControlMatch(u)))
       return out({ error: "Goal not found or forbidden" }, 404);
     const locked: any = await db().prepare("SELECT confirmed FROM matches WHERE id=?").bind(event.match_id).first();
     if (locked?.confirmed) return out({ error: "This match is confirmed and locked" }, 423);
@@ -5088,7 +5073,7 @@ export async function DELETE(
   }
   if (parts[0] === "match-events" && rid) {
     const event: any = await db().prepare("SELECT * FROM match_events WHERE id=?").bind(rid).first();
-    if (!event || !(await mayControlMatch(u, event.match_id))) return out({ error: "Event not found or forbidden" }, 404);
+    if (!event || !(await mayControlMatch(u))) return out({ error: "Event not found or forbidden" }, 404);
     const locked: any = await db().prepare("SELECT confirmed FROM matches WHERE id=?").bind(event.match_id).first();
     if (locked?.confirmed) return out({ error: "This match is confirmed and locked" }, 423);
     await db().prepare("DELETE FROM match_events WHERE id=?").bind(rid).run();
@@ -5136,7 +5121,6 @@ export async function DELETE(
   }
   if (!rid || !resources[table] || !u) return out({ error: "Forbidden" }, 403);
   let memberTeamId: string | null = null;
-  let deletionMember: any = null;
   if (table === "delegation_members") {
     await ensureConsentSchema();
     await ensureTeamPreparationSchema();
@@ -5146,7 +5130,6 @@ export async function DELETE(
       .first<any>();
     if (!member) return out({ error: "Delegation member not found" }, 404);
     memberTeamId = String(member.team_id);
-    deletionMember = member;
     if (u.role === "TEAM" && memberTeamId !== u.teamId)
       return out({ error: "Forbidden" }, 403);
     if (u.role !== "TEAM" && u.role !== "ADMIN")

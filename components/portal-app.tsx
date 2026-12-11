@@ -16,7 +16,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
-  ChevronRight,
   CircleDollarSign,
   CircleAlert,
   ClipboardList,
@@ -36,7 +35,6 @@ import {
   Smile,
   ArrowLeft,
   Reply,
-  Pencil,
   CheckCheck,
   Menu,
   Minus,
@@ -378,25 +376,6 @@ async function uploadFile(file: File, imageOptions?: UploadImageOptions) {
       contentType,
     }),
   });
-}
-async function suggestTeamColor(file: File) {
-  try {
-    const image = await createImageBitmap(file), canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 24;
-    const context = canvas.getContext("2d");
-    if (!context) return null;
-    context.drawImage(image, 0, 0, 24, 24);
-    const pixels = context.getImageData(0, 0, 24, 24).data;
-    let best: { score: number; r: number; g: number; b: number } | null = null;
-    for (let i = 0; i < pixels.length; i += 4) {
-      const [r, g, b, a] = pixels.slice(i, i + 4), spread = Math.max(r, g, b) - Math.min(r, g, b);
-      if (a < 180 || Math.max(r, g, b) > 245 || spread < 18) continue;
-      const score = spread * a;
-      if (!best || score > best.score) best = { score, r, g, b };
-    }
-    image.close();
-    return best ? `#${[best.r, best.g, best.b].map((v) => v.toString(16).padStart(2, "0")).join("")}` : null;
-  } catch { return null; }
 }
 const fmtMoney = (n: unknown) =>
   new Intl.NumberFormat("en-BE", {
@@ -1967,7 +1946,6 @@ function TeamReview({
   const review = useData<Row>("/team-review", refresh),
     data = review.data || {},
     team = data.team || {},
-    pricing = data.pricing || {},
     [checked, setChecked] = useState(false),
     [busy, setBusy] = useState(false);
   async function submit() {
@@ -2515,210 +2493,6 @@ function OperationsHub({
         ))}
       </section>
     </div>
-  );
-}
-
-function Tournament({ refresh }: { refresh: number }) {
-  const standings = useData("/standings", refresh),
-    groups = useData("/groups", refresh),
-    brackets = useData("/brackets", refresh),
-    matches = useData("/matches", refresh, true),
-    [scheduleBusy, setScheduleBusy] = useState(false),
-    [scheduleDates, setScheduleDates] = useState<string[]>([]),
-    [scheduleDateInput, setScheduleDateInput] = useState(""),
-    [gameMinutes, setGameMinutes] = useState("40"),
-    [pauseMinutes, setPauseMinutes] = useState("10"),
-    [scheduleStart, setScheduleStart] = useState("09:00"),
-    [scheduleEnd, setScheduleEnd] = useState("18:00");
-  const autoBracketStarted = useRef(false);
-  useEffect(() => {
-    const groupMatches = matches.data.filter((match: Row) =>
-      ["A", "B", "group-A", "group-B"].includes(String(match.group_id)),
-    );
-    if (
-      autoBracketStarted.current ||
-      groupMatches.length < 12 ||
-      !groupMatches.every(
-        (match: Row) => match.status === "finished" && match.confirmed,
-      )
-    )
-      return;
-    if (brackets.data[0]?.ready) return;
-    autoBracketStarted.current = true;
-    api("/knockout/generate", {
-      method: "POST",
-      body: JSON.stringify({ mode: "groups" }),
-    })
-      .then(() => brackets.load())
-      .catch(() => {
-        autoBracketStarted.current = false;
-      });
-  }, [matches.data, brackets.data]);
-  // Match creation, group assignment, scheduling and brackets live in Matches.
-  // Keep Tournament focused on public tournament configuration and standings.
-  return (
-    <Tabs className="tournament-tabs" defaultValue="standings">
-      <TabsList>
-        <TabsTrigger value="standings">Standings</TabsTrigger>
-      </TabsList>
-      <TabsContent value="standings">
-        <StandingsTable rows={standings.data} />
-      </TabsContent>
-    </Tabs>
-  );
-  async function generateSchedule() {
-    setScheduleBusy(true);
-    try {
-      const result = await api("/groups/generate-schedule", {
-        method: "POST",
-        body: JSON.stringify({
-          dates: scheduleDates,
-          game_minutes: Number(gameMinutes),
-          pause_minutes: Number(pauseMinutes),
-          start_time: scheduleStart,
-          end_time: scheduleEnd,
-        }),
-      });
-      toast.success(`${result.created || 0} group matches generated`);
-    } catch (e: unknown) {
-      toast.error(errorMessage(e));
-    } finally {
-      setScheduleBusy(false);
-    }
-  }
-  async function generate() {
-    try {
-      await api("/knockout/generate", {
-        method: "POST",
-        body: JSON.stringify({ mode: "groups" }),
-      });
-      toast.success("Championship and consolation brackets generated");
-      brackets.load();
-    } catch (e: unknown) {
-      toast.error(errorMessage(e));
-    }
-  }
-  return (
-    <Tabs className="tournament-tabs" defaultValue="standings">
-      <TabsList>
-        <TabsTrigger value="standings">Standings</TabsTrigger>
-        <TabsTrigger value="groups">Groups</TabsTrigger>
-      </TabsList>
-      <TabsContent value="standings">
-        <StandingsTable rows={standings.data} />
-      </TabsContent>
-      <TabsContent value="groups">
-        <GroupBuilder refresh={refresh} />
-        <section className="panel schedule-generator">
-          <div className="panelhead">
-            <div>
-              <h3>Automatic group schedule</h3>
-              <small>
-                Creates missing round-robin matches and spaces rounds for team
-                rest.
-              </small>
-            </div>
-            <button
-              className="btn primary"
-              onClick={generateSchedule}
-              disabled={scheduleBusy}
-            >
-              {scheduleBusy ? "Generating…" : "Generate schedule"}
-            </button>
-          </div>
-          <div className="schedule-options">
-            <label>
-              <span>Dates</span>
-              <input
-                type="date"
-                value={scheduleDateInput}
-                onClick={(event) => {
-                  event.currentTarget.showPicker?.();
-                }}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setScheduleDateInput(value);
-                  if (value && !scheduleDates.includes(value))
-                    setScheduleDates((dates) => [...dates, value].sort());
-                }}
-              />
-              <div className="selected-dates">
-                {scheduleDates.map((date) => (
-                  <button
-                    type="button"
-                    key={date}
-                    onClick={() =>
-                      setScheduleDates((dates) =>
-                        dates.filter((item) => item !== date),
-                      )
-                    }
-                  >
-                    {fmtDate(date)} ×
-                  </button>
-                ))}
-              </div>
-              <small>Add each tournament date with the calendar.</small>
-            </label>
-            <label>
-              <span>Game length</span>
-              <input
-                type="number"
-                min="1"
-                value={gameMinutes}
-                onChange={(event) => setGameMinutes(event.target.value)}
-              />
-              <small>Minutes per match</small>
-            </label>
-            <label>
-              <span>Pause / break</span>
-              <input
-                type="number"
-                min="0"
-                value={pauseMinutes}
-                onChange={(event) => setPauseMinutes(event.target.value)}
-              />
-              <small>Minutes between starts</small>
-            </label>
-            <label>
-              <span>Playing window</span>
-              <div className="schedule-time-range">
-                <input
-                  type="time"
-                  value={scheduleStart}
-                  onChange={(event) => setScheduleStart(event.target.value)}
-                />
-                <input
-                  type="time"
-                  value={scheduleEnd}
-                  onChange={(event) => setScheduleEnd(event.target.value)}
-                />
-              </div>
-              <small>Start and end time</small>
-            </label>
-          </div>
-        </section>
-        <div className="dashgrid">
-          {groups.data.map((g) => (
-            <section className="panel" key={g.id}>
-              <div className="panelhead">
-                <div>
-                  <h3>Group {g.name}</h3>
-                  <small>
-                    {(g.team_ids || []).length} teams · round-robin format
-                  </small>
-                </div>
-              </div>
-              {(g.team_ids || []).map((id: string, i: number) => (
-                <div className="grouprow" key={id}>
-                  <b>{i + 1}</b>
-                  <span>{id}</span>
-                </div>
-              ))}
-            </section>
-          ))}
-        </div>
-      </TabsContent>
-    </Tabs>
   );
 }
 function PracticalPhotoSetting({
@@ -3579,179 +3353,6 @@ function StandingsAdmin({ refresh }: { refresh: number }) {
     </section>
   );
 }
-
-function BracketView({
-  data,
-  bracketId,
-  matches = [],
-}: {
-  data: any;
-  bracketId?: string;
-  matches?: Row[];
-}) {
-  const intermediate = data.consolation || [],
-    semifinals = data.championship || [],
-    finals = data.finals?.length
-      ? data.finals
-      : [
-          {
-            key: "KO:7th",
-            title: "7th / 8th place final",
-            a: "Loser 5A",
-            b: "Loser 5B",
-          },
-          {
-            key: "KO:5th",
-            title: "5th / 6th place final",
-            a: "Winner 5A",
-            b: "Winner 5B",
-          },
-          {
-            key: "KO:3rd",
-            title: "3rd / 4th place final",
-            a: "Loser SF1",
-            b: "Loser SF2",
-          },
-          {
-            key: "KO:final",
-            title: "Grand final · 1st / 2nd place",
-            a: "Winner SF1",
-            b: "Winner SF2",
-          },
-        ];
-  // Breaks are managed exclusively by Matches → Schedule. Keeping a second
-  // bracket-local break list caused refreshes to restore stale positions.
-  const breaks: any[] = [];
-  const setBreaks = (_value: unknown) => {};
-  const games = [
-    {
-      time: "09:00",
-      game: intermediate[0],
-      label: "Intermediate Round",
-      tone: "intermediate",
-    },
-    {
-      time: "10:00",
-      game: intermediate[1],
-      label: "Intermediate Round",
-      tone: "intermediate",
-    },
-    { time: "11:00", game: semifinals[0], label: "Semifinal", tone: "semi" },
-    { time: "12:00", game: semifinals[1], label: "Semifinal", tone: "semi" },
-    {
-      time: "13:00",
-      game: finals.find((g: any) => g.key === "KO:7th"),
-      label: "7th & 8th place",
-      tone: "place",
-    },
-    {
-      time: "14:00",
-      game: finals.find((g: any) => g.key === "KO:5th"),
-      label: "5th & 6th place",
-      tone: "place",
-    },
-    {
-      time: "15:00",
-      game: finals.find((g: any) => g.key === "KO:3rd"),
-      label: "3rd & 4th place",
-      tone: "place",
-    },
-    {
-      time: "16:30",
-      game: finals.find((g: any) => g.key === "KO:final"),
-      label: "1st & 2nd place",
-      tone: "final",
-    },
-  ];
-  const [order, setOrder] = useState([
-    ...games.map((g) => g.game?.key || `slot-${g.time}`),
-    ...breaks.map((b) => b.id),
-  ]);
-  const [dragged, setDragged] = useState<string | null>(null);
-  const orderedItems = order
-    .map(
-      (key) =>
-        games.find((g) => (g.game?.key || `slot-${g.time}`) === key) ||
-        breaks.find((b) => b.id === key),
-    )
-    .filter(Boolean) as any[];
-  async function move(key: string) {
-    const from = order.indexOf(dragged || ""),
-      to = order.indexOf(key);
-    if (from < 0 || to < 0 || from === to) return;
-    const next = [...order],
-      [item] = next.splice(from, 1);
-    next.splice(to, 0, item);
-    setOrder(next);
-    setDragged(null);
-    try {
-      const slots = [
-        "09:00",
-        "10:00",
-        "11:00",
-        "12:00",
-        "13:00",
-        "14:00",
-        "15:00",
-        "16:30",
-      ];
-      await Promise.all(
-        next.map((gameKey, index) => {
-          const match = matches.find((m) => m.group_id === gameKey);
-          return match
-            ? api(`/matches/${match.id}`, {
-                method: "PUT",
-                body: JSON.stringify({ start_time: slots[index] }),
-              })
-            : Promise.resolve();
-        }),
-      );
-      toast.success("Bracket order saved");
-    } catch (error: unknown) {
-      toast.error(errorMessage(error));
-    }
-  }
-  async function saveBreaks(_next: unknown[]) {
-    /* breaks belong to the unified schedule */
-  }
-  return (
-    <div className="visual-brackets admin-bracket-timeline">
-      <div className={`bracket-readiness ${data.ready ? "ready" : "waiting"}`}>
-        <b>
-          {data.ready
-            ? "Final group positions assigned"
-            : "Waiting for confirmed group results"}
-        </b>
-        <span>{data.message}</span>
-      </div>
-      <section className="admin-bracket-list">
-        <div className="bracket-board-help">
-          Drag knockout matches in Matches → Schedule. Times shown here come
-          from the saved match schedule.
-        </div>
-        {orderedItems.map((item: any, i: number) => {
-          const key = item.game?.key || item.id;
-          const savedMatch = item.game
-            ? matches.find((m) => m.group_id === item.game.key)
-            : null;
-          const time = savedMatch?.start_time || item.time || "TBD";
-          return item.game ? (
-            <article key={key}>
-              <time>{time}</time>
-              <div>
-                <strong>
-                  {item.game.a || "Empty spot 1"} <i>–</i>{" "}
-                  {item.game.b || "Empty spot 2"}
-                </strong>
-                <small className={item.tone}>{item.label}</small>
-              </div>
-            </article>
-          ) : null;
-        })}
-      </section>
-    </div>
-  );
-}
 function StandingsTable({ rows }: { rows: Row[] }) {
   const groups = ["A", "B"];
   const Table = ({ group }: { group: string }) => (
@@ -3813,293 +3414,6 @@ function StandingsTable({ rows }: { rows: Row[] }) {
         <Table key={group} group={group} />
       ))}
     </div>
-  );
-}
-
-function LegacyMatchesAdmin({
-  refresh,
-  showWorkspace = true,
-}: {
-  refresh: number;
-  showWorkspace?: boolean;
-}) {
-  const matches = useData("/matches", refresh, true),
-    teams = useData("/teams", refresh),
-    refs = useData("/referees", refresh),
-    [editing, setEditing] = useState<Row | null | undefined>(undefined),
-    [q, setQ] = useState(""),
-    [status, setStatus] = useState("all");
-  const filtered = matches.data
-    .filter(
-      (m) =>
-        (status === "all" || m.status === status) &&
-        `${teamName(teams.data, m.home_team_id)} ${teamName(teams.data, m.away_team_id)} ${m.court}`
-          .toLowerCase()
-          .includes(q.toLowerCase()),
-    )
-    .sort((a, b) =>
-      a.status === "live" ? -1 : b.status === "live" ? 1 : sortMatches(a, b),
-    );
-  const scheduleWarnings = useMemo(() => {
-    const warnings: string[] = [];
-    matches.data.forEach((match: Row, index: number) => {
-      matches.data.slice(index + 1).forEach((other: Row) => {
-        if (
-          !match.start_time ||
-          match.start_time !== other.start_time ||
-          (match.match_date || "") !== (other.match_date || "")
-        )
-          return;
-        if (match.court && match.court === other.court)
-          warnings.push(`${match.start_time}: ${match.court} is double-booked`);
-        const teamsA = [match.home_team_id, match.away_team_id];
-        if (
-          teamsA.some((id) =>
-            [other.home_team_id, other.away_team_id].includes(id),
-          )
-        )
-          warnings.push(`${match.start_time}: a team is scheduled twice`);
-        if (
-          (match.referee_ids || []).some((id: string) =>
-            (other.referee_ids || []).includes(id),
-          )
-        )
-          warnings.push(`${match.start_time}: a referee is scheduled twice`);
-      });
-    });
-    return [...new Set(warnings)];
-  }, [matches.data]);
-  async function save(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const b: any = Object.fromEntries(new FormData(e.currentTarget));
-    b.referee_ids = [b.referee_1, b.referee_2].filter(Boolean);
-    delete b.referee_1;
-    delete b.referee_2;
-    if (!editing?.id) {
-      b.home_score = 0;
-      b.away_score = 0;
-    }
-    if (b.referee_ids.length !== 2 || new Set(b.referee_ids).size !== 2)
-      return toast.error("Choose two different referees");
-    try {
-      editing?.id
-        ? await api(`/matches/${editing.id}`, {
-            method: "PUT",
-            body: JSON.stringify({ ...b, version: editing.version }),
-          })
-        : await api("/matches", {
-            method: "POST",
-            body: JSON.stringify(b),
-          });
-      toast.success("Match saved");
-      setEditing(undefined);
-      await matches.load();
-    } catch (e: unknown) {
-      toast.error(errorMessage(e));
-    }
-  }
-  const [view, setView] = useState<"schedule" | "bracket">("schedule");
-  return (
-    <>
-      {showWorkspace && (
-        <>
-          <div className="match-workspace-tabs">
-            <button
-              className={view === "schedule" ? "active" : ""}
-              onClick={() => setView("schedule")}
-            >
-              Schedule
-            </button>
-            <button
-              className={view === "bracket" ? "active" : ""}
-              onClick={() => setView("bracket")}
-            >
-              Bracket Builder
-            </button>
-          </div>
-          {view === "schedule" ? (
-            <ScheduleWorkspace refresh={refresh} onMatchesChanged={matches.load} />
-          ) : (
-            <BracketBuilder refresh={refresh} />
-          )}
-        </>
-      )}
-      <section className="panel">
-        <div className="panelhead">
-          <h3>All matches</h3>
-          <button className="btn primary" onClick={() => setEditing(null)}>
-            <Plus /> Add match
-          </button>
-        </div>
-        <div className="filters">
-          <Search />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search team or court"
-          />
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="all">All statuses</option>
-            <option value="scheduled">Scheduled</option>
-            <option value="live">Live</option>
-            <option value="finished">Finished</option>
-          </select>
-        </div>
-        <div
-          className={`schedule-health ${scheduleWarnings.length ? "warning" : "ok"}`}
-        >
-          <b>
-            {scheduleWarnings.length
-              ? `${scheduleWarnings.length} schedule conflict${scheduleWarnings.length === 1 ? "" : "s"}`
-              : "Schedule checked — no conflicts"}
-          </b>
-          {scheduleWarnings.slice(0, 5).map((warning) => (
-            <small key={warning}>{warning}</small>
-          ))}
-        </div>
-        {filtered.map((m) => (
-          <MatchCard
-            key={m.id}
-            match={m}
-            teams={teams.data}
-            editable
-            onChanged={matches.load}
-            onEdit={() => setEditing(m)}
-            onDelete={async () => {
-              await api(`/matches/${m.id}`, { method: "DELETE" });
-              toast.success("Match deleted");
-              matches.load();
-            }}
-          />
-        ))}
-        <Modal
-          title={editing?.id ? "Edit match" : "Add match"}
-          open={editing !== undefined}
-          onOpenChange={(v) => !v && setEditing(undefined)}
-        >
-          <form
-            key={editing?.id || "new-match"}
-            className="portal-form"
-            onSubmit={save}
-          >
-            <Field
-              label="Home team"
-              name="home_team_id"
-              children={
-                <select
-                  name="home_team_id"
-                  defaultValue={editing?.home_team_id}
-                  required
-                >
-                  <option value="">Choose team</option>
-                  {teams.data.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              }
-            />
-            <Field
-              label="Away team"
-              name="away_team_id"
-              children={
-                <select
-                  name="away_team_id"
-                  defaultValue={editing?.away_team_id}
-                  required
-                >
-                  <option value="">Choose team</option>
-                  {teams.data.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              }
-            />
-            <Field
-              label="Status"
-              name="status"
-              children={
-                <select
-                  name="status"
-                  defaultValue={editing?.status || "scheduled"}
-                >
-                  <option value="scheduled">Scheduled</option>
-                  <option value="live">Live</option>
-                  <option value="finished">Finished</option>
-                </select>
-              }
-            />
-            <Field
-              label="Group"
-              name="group_id"
-              defaultValue={editing?.group_id || "A"}
-            />
-            <Field
-              label="Court"
-              name="court"
-              defaultValue={editing?.court || "Court 1"}
-              required
-            />
-            <Field
-              label="Match date"
-              name="match_date"
-              type="date"
-              defaultValue={editing?.match_date}
-              required
-            />
-            <Field
-              label="Start time"
-              name="start_time"
-              type="time"
-              defaultValue={editing?.start_time}
-            />
-            <Field
-              label="Referee 1"
-              name="referee_1"
-              children={
-                <select
-                  name="referee_1"
-                  defaultValue={editing?.referee_ids?.[0]}
-                  required
-                >
-                  <option value="">Choose referee</option>
-                  {refs.data.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              }
-            />
-            <Field
-              label="Referee 2"
-              name="referee_2"
-              children={
-                <select
-                  name="referee_2"
-                  defaultValue={editing?.referee_ids?.[1]}
-                  required
-                >
-                  <option value="">Choose referee</option>
-                  {refs.data.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              }
-            />
-            <p className="portal-field wide score-note">
-              Scores are changed by recording goals and selecting the scorer.
-            </p>
-            <FormButtons busy={false} onCancel={() => setEditing(undefined)} />
-          </form>
-        </Modal>
-      </section>
-    </>
   );
 }
 const teamName = (teams: Row[], id: string) =>
@@ -4778,7 +4092,6 @@ function Delegation({
 }) {
   const members = useData("/delegation", refresh),
     teams = useData("/teams", refresh),
-    finance = useData<Row>("/finance", refresh),
     [editing, setEditing] = useState<Row | null | undefined>(undefined),
     [viewing, setViewing] = useState<Row | null>(null),
     [team, setTeam] = useState("all"),
@@ -4831,12 +4144,7 @@ function Delegation({
         m.member_type !== "REFEREE",
     ),
     players = shown.filter((m) => m.role === "PLAYER");
-  const depositInvoices = finance.data?.invoices?.filter(
-      (invoice: Row) =>
-        invoice.invoice_type === "DEPOSIT" && invoice.status !== "cancelled",
-    ) || [],
-    recordedPayments = finance.data?.payments || [],
-    selectedTeamId = admin ? (team === "all" ? "" : team) : String(teams.data[0]?.id || ""),
+  const selectedTeamId = admin ? (team === "all" ? "" : team) : String(teams.data[0]?.id || ""),
     selectedTeam = teams.data.find((item: Row) => String(item.id) === selectedTeamId),
     delegationStatus = String(selectedTeam?.delegation_status || "Draft"),
     currentTeamLocked = !admin && (delegationStatus !== "Draft" || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-02-15" && !Number(selectedTeam?.delegation_exception_open || 0)),
@@ -7287,20 +6595,6 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
     ].join("-");
   }
 
-  const settings = finance.data?.settings || {},
-    depositPercentage = Number(settings.deposit_percentage || 30),
-    balancePercentage = 100 - depositPercentage,
-    unpaidDepositCount = invoices.filter(
-      (invoice: Row) =>
-        invoice.invoice_type === "DEPOSIT" &&
-        !["paid", "cancelled"].includes(invoice.status),
-    ).length,
-    unpaidBalanceCount = invoices.filter(
-      (invoice: Row) =>
-        invoice.invoice_type === "BALANCE" &&
-        !["paid", "cancelled"].includes(invoice.status),
-    ).length;
-
   return (
     <section className="admin-finance-simple">
       <div className="admin-finance-header">
@@ -8056,7 +7350,6 @@ function TeamPaymentsSimple({
     delegationConfirmed = approval.delegation?.status === "Confirmed",
     balanceComplete = depositComplete && delegationConfirmed && (balanceAmount === 0 || balancePaid + creditAvailable >= balanceAmount),
     accountComplete = totalPaid >= totalAmount,
-    outstandingTotal = Math.max(0, totalAmount - totalPaid),
     creditBalance = Math.max(0, totalPaid - totalAmount, depositPaid - participationTotal),
     paymentOverpayment = Math.max(0, depositPaid - participationTotal);
   const paymentOutstanding = Math.max(0, Math.max(totalAmount, depositAmount) - totalPaid);
@@ -8127,7 +7420,6 @@ function TeamPaymentsSimple({
       </>
     );
   };
-  const delegationStatus = String(approval.delegation?.status || "Draft");
   return (
     <section className="team-payments-simple">
       <div className="team-payment-hero">
@@ -8341,232 +7633,6 @@ function TeamPaymentsSimple({
         </>
       )}
     </section>
-  );
-}
-function Payments({ refresh }: { refresh: number }) {
-  const payments = useData("/payments", refresh),
-    teams = useData("/teams", refresh),
-    [editing, setEditing] = useState<Row | null | undefined>(undefined);
-  const total = payments.data.reduce((a, p) => a + Number(p.amount), 0),
-    paid = payments.data
-      .filter((p) => p.status === "paid")
-      .reduce((a, p) => a + Number(p.amount), 0),
-    overdue = payments.data
-      .filter(
-        (p) =>
-          p.status !== "paid" &&
-          p.due_date &&
-          new Date(p.due_date) < new Date(),
-      )
-      .reduce((a, p) => a + Number(p.amount), 0),
-    teamFinance = teams.data.map((team: Row) => {
-      const rows = payments.data.filter((p: Row) => p.team_id === team.id),
-        billed = rows.reduce(
-          (sum: number, p: Row) => sum + Number(p.amount || 0),
-          0,
-        ),
-        settled = rows
-          .filter((p: Row) => p.status === "paid")
-          .reduce((sum: number, p: Row) => sum + Number(p.amount || 0), 0);
-      return { team, billed, settled, open: billed - settled };
-    });
-  function exportPayments() {
-    const cells = (value: unknown) =>
-        `"${String(value ?? "").replaceAll('"', '""')}"`,
-      csv = [
-        ["Team", "Description", "Amount", "Status", "Due date"],
-        ...payments.data.map((p: Row) => [
-          teamName(teams.data, p.team_id),
-          p.description,
-          p.amount,
-          p.status,
-          p.due_date,
-        ]),
-      ]
-        .map((row) => row.map(cells).join(","))
-        .join("\n"),
-      url = URL.createObjectURL(
-        new Blob([csv], { type: "text/csv;charset=utf-8" }),
-      ),
-      link = document.createElement("a");
-    link.href = url;
-    link.download = "pcf-battle-payments.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-  async function save(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const b: any = Object.fromEntries(new FormData(e.currentTarget));
-    b.amount = Number(b.amount);
-    try {
-      editing?.id
-        ? await api(`/payments/${editing.id}`, {
-            method: "PUT",
-            body: JSON.stringify(b),
-          })
-        : await api("/payments", { method: "POST", body: JSON.stringify(b) });
-      toast.success("Payment saved");
-      setEditing(undefined);
-      payments.load();
-    } catch (e: unknown) {
-      toast.error(errorMessage(e));
-    }
-  }
-  return (
-    <>
-      <div className="cards cost">
-        <article>
-          <small>Total invoiced</small>
-          <b>{fmtMoney(total)}</b>
-        </article>
-        <article>
-          <small>Paid</small>
-          <b>{fmtMoney(paid)}</b>
-        </article>
-        <article>
-          <small>Outstanding</small>
-          <b>{fmtMoney(total - paid)}</b>
-        </article>
-        <article>
-          <small>Past due</small>
-          <b>{fmtMoney(overdue)}</b>
-        </article>
-      </div>
-      <section className="panel finance-overview">
-        <div className="panelhead">
-          <div>
-            <h3>Team balances</h3>
-            <small>Registration and accommodation charges combined</small>
-          </div>
-        </div>
-        <div className="finance-team-grid">
-          {teamFinance.map(({ team, billed, settled, open }: any) => (
-            <article key={team.id}>
-              <TeamMark team={team} />
-              <span>
-                <b>{team.name}</b>
-                <small>
-                  {fmtMoney(settled)} of {fmtMoney(billed)} paid
-                </small>
-                <i>
-                  <em
-                    style={{
-                      width: `${billed ? Math.min(100, (settled / billed) * 100) : 0}%`,
-                    }}
-                  />
-                </i>
-              </span>
-              <strong>{fmtMoney(open)}</strong>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section className="panel">
-        <div className="panelhead">
-          <h3>Payment tracker</h3>
-          <div className="row-actions">
-            <button className="btn" onClick={exportPayments}>
-              <Download /> Export
-            </button>
-            <button className="btn primary" onClick={() => setEditing(null)}>
-              <Plus /> Add payment
-            </button>
-          </div>
-        </div>
-        <div className="portal-table">
-          {payments.data.map((p) => (
-            <div className="portal-row payment-row" key={p.id}>
-              <span>
-                <b>{teamName(teams.data, p.team_id)}</b>
-                <small>{p.description}</small>
-              </span>
-              <b>{fmtMoney(p.amount)}</b>
-              <Badge>{p.status}</Badge>
-              <span>{fmtDate(p.due_date)}</span>
-              <div className="row-actions">
-                {p.status !== "paid" && (
-                  <button
-                    onClick={async () => {
-                      await api(`/payments/${p.id}/remind`, { method: "POST" });
-                      toast.success("Reminder recorded");
-                    }}
-                  >
-                    Remind
-                  </button>
-                )}
-                <button onClick={() => setEditing(p)}>Edit</button>
-                <Confirm
-                  title="Delete payment"
-                  text="Delete this payment record?"
-                  onConfirm={async () => {
-                    await api(`/payments/${p.id}`, { method: "DELETE" });
-                    payments.load();
-                  }}
-                >
-                  <button className="danger-link">Delete</button>
-                </Confirm>
-              </div>
-            </div>
-          ))}
-        </div>
-        <Modal
-          title={editing?.id ? "Edit payment" : "Add payment"}
-          open={editing !== undefined}
-          onOpenChange={(v) => !v && setEditing(undefined)}
-        >
-          <form className="portal-form" onSubmit={save}>
-            <Field
-              label="Team"
-              name="team_id"
-              children={
-                <select name="team_id" defaultValue={editing?.team_id} required>
-                  <option value="">Choose team</option>
-                  {teams.data.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              }
-            />
-            <Field
-              label="Amount"
-              name="amount"
-              type="number"
-              defaultValue={editing?.amount || 800}
-              required
-            />
-            <Field
-              label="Description"
-              name="description"
-              defaultValue={editing?.description || "Tournament registration"}
-              required
-            />
-            <Field
-              label="Status"
-              name="status"
-              children={
-                <select
-                  name="status"
-                  defaultValue={editing?.status || "pending"}
-                >
-                  <option value="pending">Pending</option>
-                  <option value="paid">Paid</option>
-                  <option value="overdue">Overdue</option>
-                </select>
-              }
-            />
-            <Field
-              label="Due date"
-              name="due_date"
-              type="date"
-              defaultValue={editing?.due_date}
-            />
-            <FormButtons busy={false} onCancel={() => setEditing(undefined)} />
-          </form>
-        </Modal>
-      </section>
-    </>
   );
 }
 
@@ -9646,11 +8712,6 @@ function ChatPanel({ refresh }: { refresh: number }) {
   </section>;
 }
 
-const contactCardArt = {
-  phone: "https://3iyfxkvvovaczedh.public.blob.vercel-storage.com/ChatGPT%20Image%20Sep%2026%2C%202026%2C%2005_47_49%20PM.png",
-  whatsapp: "https://3iyfxkvvovaczedh.public.blob.vercel-storage.com/ChatGPT%20Image%20Sep%2026%2C%202026%2C%2005_46_59%20PM.png",
-} as const;;
-
 function ContactsPanel({
   refresh,
   admin = false,
@@ -10221,7 +9282,6 @@ function TeamInfoV2({
   accountEmail: string;
 }) {
   const teams = useData("/teams", refresh),
-    finance = useData<Row>("/finance", refresh),
     team = teams.data[0],
     [busy, setBusy] = useState(false),
     [teamStep, setTeamStep] = useState(1),
@@ -10235,8 +9295,6 @@ function TeamInfoV2({
     [wizardRevision, setWizardRevision] = useState(0),
     [teamInfoDirty, setTeamInfoDirty] = useState(false);
   const [reviewData, setReviewData] = useState<Record<string, string>>({});
-  const depositInvoice = (finance.data?.invoices || []).find((invoice: Row) => invoice.team_id === team?.id && invoice.invoice_type === "DEPOSIT" && invoice.status !== "cancelled");
-  const depositPaid = depositInvoice ? (finance.data?.payments || []).filter((payment: Row) => payment.invoice_id === depositInvoice.id).reduce((sum: number, payment: Row) => sum + Number(payment.amount || 0), 0) : 0;
   const delegationLocked = String(team?.delegation_status || "Draft") !== "Draft" || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-02-15";
   const hasEmergencyContact = Boolean(String(team?.emergency_contact_name || "").trim() && String(team?.emergency_contact_phone || "").trim());
   const wizardFormRef = useRef<HTMLFormElement>(null);

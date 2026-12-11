@@ -68,19 +68,6 @@ export default function BracketBuilder({ refresh }: { refresh: number }) {
     } catch (error: unknown) { setStatus(errorMessage(error, "Could not save match")); }
   }
   const data: BracketData = bracket?.data || {};
-  const qualification = (
-    data.qualification || [
-      "1st Group A",
-      "2nd Group A",
-      "3rd Group A",
-      "4th Group A",
-      "1st Group B",
-      "2nd Group B",
-      "3rd Group B",
-      "4th Group B",
-    ]
-  ).map((label: string) => ({ label, source: label }));
-  const groupTeams = (group: string) => teams.filter((item) => String(item.group_id || "").toUpperCase().replace("GROUP-", "") === group);
   const allBracketGames = [...(data.championship || []), ...(data.consolation || []), ...(data.finals || [])];
   const savedGame = (key: string, fallback: BracketGame) => allBracketGames.find((game) => game.key === key) || fallback;
   const championshipData = [savedGame("KO:sf1", { key: "KO:sf1", a: "1st Group A", b: "2nd Group B" }), savedGame("KO:sf2", { key: "KO:sf2", a: "1st Group B", b: "2nd Group A" })];
@@ -88,18 +75,6 @@ export default function BracketBuilder({ refresh }: { refresh: number }) {
   const consolationData = [savedGame("KO:5a", { key: "KO:5a", a: "3rd Group A", b: "4th Group B" }), savedGame("KO:5b", { key: "KO:5b", a: "3rd Group B", b: "4th Group A" })];
   const championship = [...championshipData.map((g, i) => ({ key: g.key, label: `Semi-final ${i + 1} · P1–P4`, source: `${sourceText(g.a)} · ${sourceText(g.b)}` })), ...finalsData.filter((g) => g.key === "KO:final").map((g) => ({ key: g.key, label: "Final · P1–P2", source: `${sourceText(g.a)} · ${sourceText(g.b)}` })), ...finalsData.filter((g) => g.key === "KO:3rd").map((g) => ({ key: g.key, label: "Small final · P3–P4", source: `${sourceText(g.a)} · ${sourceText(g.b)}` }))];
   const placements = [...consolationData.map((g, i) => ({ key: g.key, label: `Intermediate ${i + 1} · P5–P8`, source: `${sourceText(g.a)} · ${sourceText(g.b)}` })), ...finalsData.filter((g) => ["KO:7th", "KO:5th"].includes(g.key)).map((g) => ({ key: g.key, label: g.key === "KO:7th" ? "Placement · P7–P8" : "Placement · P5–P6", source: `${sourceText(g.a)} · ${sourceText(g.b)}` }))];
-  const columns = [
-    {
-      title: "Group phase",
-      tone: "qualification",
-      items: qualification,
-    },
-    {
-      title: "Play Offs and Finals",
-      tone: "final",
-      items: [...championship, ...placements],
-    },
-  ];
   const renderCard = (item: { key: string; label: string; source: string }, tone: string) => {
     const match = item.key ? matchByKey[item.key] : null;
     return <article className={`bracket-builder-card ${tone}`} key={item.key || item.label}>

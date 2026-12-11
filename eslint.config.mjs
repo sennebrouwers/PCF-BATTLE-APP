@@ -48,14 +48,12 @@ const eslintConfig = defineConfig([
       // configurable portal payloads. Keep typed UI components strict while
       // migrating these legacy records to shared schemas.
       "@typescript-eslint/no-explicit-any": "off",
-      "@typescript-eslint/no-unused-vars": "off",
       "@typescript-eslint/no-unused-expressions": "off",
     },
   },
   {
     files: ["components/bracket-builder.tsx", "components/schedule-workspace.tsx"],
     rules: {
-      "@typescript-eslint/no-unused-vars": "off",
       "@typescript-eslint/no-unused-expressions": "off",
     },
   },
