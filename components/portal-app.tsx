@@ -9548,6 +9548,7 @@ function TeamInfoV2({
                       setTeamInfoDirty(true);
                     }}
                   >
+                    <Trash2 aria-hidden="true" />
                     {removeLogo ? "Logo will be removed" : "Remove logo"}
                   </button>
                 </div>
@@ -9681,7 +9682,7 @@ function TeamInfoV2({
             <div hidden={teamStep !== 1} className="team-identity-step">
               <Field label="Team logo" name="logo_file" type="file" required={!team.logo || removeLogo} children={<div className="file-picker-control"><input ref={logoInputRef} name="logo_file" type="file" accept="image/*" required={!team.logo || removeLogo} onChange={(event) => { setLogoSelected(Boolean(event.target.files?.length)); setRemoveLogo(false); }} />{logoSelected && <button className="btn small icon-only" type="button" title="Clear selected logo file" aria-label="Clear selected logo file" onClick={() => { if (logoInputRef.current) logoInputRef.current.value = ""; setLogoSelected(false); }}><Trash2 /></button>}</div>} />
               <p className="wizard-help">Maximum upload size: 10 MB. Recommended file: PNG with a transparent background.</p>
-              {(team.logo || removeLogo) && <div className="team-media-control"><img className="logo-preview" src={team.logo || undefined} alt={team.logo ? "Current team logo" : ""} />{team.logo && <button className="btn danger small" type="button" onClick={() => setRemoveLogo(true)}>{removeLogo ? "Logo will be removed" : "Remove team logo"}</button>}</div>}
+              {(team.logo || removeLogo) && <div className="team-media-control"><img className="logo-preview" src={team.logo || undefined} alt={team.logo ? "Current team logo" : ""} />{team.logo && <button className="btn danger small" type="button" onClick={() => setRemoveLogo(true)}><Trash2 aria-hidden="true" />{removeLogo ? "Logo will be removed" : "Remove team logo"}</button>}</div>}
             </div>
             <div hidden={teamStep !== 2} className="team-contact-details-step">
               <Field label="Contact full name" name="contact_person" defaultValue={team.contact_person} required />
