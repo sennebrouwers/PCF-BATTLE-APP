@@ -2353,7 +2353,9 @@ function OperationsHub({
   }
   async function downloadBackup() {
     try {
-      const backup = await api("/admin/backup"),
+      const password = window.prompt("Confirm your administrator password to download a backup");
+      if (!password) return;
+      const backup = await api("/admin/backup", { method: "POST", body: JSON.stringify({ password }) }),
         url = URL.createObjectURL(
           new Blob([JSON.stringify(backup, null, 2)], {
             type: "application/json",
@@ -5740,6 +5742,14 @@ function Finance({
       teamReview.team?.review_status ||
       teamReview.review_status ||
       "information_incomplete";
+  useEffect(() => {
+    if (admin) return;
+    let active = true;
+    api("/finance/ensure-deposit", { method: "POST" })
+      .then(() => active ? finance.load() : undefined)
+      .catch((error: unknown) => { if (active) toast.error(errorMessage(error)); });
+    return () => { active = false; };
+  }, [admin, finance.load]);
   const legacyUnpaid = costs.filter((cost: Row) => cost.status !== "paid"),
     legacyOutstanding = legacyUnpaid.reduce(
       (sum: number, cost: Row) => sum + Number(cost.amount || 0),

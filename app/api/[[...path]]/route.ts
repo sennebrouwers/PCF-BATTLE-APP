@@ -1191,7 +1191,20 @@ async function sha(s: string) {
 }
 const hex = (b: Uint8Array) =>
   [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-const PBKDF2_ITERATIONS = 100000;
+function constantTimeHexEqual(actual: string, expected: string) {
+  if (!/^[a-f0-9]+$/i.test(actual) || !/^[a-f0-9]+$/i.test(expected) || actual.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < actual.length; index++)
+    difference |= actual.charCodeAt(index) ^ expected.charCodeAt(index);
+  return difference === 0;
+}
+// Current hashes carry their work factor so it can be increased without invalidating
+// existing credentials. Legacy three-part hashes remain verifiable and are upgraded
+// after the next successful sign-in.
+const PBKDF2_ITERATIONS = 600000;
+const LEGACY_PBKDF2_ITERATIONS = 100000;
+const CURRENT_PBKDF2_PREFIX = `pbkdf2$${PBKDF2_ITERATIONS}$`;
+const DUMMY_PASSWORD_HASH = `${CURRENT_PBKDF2_PREFIX}${"00".repeat(16)}$${"00".repeat(32)}`;
 async function hashPassword(password: string) {
   const salt = crypto.getRandomValues(new Uint8Array(16)),
     key = await crypto.subtle.importKey(
@@ -1206,15 +1219,21 @@ async function hashPassword(password: string) {
       key,
       256,
     );
-  return `pbkdf2$${hex(salt)}$${hex(new Uint8Array(bits))}`;
+  return `${CURRENT_PBKDF2_PREFIX}${hex(salt)}$${hex(new Uint8Array(bits))}`;
 }
 async function verifyPassword(password: string, stored: string) {
-  if (!stored.startsWith("pbkdf2$")) return stored === (await sha(password));
-  const [, saltHex, want] = stored.split("$"),
-    salt = new Uint8Array(
-      (saltHex.match(/.{2}/g) || []).map((x) => parseInt(x, 16)),
-    ),
-    key = await crypto.subtle.importKey(
+  if (!stored.startsWith("pbkdf2$")) return constantTimeHexEqual(await sha(password), stored);
+  const parts = stored.split("$");
+  const versioned = parts.length === 4;
+  const iterations = versioned ? Number(parts[1]) : LEGACY_PBKDF2_ITERATIONS;
+  const saltHex = versioned ? parts[2] : parts[1];
+  const want = versioned ? parts[3] : parts[2];
+  // Reject malformed/hostile stored values rather than allowing attacker-controlled
+  // iteration counts or oversized salts to consume unbounded CPU.
+  if (!Number.isInteger(iterations) || iterations < LEGACY_PBKDF2_ITERATIONS || iterations > PBKDF2_ITERATIONS ||
+      !/^[a-f0-9]{32}$/i.test(saltHex || "") || !/^[a-f0-9]{64}$/i.test(want || "")) return false;
+  const salt = new Uint8Array((saltHex.match(/.{2}/g) || []).map((x) => parseInt(x, 16)));
+  const key = await crypto.subtle.importKey(
       "raw",
       new TextEncoder().encode(password),
       "PBKDF2",
@@ -1222,11 +1241,11 @@ async function verifyPassword(password: string, stored: string) {
       ["deriveBits"],
     ),
     bits = await crypto.subtle.deriveBits(
-      { name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS },
+      { name: "PBKDF2", hash: "SHA-256", salt, iterations },
       key,
       256,
     );
-  return hex(new Uint8Array(bits)) === want;
+  return constantTimeHexEqual(hex(new Uint8Array(bits)), want.toLowerCase());
 }
 function pack(v: unknown) {
   const bytes = new TextEncoder().encode(JSON.stringify(v));
@@ -2185,7 +2204,7 @@ async function resolveBracketProgression(tournamentId: string) {
     // The legacy schema requires both participant columns to be non-null.
     // Keep a dependency marker until its source is known; never write NULL.
     const stored = resolved.map((id, index) => id || match[index === 0 ? "home_team_id" : "away_team_id"] || `dependency:${game.key}:${index === 0 ? "home" : "away"}`);
-    await db().prepare("UPDATE matches SET home_team_id=?,away_team_id=?,updated_at=? WHERE id=?").bind(stored[0], stored[1], now(), match.id).run();
+    await db().prepare("UPDATE matches SET home_team_id=?,away_team_id=?,updated_at=? WHERE id=? AND status='scheduled' AND confirmed=0").bind(stored[0], stored[1], now(), match.id).run();
     const display = (id: string | null, source: any) => id ? (matches.find((item) => item.home_team_id === id || item.away_team_id === id)?.home_team_id === id ? null : null) : source.type === "GROUP_POSITION" ? `${source.position}th Group ${source.group}` : `${source.type === "MATCH_WINNER" ? "Winner" : "Loser"} ${source.match.replace("KO:", "")}`;
     const names = resolved.map((id, index) => id ? (teamNames.get(id) || id) : display(null, pair[index]));
     const updateData = (list: any[]) => list.map((item) => item.key === game.key ? { ...item, a: names[0], b: names[1], dependencies: pair } : item);
@@ -2246,10 +2265,6 @@ export async function GET(
       const ownVotes: any[] = u?.role === "REFEREE" ? (await db().prepare("SELECT category FROM mvp_votes WHERE tournament_id=? AND referee_id=?").bind(tournament?.id || "", u.id).all()).results as any[] : [];
       return out({ enabled: settings?.enabled === 1, assistant_coach_eligible: settings?.assistant_coach_eligible !== 0, candidates, referees, voteSummary, voteProgress: { voted: Number(voted?.count || 0), total: referees.length }, votedCategories: ownVotes.map((vote) => vote.category) });
     }
-    if (path === "seed")
-      return permit(u, ["ADMIN"])
-        ? out(await seed())
-        : out({ error: "Forbidden" }, 403);
     if (parts[0] === "files" && parts[1]) {
       const objectKey = parts.slice(1).join("/");
       if (!/^[A-Za-z0-9._-]{1,180}$/.test(objectKey)) return out({ error: "Invalid file reference" }, 400);
@@ -2322,32 +2337,9 @@ export async function GET(
     if (path === "schedule") {
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
       await ensureMvpSchema();
+      await ensureScheduleSchema();
       const tournament: any = await db().prepare("SELECT id FROM tournaments WHERE active=1 LIMIT 1").first();
       if (!tournament) return out({ items: [] });
-      await db().batch([
-        db().prepare("UPDATE matches SET court='Court 1',updated_at=? WHERE tournament_id=? AND (court IS NULL OR court='' OR court!='Court 1')").bind(now(), tournament.id),
-        db().prepare("UPDATE schedule_items SET court='Court 1',updated_at=? WHERE tournament_id=? AND active=1 AND (court IS NULL OR court='' OR court!='Court 1')").bind(now(), tournament.id),
-      ]);
-      // Repair legacy corrupt rows at the schedule boundary. These were created by
-      // the old group generator before self-match validation existed.
-      const corrupt = (await db().prepare("SELECT id FROM matches WHERE tournament_id=? AND home_team_id=away_team_id AND confirmed=0").bind(tournament.id).all()).results as any[];
-      for (const match of corrupt) {
-        await db().prepare("DELETE FROM schedule_items WHERE match_id=?").bind(match.id).run();
-        await db().prepare("DELETE FROM matches WHERE id=? AND tournament_id=? AND confirmed=0").bind(match.id, tournament.id).run();
-      }
-      const bracket: any = await db().prepare("SELECT data FROM brackets WHERE active=1 ORDER BY created_at DESC LIMIT 1").first();
-      const legacyBreaks = parseJson<{ breaks?: any[] }>(bracket?.data, {})?.breaks || [];
-      const existingBreaks = new Set(((await db().prepare("SELECT id FROM schedule_items WHERE tournament_id=? AND item_type='break'").bind(tournament.id).all()).results as any[]).map((row) => row.id));
-      const breakRows = legacyBreaks.filter((item: any) => item?.id && !existingBreaks.has(item.id));
-      if (breakRows.length) {
-        const max: any = await db().prepare("SELECT COALESCE(MAX(sort_order),-1) value FROM schedule_items WHERE tournament_id=?").bind(tournament.id).first();
-        for (const [index, item] of breakRows.entries()) await db().prepare("INSERT INTO schedule_items (id,tournament_id,item_type,label,match_date,start_time,duration_minutes,sort_order,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(item.id,tournament.id,"break",item.label||"Break",item.match_date||null,item.time||item.start_time||null,Number(item.duration||30),Number(max?.value||-1)+index+1,1,now(),now()).run();
-      }
-      const missing = (await db().prepare("SELECT m.id,m.match_date,m.start_time FROM matches m LEFT JOIN schedule_items si ON si.match_id=m.id AND si.active=1 WHERE m.tournament_id=? AND si.id IS NULL").bind(tournament.id).all()).results as any[];
-      if (missing.length) {
-        const max: any = await db().prepare("SELECT COALESCE(MAX(sort_order),-1) value FROM schedule_items WHERE tournament_id=?").bind(tournament.id).first();
-        for (const [index, match] of missing.entries()) await db().prepare("INSERT INTO schedule_items (id,tournament_id,item_type,match_id,match_date,start_time,duration_minutes,sort_order,active,created_at,updated_at) SELECT ?,?, 'match',m.id,m.match_date,m.start_time,20,?,1,?,? FROM matches m WHERE m.id=? AND m.tournament_id=? AND NOT EXISTS (SELECT 1 FROM schedule_items si WHERE si.match_id=m.id AND si.active=1)").bind(uuid(),tournament.id,Number(max?.value||-1)+index+1,now(),now(),match.id,tournament.id).run();
-      }
       const items = (await db().prepare("SELECT si.*, CASE WHEN si.item_type='match' THEN COALESCE(m.match_date,si.match_date) ELSE si.match_date END AS match_date, CASE WHEN si.item_type='match' THEN COALESCE(m.start_time,si.start_time) ELSE si.start_time END AS start_time, CASE WHEN si.item_type='match' THEN COALESCE(m.court,si.court) ELSE si.court END AS court, m.home_team_id,m.away_team_id,m.group_id,m.status,m.confirmed FROM schedule_items si LEFT JOIN matches m ON m.id=si.match_id WHERE si.tournament_id=? AND si.active=1 ORDER BY si.sort_order,si.start_time,si.id").bind(tournament.id).all()).results;
       return out({ items });
     }
@@ -2508,7 +2500,6 @@ export async function GET(
         if (match.home_team_id !== expected[0] || match.away_team_id !== expected[1]) {
           match.home_team_id = expected[0];
           match.away_team_id = expected[1];
-          await db().prepare("UPDATE matches SET home_team_id=?,away_team_id=?,updated_at=? WHERE id=? AND status='scheduled' AND confirmed=0").bind(expected[0], expected[1], now(), match.id).run();
         }
       }
       const payload = {
@@ -2682,45 +2673,6 @@ export async function GET(
     if (path === "contacts") {
       if (!u) return out({ error: "Unauthorized" }, 401);
       await ensureContactsSchema();
-      const count =
-        (
-          await db()
-            .prepare("SELECT COUNT(*) c FROM organization_contacts")
-            .first<any>()
-        )?.c || 0;
-      if (!count)
-        await db().batch([
-          db()
-            .prepare(
-              "INSERT OR IGNORE INTO organization_contacts (id,name,role,email,phone,emergency,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
-            )
-            .bind(
-              "contact-main",
-              "Tournament desk",
-              "General questions",
-              "info@phb.app",
-              "+32 16 00 00 00",
-              0,
-              1,
-              now(),
-              now(),
-            ),
-          db()
-            .prepare(
-              "INSERT OR IGNORE INTO organization_contacts (id,name,role,email,phone,emergency,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
-            )
-            .bind(
-              "contact-emergency",
-              "Event emergency line",
-              "Urgent assistance",
-              null,
-              "+32 470 00 00 00",
-              1,
-              2,
-              now(),
-              now(),
-            ),
-        ]);
       return out((await db().prepare("SELECT id,name,role,email,phone,whatsapp,emergency,sort_order,created_at,updated_at FROM organization_contacts ORDER BY sort_order,name").all()).results);
     }
     if (path === "preregistrations") {
@@ -2847,14 +2799,6 @@ export async function GET(
       return permit(u, ["ADMIN"])
         ? out(await list("audit_log", "ORDER BY created_at DESC LIMIT 100"))
         : out({ error: "Forbidden" }, 403);
-    if (path === "admin/backup") {
-      if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
-      const tables = ["tournaments", "teams", "users", "delegation_members", "rooms", "room_assignments", "matches", "goal_events", "match_events", "payments", "groups", "brackets", "schedule_items", "links", "organization_contacts", "preregistrations", "audit_log"];
-      const data: Record<string, any[]> = {};
-      for (const table of tables) data[table] = await list(table);
-      const backup = { exported_at: now(), format: "PCF_BATTLE_BACKUP_V1", data };
-      return out({ ...backup, checksum: await sha(JSON.stringify(backup)) });
-    }
     if (path === "tournament-checks") {
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
       await ensureScheduleSchema();
@@ -2987,7 +2931,6 @@ export async function GET(
       await ensureTeamPreparationSchema();
       // The fixed deposit does not depend on Team Confirmation or the final
       // delegation. Make its invoice available as soon as the team opens Payments.
-      if (u.role === "TEAM" && u.teamId) await ensureFixedDepositInvoice(String(u.teamId), u);
       const settings: any = await db().prepare("SELECT * FROM finance_settings WHERE id='default'").first();
       if (settings && (!settings.final_due_days || settings.final_due_days === 90)) settings.final_due_days = 30;
       const where = u.role === "TEAM" ? "WHERE i.team_id=?" : "";
@@ -3458,6 +3401,7 @@ export async function POST(
     }
     if (path === "finance/reset") {
       if (!permit(u, ["ADMIN"])) return out({ error: u ? "Forbidden" : "Unauthorized" }, u ? 403 : 401);
+      if (await isRateLimited("finance-reset", req, 3, 60 * 60 * 1000)) return out({ error: "Too many reset attempts. Try again later." }, 429);
       await ensureFinanceSchema();
       const password = String(body.password || "");
       const admins = (await db().prepare("SELECT password FROM users WHERE role='ADMIN' AND active=1").all()).results as Array<{ password?: string }>;
@@ -3526,12 +3470,58 @@ export async function POST(
       await db().prepare("INSERT INTO mvp_votes (id,tournament_id,referee_id,category,candidate_id,created_at) VALUES (?,?,?,?,?,?)").bind(uuid(), tournament.id, u.id, category, candidateId, now()).run();
       return out({ ok: true });
     }
+    if (path === "admin/backup") {
+      if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
+      if (await isRateLimited("admin-backup", req, 5, 15 * 60 * 1000))
+        return out({ error: "Too many backup attempts. Try again in 15 minutes." }, 429);
+      const current: any = await db().prepare("SELECT password FROM users WHERE id=? AND role='ADMIN' AND active=1").bind(u.id).first();
+      if (!current || !(await verifyPassword(String(body.password || ""), String(current.password || ""))))
+        return out({ error: "Admin password is incorrect" }, 403);
+      const tables = ["tournaments", "teams", "users", "delegation_members", "rooms", "room_assignments", "matches", "goal_events", "match_events", "payments", "groups", "brackets", "schedule_items", "links", "organization_contacts", "preregistrations", "audit_log"];
+      const data: Record<string, any[]> = {};
+      for (const table of tables) data[table] = await list(table);
+      const backup = { exported_at: now(), format: "PCF_BATTLE_BACKUP_V1", data };
+      await log(u, "EXPORT_BACKUP", "backup", "full", { tables: tables.length, records: Object.values(data).reduce((total, rows) => total + rows.length, 0) });
+      return out({ ...backup, checksum: await sha(JSON.stringify(backup)) });
+    }
     if (path === "admin/backup/validate") {
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
       const requiredTables = ["tournaments", "teams", "matches", "users", "audit_log"],
         issues = requiredTables.filter((table) => !body?.data || !Array.isArray(body.data[table])).map((table) => `Missing table: ${table}`),
         valid = body?.format === "PCF_BATTLE_BACKUP_V1" && issues.length === 0;
       return out({ valid, issues });
+    }
+    if (path === "schedule/repair") {
+      if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
+      await ensureMvpSchema();
+      await ensureScheduleSchema();
+      const tournament: any = await db().prepare("SELECT id FROM tournaments WHERE active=1 LIMIT 1").first();
+      if (!tournament) return out({ items: [], repaired: false });
+      const timestamp = now();
+      const courtRows: any = await db().prepare("SELECT COUNT(*) count FROM matches WHERE tournament_id=? AND (court IS NULL OR court='' OR court!='Court 1')").bind(tournament.id).first();
+      const scheduleCourtRows: any = await db().prepare("SELECT COUNT(*) count FROM schedule_items WHERE tournament_id=? AND active=1 AND (court IS NULL OR court='' OR court!='Court 1')").bind(tournament.id).first();
+      await db().batch([
+        db().prepare("UPDATE matches SET court='Court 1',updated_at=? WHERE tournament_id=? AND (court IS NULL OR court='' OR court!='Court 1')").bind(timestamp, tournament.id),
+        db().prepare("UPDATE schedule_items SET court='Court 1',updated_at=? WHERE tournament_id=? AND active=1 AND (court IS NULL OR court='' OR court!='Court 1')").bind(timestamp, tournament.id),
+      ]);
+      const bracket: any = await db().prepare("SELECT data FROM brackets WHERE active=1 ORDER BY created_at DESC LIMIT 1").first();
+      const legacyBreaks = parseJson<{ breaks?: any[] }>(bracket?.data, {})?.breaks || [];
+      const existingBreaks = new Set(((await db().prepare("SELECT id FROM schedule_items WHERE tournament_id=? AND item_type='break'").bind(tournament.id).all()).results as any[]).map((row) => row.id));
+      const breakRows = legacyBreaks.filter((item: any) => item?.id && !existingBreaks.has(item.id));
+      if (breakRows.length) {
+        const max: any = await db().prepare("SELECT COALESCE(MAX(sort_order),-1) value FROM schedule_items WHERE tournament_id=?").bind(tournament.id).first();
+        for (const [index, item] of breakRows.entries()) await db().prepare("INSERT INTO schedule_items (id,tournament_id,item_type,label,match_date,start_time,duration_minutes,sort_order,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(item.id,tournament.id,"break",item.label||"Break",item.match_date||null,item.time||item.start_time||null,Number(item.duration||30),Number(max?.value||-1)+index+1,1,timestamp,timestamp).run();
+      }
+      const missing = (await db().prepare("SELECT m.id,m.match_date,m.start_time FROM matches m LEFT JOIN schedule_items si ON si.match_id=m.id AND si.active=1 WHERE m.tournament_id=? AND si.id IS NULL").bind(tournament.id).all()).results as any[];
+      if (missing.length) {
+        const max: any = await db().prepare("SELECT COALESCE(MAX(sort_order),-1) value FROM schedule_items WHERE tournament_id=?").bind(tournament.id).first();
+        for (const [index, match] of missing.entries()) await db().prepare("INSERT INTO schedule_items (id,tournament_id,item_type,match_id,match_date,start_time,duration_minutes,sort_order,active,created_at,updated_at) SELECT ?,?, 'match',m.id,m.match_date,m.start_time,20,?,1,?,? FROM matches m WHERE m.id=? AND m.tournament_id=? AND NOT EXISTS (SELECT 1 FROM schedule_items si WHERE si.match_id=m.id AND si.active=1)").bind(uuid(),tournament.id,Number(max?.value||-1)+index+1,timestamp,timestamp,match.id,tournament.id).run();
+      }
+      const corrupt: any = (await db().prepare("SELECT id FROM matches WHERE tournament_id=? AND home_team_id=away_team_id AND confirmed=0").bind(tournament.id).all()).results;
+      if (Number(courtRows?.count || 0) + Number(scheduleCourtRows?.count || 0) + breakRows.length + missing.length)
+        await log(u, "REPAIR_SCHEDULE", "schedule", String(tournament.id), { courtMatches: Number(courtRows?.count || 0), courtItems: Number(scheduleCourtRows?.count || 0), importedBreaks: breakRows.length, scheduledMatches: missing.length });
+      const items = (await db().prepare("SELECT si.*, CASE WHEN si.item_type='match' THEN COALESCE(m.match_date,si.match_date) ELSE si.match_date END AS match_date, CASE WHEN si.item_type='match' THEN COALESCE(m.start_time,si.start_time) ELSE si.start_time END AS start_time, CASE WHEN si.item_type='match' THEN COALESCE(m.court,si.court) ELSE si.court END AS court, m.home_team_id,m.away_team_id,m.group_id,m.status,m.confirmed FROM schedule_items si LEFT JOIN matches m ON m.id=si.match_id WHERE si.tournament_id=? AND si.active=1 ORDER BY si.sort_order,si.start_time,si.id").bind(tournament.id).all()).results;
+      return out({ items, repaired: true, corrupt_matches: corrupt.map((match: any) => match.id) });
     }
     if (path === "schedule/items") {
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
@@ -3843,6 +3833,7 @@ export async function POST(
     }
     if (path === "auth/change-password") {
       if (!u) return out({ error: "Unauthorized" }, 401);
+      if (await isRateLimited("password-change", req, 10, 15 * 60 * 1000)) return out({ error: "Too many password change attempts. Try again later." }, 429);
       if (
         !body.currentPassword ||
         !body.newPassword ||
@@ -4223,6 +4214,7 @@ export async function POST(
     if (path === "invites/verify") {
       const code = String(body.code || "").trim().toUpperCase();
       if (!/^[A-Z0-9]{12,64}$/.test(code)) return out({ error: "Invalid or expired invite" }, 404);
+      if (await isRateLimited("invite-verify", req, 30, 15 * 60 * 1000)) return out({ error: "Too many invite checks. Try again later." }, 429);
       const invite = await db()
         .prepare(
           "SELECT i.*,t.name team_name FROM invites i LEFT JOIN teams t ON t.id=i.team_id WHERE i.code=? AND i.used=0",
@@ -4236,6 +4228,7 @@ export async function POST(
     if (path === "invites/redeem") {
       const code = String(body.code || "").trim().toUpperCase();
       if (!/^[A-Z0-9]{12,64}$/.test(code)) return out({ error: "Invalid or expired invite" }, 404);
+      if (await isRateLimited("invite-redeem", req, 10, 15 * 60 * 1000)) return out({ error: "Too many invite attempts. Try again later." }, 429);
       const email = String(body.email || "").trim().toLowerCase();
       const name = String(body.name || "").trim();
       const password = String(body.password || "");
@@ -4705,6 +4698,17 @@ export async function PUT(
   if (u.role === "TEAM") {
     if (table === "teams" && rid !== u.teamId)
       return out({ error: "Forbidden" }, 403);
+    if (table === "teams") {
+      const teamEditableFields = new Set([
+        "name", "contact_person", "logo", "phone", "phone_country_code", "address",
+        "address_street", "address_number", "address_postal_code", "address_city",
+        "address_country", "website", "expected_delegation_size", "emergency_contact_name",
+        "emergency_contact_phone", "invoice_requested", "billing_address", "billing_name",
+        "vat_number", "billing_postal_code", "billing_city", "billing_country", "contact_email", "whatsapp",
+      ]);
+      const restrictedFields = Object.keys(body).filter((field) => resources.teams.includes(field) && !teamEditableFields.has(field));
+      if (restrictedFields.length) return out({ error: "Your team account cannot change assignment or administrator-managed fields." }, 403);
+    }
     if (table === "delegation_members") {
       const member = await db()
         .prepare("SELECT team_id,photo FROM delegation_members WHERE id=?")

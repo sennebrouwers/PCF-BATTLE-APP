@@ -64,13 +64,13 @@ export default function ScheduleWorkspace({
   const [loading, setLoading] = useState(true);
   const load = useCallback(() => {
     setLoading(true);
-    return Promise.all([
+    return api("/schedule/repair", { method: "POST" }).then(() => Promise.all([
       api("/schedule"),
       api("/matches"),
       api("/teams"),
       api("/referees"),
       api("/tournaments"),
-    ])
+    ]))
       .then(([s, m, t, r, tr]) => {
         setItems(s.items || []);
         setMatches(Array.isArray(m) ? m : m.matches || []);
