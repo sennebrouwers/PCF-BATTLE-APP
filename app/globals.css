@@ -3412,13 +3412,15 @@ body {
 }
 .portal-badge.finished,
 .portal-badge.paid,
-.portal-badge.active {
+.portal-badge.active,
+.portal-badge.mfa-enabled {
   background: #dcfce7;
   color: #15803d;
 }
 .portal-badge.scheduled,
 .portal-badge.pending,
-.portal-badge.unused {
+.portal-badge.unused,
+.portal-badge.mfa-disabled {
   background: #fef3c7;
   color: #a16207;
 }
