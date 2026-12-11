@@ -1430,12 +1430,12 @@ function teamInviteEmail(
         <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Departure</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">3 May 2027</td></tr>
       </table>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Participation fee &amp; payment deadlines</h3>
-      <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#52525b">The participation fee is <strong>€${PCF_BATTLE_2027.participationFee} per person</strong>. The deposit is fixed at €1,560, based on the maximum delegation of 16 people. You can pay it before your delegation is final; paying does not lock your list.</p>
+      <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#52525b">The participation fee is <strong>€${PCF_BATTLE_2027.participationFee} per person</strong>.</p>
       <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b">
         <li><strong>${depositDueLabel}:</strong> Pay the fixed €1,560 deposit.</li>
-        <li><strong>${delegationDueLabel}:</strong> Submit your Final Delegation List. This locks the delegation size and player list; assistant details remain editable.</li>
-        <li><strong>${balanceDueLabel}:</strong> Pay the remaining balance based on your confirmed delegation size. Only a confirmed deposit payment is deducted; an unpaid deposit remains outstanding.</li>
-        <li><strong>${assistantDueLabel}:</strong> Complete assistant details and final preparation, including rooms, tournament contact and individual needs. Assistant positions may remain unassigned until then; details may be edited or replaced.</li>
+        <li><strong>${delegationDueLabel}:</strong> Submit your Final Delegation List.</li>
+        <li><strong>${balanceDueLabel}:</strong> Pay the remaining balance based on your confirmed delegation size.</li>
+        <li><strong>${assistantDueLabel}:</strong> Complete assistant details and final preparation, including rooms, tournament contact and individual needs.</li>
       </ul>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Delegation</h3>
       <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Each team may bring a delegation of up to ${PCF_BATTLE_2027.delegationLimit} people, including a maximum of ${PCF_BATTLE_2027.playerLimit} players.</li><li>All referees will be provided by the organisation in collaboration with IPCH.</li></ul>
