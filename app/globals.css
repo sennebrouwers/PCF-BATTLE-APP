@@ -11941,3 +11941,16 @@ button.onboarding-step{min-height:132px;padding:1.15rem 1.25rem;align-items:stre
 .onboarding-step-copy>small{display:block;color:var(--muted);font-size:.82rem;line-height:1.5;white-space:normal}
 @media(max-width:1100px){.onboarding-stepper{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.onboarding-stepper{grid-template-columns:1fr;gap:.7rem}button.onboarding-step{min-height:0;padding:1rem 1.1rem}.onboarding-step-copy{gap:.45rem}.onboarding-step-heading>b{font-size:.92rem}.onboarding-step-copy>small{font-size:.8rem}}
+
+
+/* Keep phase-card copy inside each card as the portal's content area narrows. */
+.onboarding-shell{container-name:onboarding;container-type:inline-size;min-width:0}
+.onboarding-stepper{width:100%;min-width:0}
+button.onboarding-step{box-sizing:border-box;width:100%;min-width:0;max-width:100%;white-space:normal}
+.onboarding-step-copy,.onboarding-step-heading{width:100%;min-width:0;max-width:100%}
+.onboarding-step-heading{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:.45rem .6rem}
+.onboarding-step-heading>b{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}
+.onboarding-step .onboarding-phase-status{flex:0 1 auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.onboarding-step-copy>small{max-width:100%;overflow-wrap:anywhere}
+@container onboarding (max-width: 860px){.onboarding-stepper{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container onboarding (max-width: 560px){.onboarding-stepper{grid-template-columns:minmax(0,1fr)}}
