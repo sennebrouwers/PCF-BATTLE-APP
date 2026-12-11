@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   FormEvent,
   lazy,
   Suspense,
@@ -112,17 +113,17 @@ const nav = {
   admin: [
     ["dashboard", "Dashboard", LayoutDashboard],
     ["operations", "Operations", Zap],
+    ["teams", "Teams", Users],
+    ["delegation", "Delegation", ClipboardList],
+    ["confirmations", "Registration Review", ClipboardList],
+    ["rooms", "Rooms", Hotel],
+    ["costs", "Finance", CircleDollarSign],
     ["messages", "Messages", Mail],
     ["contacts", "Contacts", Phone],
-    ["teams", "Teams", Users],
     ["tournament", "Tournament settings", Trophy],
     ["matches", "Matches", Swords],
     ["control", "Game control", Monitor],
-    ["delegation", "Delegation", ClipboardList],
-    ["confirmations", "Registration Review", ClipboardList],
     ["mvp", "MVP voting", Trophy],
-    ["rooms", "Rooms", Hotel],
-    ["costs", "Finance", CircleDollarSign],
     ["sponsors", "Sponsors", Trophy],
     ["links", "Links", Link2],
     ["users", "Admin Panel", UserRoundCog],
@@ -149,6 +150,25 @@ const nav = {
   ],
   scoreboard: [["control", "Match control", Monitor]],
 } as const;
+const ADMIN_NAV_SECTION_BY_PAGE: Record<string, string> = {
+  dashboard: "Overview",
+  operations: "Overview",
+  teams: "Team management",
+  delegation: "Team management",
+  confirmations: "Team management",
+  rooms: "Team management",
+  costs: "Team management",
+  contacts: "Communication",
+  messages: "Communication",
+  tournament: "Tournament",
+  matches: "Tournament",
+  control: "Tournament",
+  mvp: "Tournament",
+  sponsors: "Partners",
+  links: "Partners",
+  users: "Administration",
+  settings: "Administration",
+};
 
 const pendingGetRequests = new Map<string, Promise<unknown>>();
 const recentGetResponses = new Map<
@@ -1324,26 +1344,30 @@ export default function PortalApp({ role }: { role: Role }) {
       <aside className={`sidebar ${menu ? "open" : ""}`}>
         <b>{role.toUpperCase()} PORTAL</b>
         <nav>
-          {items.map(([id, label, Icon]) => (
-            <button
-              className={active === id ? "active" : ""}
-              key={id}
-              onClick={() => {
-                navigate(id);
-                setMenu(false);
-              }}
-            >
-              <Icon />
-              <span>{label}</span>
-              {id === "messages" && unread > 0 ? (
-                <em
-                  className="nav-notification"
-                  aria-label={`${unread} unread messages`}
-                >
-                  {unread > 99 ? "99+" : unread}
-                </em>
-              ) : null}
-            </button>
+          {items.map(([id, label, Icon], index) => (
+            <Fragment key={id}>
+              {role === "admin" && ADMIN_NAV_SECTION_BY_PAGE[id] !== ADMIN_NAV_SECTION_BY_PAGE[items[index - 1]?.[0]] && (
+                <small className="sidebar-section-label">{ADMIN_NAV_SECTION_BY_PAGE[id]}</small>
+              )}
+              <button
+                className={active === id ? "active" : ""}
+                onClick={() => {
+                  navigate(id);
+                  setMenu(false);
+                }}
+              >
+                <Icon />
+                <span>{label}</span>
+                {id === "messages" && unread > 0 ? (
+                  <em
+                    className="nav-notification"
+                    aria-label={`${unread} unread messages`}
+                  >
+                    {unread > 99 ? "99+" : unread}
+                  </em>
+                ) : null}
+              </button>
+            </Fragment>
           ))}
         </nav>
         <button
@@ -1533,7 +1557,7 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
           <div>
             <h3>Registration Review</h3>
             <small>
-              Review team and billing details to open deposit payment. Teams can complete their roster and room plan afterwards.
+              Approval of team and billing details opens the deposit payment. Teams can continue building their draft delegation and room plan before or after paying.
             </small>
           </div>
         </div>
@@ -1637,7 +1661,7 @@ const ONBOARDING_STAGE_GROUPS = [
   {
     key: "registration",
     label: "Registration",
-    detail: "Team information · delegation · rooms",
+    detail: "Team information · draft delegation · rooms. Draft work can continue while deposit payment is arranged.",
     keys: ["setup", "delegation", "rooms", "review", "confirmation", "registration_review"],
   },
   {
@@ -1655,7 +1679,7 @@ const ONBOARDING_STAGE_GROUPS = [
   {
     key: "tournament_ready",
     label: "Tournament preparation",
-    detail: "Groups announced · 31 March · assistant details due · 31 March · final preparation · tournament ready",
+    detail: "Assistant details due 31 March · groups announced 31 March · final preparation by 1 April",
     keys: ["assistant_details", "preparation", "ready"],
   },
 ];
@@ -1684,12 +1708,13 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
         <div>
           <span className="eyebrow">Tournament lifecycle</span>
           <h3>Team onboarding</h3>
-            <small>One clear next action per team, with payment and assistant completion tracked separately</small>
+            <small>Registration, delegation, assistant details and payments are tracked independently</small>
         </div>
       </div>
       <div className="admin-onboarding-list">
         {onboarding.data.map((item: Row) => {
           const groupedStages = groupOnboardingStages(item.stages || []);
+          const assistantDetails = item.stages?.find((stage: Row) => stage.key === "assistant_details");
           return (
           <article key={item.team.id} className="admin-onboarding-team">
             <div className="admin-onboarding-team-name">
@@ -1717,6 +1742,11 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
                   ? `Deposit ${fmtMoney(item.payment.deposit)} · paid ${fmtMoney(item.payment.paid)}`
                   : "No payment opened"}
               </small>
+              <small>Delegation: {item.delegation?.status || "Draft"} · {item.review?.members || 0} members · {item.delegation?.players || 0} players</small>
+              <small>Assistants: {item.delegation?.assignedAssistants || 0} assigned · {item.delegation?.unassignedAssistants || 0} unassigned · details {assistantDetails?.done ? "complete" : "incomplete"}</small>
+              <small>Participation fee {fmtMoney(item.payment?.total || 0)} · remaining balance {fmtMoney(item.payment?.balance || 0)}</small>
+              <small>Total outstanding: {fmtMoney(Math.max(0, Number(item.payment?.totalInvoiced || 0) - Number(item.payment?.totalPaid || 0)))}</small>
+              {Number(item.payment?.overpayment || 0) > 0 && <small className="admin-overpayment-flag">Overpayment {fmtMoney(item.payment.overpayment)} · administrative review</small>}
             </div>
           </article>
           );
@@ -1923,7 +1953,7 @@ function AdminReviewSnapshot({
         </div>
         <div className="cost-schedule">
           <span>
-            <small>Fixed deposit</small>
+            <small>Deposit</small>
             <b>{fmtMoney(pricing.deposit)}</b>
           </span>
           <span>
@@ -2070,13 +2100,13 @@ function TeamReview({
           </section>
           <section className="review-card">
             <div className="review-card-heading"><div><span className="review-number">2</span><div><h3>What happens next</h3><small>The delegation is managed separately</small></div></div></div>
-            <p>Submit these team and billing details for admin review when ready. The fixed deposit is available in Payments without this approval. You can continue building your delegation and submit its final list by 15 February.</p>
+            <p>Submit these team and billing details for Registration approval. The deposit opens after approval, but you do not need to finalise your delegation before paying. You can keep building your delegation and submit its final list by 15 February.</p>
             <button type="button" className="btn primary" onClick={() => onNavigate("finance")}>Go to Payments</button>
           </section>
         </main>
         <aside className="review-cost-card">
           <div className="review-cost-heading"><span className="eyebrow">Payment at a glance</span><h3>Next deadlines</h3></div>
-          <div className="cost-line"><span>Fixed deposit</span><b>€1,560 · 1 February</b></div>
+          <div className="cost-line"><span>Deposit</span><b>€1,560 · 1 February</b></div>
           <div className="cost-line"><span>Final Delegation List</span><b>15 February</b></div>
           <small className="cost-note">The deposit uses the maximum delegation of 16 members. Paying it does not lock your delegation.</small>
         </aside>
@@ -4272,7 +4302,7 @@ function Delegation({
       <div className="panelhead">
         <div>
           <h3>{admin ? "Delegation members" : "Your delegation"}</h3>
-          <small>{shown.length} / 16 members · {players.length} / 8 players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned</small>
+          <small>{shown.length} / 16 members · {players.length} / 8 players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned{shown.length - players.length - assignedAssistants - unassignedAssistants > 0 ? ` · ${shown.length - players.length - assignedAssistants - unassignedAssistants} other members` : ""}</small>
         </div>
         <div className="delegation-panel-tools">
         {admin && <div className="filters delegation-team-filter">
@@ -4330,7 +4360,7 @@ function Delegation({
               <small>
                 {admin
                   ? teamName(teams.data, m.team_id)
-                  : m.dietary || "No dietary notes"}
+                  : m.dietary || "Dietary information not provided"}
               </small>
             </span>
             <span className="member-number">
@@ -5980,7 +6010,7 @@ function Finance({
               </div>
               <div className="payment-schedule">
                 <div>
-                  <span>Fixed deposit</span>
+                  <span>Deposit</span>
                   <b>{fmtMoney(teamReview.pricing?.deposit || 0)}</b>
                 </div>
                 <div>
@@ -7426,7 +7456,7 @@ function TeamPaymentsSimple({
         <div>
           <span className="eyebrow">PCF BATTLE payment</span>
           <h2>Your payments</h2>
-          <p>Fixed deposit: €1,560 by 1 February. Delegation list: 15 February. Final payment: 1 March.</p>
+          <p>Deposit: €1,560 by 1 February. Final Delegation List: 15 February. Final payment: 1 March.</p>
         </div>
         <span
           className={"status-pill " + (phase === "complete" ? "confirmed" : "pending")}
@@ -7455,10 +7485,10 @@ function TeamPaymentsSimple({
           </h3>
           <p>
             {status === "awaiting_admin"
-              ? "Your team can continue to Payments after approval."
+              ? "Once your team information is approved, the fixed deposit becomes available. You can continue building your draft delegation while you wait and after you pay."
               : status === "approved_payment_open"
                 ? "Your deposit invoice is being prepared. You can pay the deposit before finalising your delegation."
-                : "The deposit invoice is issued automatically and does not require Team Confirmation. You can complete your team review and delegation separately."}
+                : "The fixed deposit is separate from your delegation size. Complete Team Information and receive Registration approval to open payment; you do not need to finalise your delegation first."}
           </p>
         </div>
       ) : (
@@ -7505,8 +7535,7 @@ function TeamPaymentsSimple({
           >
             <div className="team-payment-card-head">
               <div>
-                <span className="eyebrow">Milestone 2</span>
-                <h3>Fixed deposit</h3>
+                <h3>Deposit</h3>
               </div>
               <span
                 className={"status-pill " + (depositComplete ? "confirmed" : "pending")}
@@ -7538,7 +7567,7 @@ function TeamPaymentsSimple({
               <div className="bank-transfer-box">
                 <h4>How to pay the deposit</h4>
                 <p>
-                  Pay the fixed €1,560 deposit by 1 February 2027. You do not need to finish or submit your Final Delegation List before paying. You can keep adding, removing and editing members until 15 February 2027, even after the deposit is paid. Include the invoice reference with your transfer.
+                  After Registration approval, pay the fixed €1,560 deposit by 1 February 2027. You do not need to finish or submit your Final Delegation List before paying. Keep adding, removing and editing members until 15 February 2027, even after the deposit is paid. Include the invoice reference with your transfer.
                 </p>
                 {bankTransferDetails(deposit?.invoice_number, "PCF-BATTLE-DEPOSIT")}
               </div>
@@ -7549,7 +7578,6 @@ function TeamPaymentsSimple({
           >
             <div className="team-payment-card-head">
               <div>
-                <span className="eyebrow">Milestone 4</span>
                 <h3>{approval.delegation?.status === "Confirmed" ? "Confirmed remaining balance" : "Estimated remaining balance"}</h3>
               </div>
               <span
@@ -9126,7 +9154,7 @@ function TeamOnboardingProgress({
   const phaseStatus = (stage: Row) => {
     if (stage.done) return { state: "completed", label: "Completed" };
     if (stage.key === "deposit" && depositOpen) return { state: "available", label: "Available now" };
-    if (stage.key === "registration" && reviewStatus === "awaiting_admin") return { state: "waiting", label: "Waiting for approval" };
+    if (stage.key === "registration" && reviewStatus === "awaiting_admin") return { state: "available", label: "Continue draft" };
     if (stage.key === "registration") return { state: "available", label: "Available now" };
     if (stage.state === "current") return { state: "available", label: "Available now" };
     return { state: "upcoming", label: "Upcoming" };
@@ -9134,14 +9162,17 @@ function TeamOnboardingProgress({
   const localAction = !localSetup
     ? "Complete team information"
     : reviewStatus === "awaiting_admin"
-      ? "No action required — registration approval is pending"
+      ? "Registration approval is pending. While you wait, draft your delegation and plan rooms. The deposit opens after approval."
       : reviewStatus === "changes_requested"
         ? "Review the requested changes"
         : reviewStatus !== "approved_payment_open"
           ? "Confirm your team information to open the deposit payment"
           : "Continue with the fixed deposit and final delegation";
   const displayAction = depositOpen
-    ? `Pay the fixed €1,560 deposit by 1 February. You do not need to finish your Final Delegation List first; submit it by 15 February.`    : !current || (current.key === "setup" && !setupStage?.done)
+    ? `Your €1,560 deposit is available to pay now. You can continue editing your draft delegation and submit the Final Delegation List by 15 February.`
+    : reviewStatus === "awaiting_admin"
+      ? localAction
+    : !current || (current.key === "setup" && !setupStage?.done)
       ? localAction
       : data.action || localAction;
   const preparationActionPage =
@@ -9163,7 +9194,7 @@ function TeamOnboardingProgress({
           : current?.key === "review" ||
               current?.key === "confirmation" ||
               current?.key === "registration_review"
-            ? "review"
+            ? reviewStatus === "awaiting_admin" ? "delegation" : "review"
             : current?.key === "final_delegation" || current?.key === "assistant_details"
               ? "delegation"
             : current?.key === "deposit" || current?.key === "balance"
@@ -9180,18 +9211,24 @@ function TeamOnboardingProgress({
             {data.team?.name || teamData?.team?.name || "Tournament setup"}
           </h2>
           <p>
-            Registration, deposit and final payment progress with key deadlines.
+            The full journey in four phases, with every action and deadline.
           </p>
         </div>
         <span className="onboarding-current">
-          {depositOpen ? "Deposit available now" : currentGroup?.label || "Team setup"}
+          {depositOpen && teamData?.team?.delegation_status !== "Confirmed" ? "Deposit and delegation can proceed together" : depositOpen ? "Deposit available now" : currentGroup?.label || "Team setup"}
         </span>
       </div>
       <div className="onboarding-stepper">
-        {groupedStages.slice(0, 3).map((stage: Row) => {
+        {groupedStages.map((stage: Row) => {
           const status = phaseStatus(stage);
           const visualState = status.state === "completed" ? "done" : status.state === "available" ? "current" : status.state;
-          const targetPage = stage.key === "registration" ? "info" : stage.key === "deposit" ? "finance" : current?.key === "balance" ? "finance" : "delegation";
+          const targetPage = stage.key === "registration"
+            ? reviewStatus === "awaiting_admin" ? "delegation" : reviewStatus === "changes_requested" ? "review" : "info"
+            : stage.key === "deposit"
+              ? "finance"
+              : stage.key === "delegation_payment"
+                ? current?.key === "balance" ? "finance" : "delegation"
+                : current?.key === "preparation" ? preparationActionPage || "tournament-info" : "delegation";
           const locked = status.state === "upcoming" || status.state === "waiting";
           return (
             <button type="button" className={`onboarding-step ${visualState}`} key={stage.key} disabled={locked} onClick={() => onNavigate(targetPage)} aria-label={`${stage.label}: ${status.label}`}>
@@ -9208,11 +9245,15 @@ function TeamOnboardingProgress({
       </div>
       <div className="onboarding-action">
         <div>
-          <small>Next action</small>
+            <small>{depositOpen ? "Deposit and delegation are separate" : "Next action"}</small>
           <strong>{displayAction}</strong>
           {data.payment?.due && <em>Due {fmtDate(data.payment.due)}</em>}
         </div>
-        {actionPage && <button type="button" className="onboarding-action-link" onClick={() => onNavigate(actionPage)}>Open next action</button>}
+        {(actionPage || depositOpen) && <div className="onboarding-action-links">
+          {actionPage && <button type="button" className="onboarding-action-link" onClick={() => onNavigate(actionPage)}>{depositOpen ? "Open Payments" : reviewStatus === "awaiting_admin" ? "Manage delegation" : "Open next action"}</button>}
+          {depositOpen && <button type="button" className="onboarding-action-link secondary" onClick={() => onNavigate("delegation")}>Manage delegation</button>}
+          {!depositOpen && reviewStatus === "awaiting_admin" && <button type="button" className="onboarding-action-link secondary" onClick={() => onNavigate("rooms")}>Plan rooms</button>}
+        </div>}
       </div>
     </section>
   );
@@ -9294,19 +9335,14 @@ function TeamInfoV2({
     [stepValid, setStepValid] = useState(false),
     [wizardRevision, setWizardRevision] = useState(0),
     [teamInfoDirty, setTeamInfoDirty] = useState(false);
-  const [reviewData, setReviewData] = useState<Record<string, string>>({});
   const delegationLocked = String(team?.delegation_status || "Draft") !== "Draft" || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-02-15";
   const hasEmergencyContact = Boolean(String(team?.emergency_contact_name || "").trim() && String(team?.emergency_contact_phone || "").trim());
   const wizardFormRef = useRef<HTMLFormElement>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const teamSteps = [
-    "Team name",
-    "Country",
-    "Team logo",
-    "Contact details",
-    "Delegation",
-    "Invoice",
-    "Review",
+    "Team profile",
+    "Contacts",
+    "Delegation & invoice",
   ];
   useEffect(() => {
     setInvoiceRequested(Boolean(team?.invoice_requested));
@@ -9339,42 +9375,30 @@ function TeamInfoV2({
     const formData = new FormData(form);
     const value = (name: string) => String(formData.get(name) || "").trim();
     let valid = true;
-    if (teamStep === 1) valid = Boolean(value("name"));
-    if (teamStep === 2) valid = Boolean(value("address_country"));
-    if (teamStep === 3) {
+    if (teamStep === 1) {
       const logoFile = formData.get("logo_file");
       const hasLogo = (Boolean(team.logo) && !removeLogo) || (logoFile instanceof File && logoFile.size > 0);
-      valid = hasLogo;
+      valid = Boolean(value("name")) && Boolean(value("address_country")) && hasLogo;
     }
-    if (teamStep === 4) {
+    if (teamStep === 2) {
       valid = Boolean(value("contact_person")) &&
         /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("contact_email"));
     }
-    if (teamStep === 5) {
+    if (teamStep === 3) {
       const expected = delegationLocked ? Number(team?.expected_delegation_size) : Number(value("expected_delegation_size"));
-      valid = Number.isInteger(expected) && expected >= 1 && expected <= 16;
-    }
-    if (teamStep === 6) {
-      valid = !invoiceRequested || (
+      const invoiceValid = !invoiceRequested || (
         Boolean(value("billing_name")) &&
         Boolean(value("billing_address")) &&
         Boolean(value("billing_postal_code")) &&
         Boolean(value("billing_city")) &&
         Boolean(value("billing_country"))
       );
+      valid = Number.isInteger(expected) && expected >= 1 && expected <= 16 && invoiceValid;
     }
     setStepValid(valid);
   }
   useEffect(() => { readStepValidity(); }, [teamStep, invoiceRequested, wizardRevision, team, removeLogo, logoSelected, delegationLocked]);
   function handleWizardInput() {
-    const form = wizardFormRef.current;
-    if (form) {
-      const values = Object.fromEntries(new FormData(form).entries());
-      setReviewData(Object.fromEntries(Object.entries(values).map(([key, value]) => [
-        key,
-        value instanceof File ? value.name : String(value),
-      ])));
-    }
     setWizardRevision((value) => value + 1);
     readStepValidity();
   }
@@ -9653,21 +9677,19 @@ function TeamInfoV2({
           <div className="wizard-content-inner">
             <div className="wizard-question">
               <div className="wizard-question-icon"><UserRoundCog /></div>
-              <h3>{teamStep === 1 ? "What is the team name?" : teamStep === 2 ? "Where is the team from?" : teamStep === 3 ? "Update the team logo" : teamStep === 4 ? "Who is the main team contact?" : teamStep === 5 ? "How large is the delegation?" : teamStep === 6 ? "Does the team need an invoice?" : "Review team information"}</h3>
+              <h3>{teamStep === 1 ? "Tell us about your team" : teamStep === 2 ? "Who should we contact?" : "Delegation estimate and invoice"}</h3>
               
             </div>
             <div hidden={teamStep !== 1}>
               <Field label="Team name" name="name" defaultValue={team.name} required />
-            </div>
-            <div hidden={teamStep !== 2}>
               <TeamCountryField defaultValue={team.address_country || ""} />
             </div>
-            <div hidden={teamStep !== 3} className="team-identity-step">
+            <div hidden={teamStep !== 1} className="team-identity-step">
               <Field label="Team logo" name="logo_file" type="file" required={!team.logo || removeLogo} children={<div className="file-picker-control"><input ref={logoInputRef} name="logo_file" type="file" accept="image/*" required={!team.logo || removeLogo} onChange={(event) => { setLogoSelected(Boolean(event.target.files?.length)); setRemoveLogo(false); }} />{logoSelected && <button className="btn small icon-only" type="button" title="Clear selected logo file" aria-label="Clear selected logo file" onClick={() => { if (logoInputRef.current) logoInputRef.current.value = ""; setLogoSelected(false); }}><Trash2 /></button>}</div>} />
               <p className="wizard-help">Maximum upload size: 10 MB. Recommended file: PNG with a transparent background.</p>
               {(team.logo || removeLogo) && <div className="team-media-control"><img className="logo-preview" src={team.logo || undefined} alt={team.logo ? "Current team logo" : ""} />{team.logo && <button className="btn danger small" type="button" onClick={() => setRemoveLogo(true)}>{removeLogo ? "Logo will be removed" : "Remove team logo"}</button>}</div>}
             </div>
-            <div hidden={teamStep !== 4} className="team-contact-details-step">
+            <div hidden={teamStep !== 2} className="team-contact-details-step">
               <Field label="Contact full name" name="contact_person" defaultValue={team.contact_person} required />
               <Field label="Contact email address" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               
@@ -9679,42 +9701,22 @@ function TeamInfoV2({
                 </div>
               </div>
             </div>
-            <div hidden={teamStep !== 5}>
+            <div hidden={teamStep !== 3}>
               <Field label="Enter the expected number of people in your delegation (maximum 16)." name="expected_delegation_size" required children={<input name="expected_delegation_size" type="number" min={1} max={16} defaultValue={team.expected_delegation_size ?? ""} required disabled={delegationLocked} />} />
+              <p className="wizard-help">This is an estimate for planning. Add or remove actual members on the Delegation page. The deposit stays €1,560 regardless of this number.</p>
               {delegationLocked && (
                 <p className="wizard-help">
                   The delegation size can be changed until the Final Delegation List is submitted. The deposit payment does not lock the delegation.
                 </p>
               )}
             </div>
-            <div hidden={teamStep !== 6} className="team-invoice-options-step">
+            <div hidden={teamStep !== 3} className="team-invoice-options-step">
               <label className="portal-field wide checkbox-field"><input name="invoice_requested" type="checkbox" value="1" checked={invoiceRequested} onChange={(event) => { setInvoiceRequested(event.target.checked); setWizardRevision((value) => value + 1); }} /><span>I would like to receive an invoice during payment for administration.</span></label>
               {invoiceRequested && <div className="team-invoice-fields">
                 <div className="team-invoice-row"><Field label="Billing name / organisation" name="billing_name" defaultValue={team.billing_name || ""} required /><Field label="VAT / company number (optional)" name="vat_number" defaultValue={team.vat_number || ""} /></div>
                 <div className="team-invoice-row"><Field label="Street and house number" name="billing_address" defaultValue={team.billing_address || ""} required /><Field label="Postal code" name="billing_postal_code" defaultValue={team.billing_postal_code || ""} required /></div>
                 <div className="team-invoice-row"><Field label="City" name="billing_city" defaultValue={team.billing_city || ""} required /><Field label="Country" name="billing_country" defaultValue={team.billing_country || ""} required /></div>
               </div>}
-            </div>
-            <div hidden={teamStep !== 7} className="team-wizard-review">
-              <h4>Review team information</h4>
-              <p>Check the details below, then save your changes.</p>
-              <div className="team-wizard-review-actions" aria-label="Edit information sections">
-                <button type="button" className="btn small" onClick={() => setTeamStep(1)}>Edit team profile</button>
-                <button type="button" className="btn small" onClick={() => setTeamStep(4)}>Edit contacts</button>
-                <button type="button" className="btn small" onClick={() => setTeamStep(5)}>Edit delegation</button>
-                <button type="button" className="btn small" onClick={() => setTeamStep(6)}>Edit invoice</button>
-              </div>
-              <dl className="team-info-review-list">
-                <div><dt>Team name</dt><dd>{reviewData.name || team.name || "Not provided"}</dd></div>
-                <div><dt>Country</dt><dd>{reviewData.address_country || team.address_country || "Not provided"}</dd></div>
-                <div><dt>Contact person</dt><dd>{reviewData.contact_person || team.contact_person || "Not provided"}</dd></div>
-                <div><dt>Contact email</dt><dd>{reviewData.contact_email || team.contact_email || accountEmail || "Not provided"}</dd></div>
-                <div><dt>Tournament contact</dt><dd>{reviewData.emergency_contact_name || team.emergency_contact_name || "Not provided"}</dd></div>
-                <div><dt>Tournament phone</dt><dd>{reviewData.emergency_contact_phone || team.emergency_contact_phone || "Not provided"}</dd></div>
-                <div><dt>Expected delegation</dt><dd>{reviewData.expected_delegation_size || String(team.expected_delegation_size || "Not provided")}</dd></div>
-                <div><dt>Team logo</dt><dd>{removeLogo ? "Will be removed" : logoSelected ? "New logo selected" : team.logo ? "Uploaded" : "Not uploaded"}</dd></div>
-                <div><dt>Invoice</dt><dd>{invoiceRequested ? reviewData.billing_name || team.billing_name || "Details added" : "Not requested"}</dd></div>
-              </dl>
             </div>
           </div>
         </div>
@@ -9840,6 +9842,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
             value="31 March 2027"
             note="Complete all assistant details by this date. Details lock afterwards; administrators can reopen them for exceptions."
           />
+          <TournamentInfoCard icon={<CalendarDays />} label="FINAL PREPARATION" value="1 April 2027" note="Complete room assignments, tournament contact details and individual needs by this date." />
         </div>
       </section>
 
