@@ -8302,16 +8302,18 @@ function UsersPanel({ refresh }: { refresh: number }) {
                     </small>
                   )}
                 </span>
-                <Badge>{u.role}</Badge>
-                {String(u.role).toUpperCase() === "ADMIN" && (
-                  <span
-                    className={`portal-badge ${Number(u.mfa_enabled) === 1 ? "mfa-enabled" : "mfa-disabled"}`}
-                    aria-label={`Multi-factor authentication ${Number(u.mfa_enabled) === 1 ? "enabled" : "not enabled"}`}
-                  >
-                    MFA {Number(u.mfa_enabled) === 1 ? "enabled" : "not enabled"}
-                  </span>
-                )}
-                <Badge>{u.active ? "Active" : "Inactive"}</Badge>
+                <span className="user-statuses">
+                  <Badge>{u.role}</Badge>
+                  {String(u.role).toUpperCase() === "ADMIN" && (
+                    <span
+                      className={`portal-badge ${Number(u.mfa_enabled) === 1 ? "mfa-enabled" : "mfa-disabled"}`}
+                      aria-label={`Multi-factor authentication ${Number(u.mfa_enabled) === 1 ? "enabled" : "not enabled"}`}
+                    >
+                      MFA {Number(u.mfa_enabled) === 1 ? "enabled" : "not enabled"}
+                    </span>
+                  )}
+                  <Badge>{u.active ? "Active" : "Inactive"}</Badge>
+                </span>
                 <div className="row-actions">
                   <button
                     onClick={(event) => {
