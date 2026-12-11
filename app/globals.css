@@ -11890,7 +11890,7 @@ input[type="number"]::-webkit-outer-spin-button {
 
 
 /* Four onboarding phases keep the full team journey visible without crowding the card. */
-.onboarding-stepper{grid-template-columns:repeat(4,minmax(0,1fr))}
+.onboarding-stepper{grid-template-columns:repeat(3,minmax(0,1fr))}
 .onboarding-step{align-items:flex-start;min-height:112px}
 .onboarding-step-copy{display:grid;gap:6px;min-width:0}
 .onboarding-step-copy b{line-height:1.25}
