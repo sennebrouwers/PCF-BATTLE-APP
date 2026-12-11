@@ -930,8 +930,32 @@ function simplePdf(lines: string[]) {
 }
 function acceptsMutation(req: NextRequest) {
   const origin = req.headers.get("origin"),
-    fetchSite = req.headers.get("sec-fetch-site");
-  return fetchSite !== "cross-site" && (!origin || origin === new URL(req.url).origin);
+    fetchSite = req.headers.get("sec-fetch-site"),
+    expectedOrigin = new URL(req.url).origin;
+  if (fetchSite === "cross-site") return false;
+  if (origin) return origin === expectedOrigin;
+  const referer = req.headers.get("referer");
+  if (referer) {
+    try {
+      return new URL(referer).origin === expectedOrigin;
+    } catch {
+      return false;
+    }
+  }
+  return fetchSite === "same-origin";
+}
+function normalizeIban(value: unknown) {
+  return String(value || "").replace(/\s+/g, "").toUpperCase();
+}
+function isValidIban(value: string) {
+  if (value.length < 15 || value.length > 34 || !/^[A-Z]{2}\d{2}[A-Z0-9]+$/.test(value)) return false;
+  const rearranged = value.slice(4) + value.slice(0, 4);
+  let remainder = 0;
+  for (const character of rearranged) {
+    const digits = character >= "A" && character <= "Z" ? String(character.charCodeAt(0) - 55) : character;
+    for (const digit of digits) remainder = (remainder * 10 + Number(digit)) % 97;
+  }
+  return remainder === 1;
 }
 function clientAddress(req: NextRequest) {
   const forwarded = req.headers.get("x-forwarded-for");
@@ -3317,25 +3341,42 @@ export async function POST(
     if (path === "finance/settings") {
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
       await ensureFinanceSchema();
-      const depositDueDate = "2027-02-01";
-      const finalDueDate = "2027-03-01";
-      const validDate = (value: string) =>
-        !value ||
-        (/^\d{4}-\d{2}-\d{2}$/.test(value) &&
-          new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value);
-      if (!validDate(depositDueDate) || !validDate(finalDueDate))
-        return out({ error: "Enter valid deposit and balance due dates." }, 422);
+      const password = String(body.password || "");
+      const admin: any = await db().prepare("SELECT password FROM users WHERE id=? AND role='ADMIN' AND active=1").bind(u.id).first();
+      if (!password || !admin || !(await verifyPassword(password, String(admin.password || ""))))
+        return out({ error: "Confirm the change with your current admin password." }, 403);
       const fields = ["price_per_person","deposit_percentage","deposit_due_days","final_due_days","deposit_due_date","final_due_date","legal_name","address","vat_number","email","iban","bic","bank_name"];
       const fixedValues: Record<string, string | number> = { price_per_person: 325, deposit_percentage: 30, deposit_due_days: 30, final_due_days: 30, deposit_due_date: "2027-02-01", final_due_date: "2027-03-01" };
-      const numericFields = ["price_per_person","deposit_percentage","deposit_due_days","final_due_days"];
-      const values = fields.map((field) => field in fixedValues ? fixedValues[field] : numericFields.includes(field) ? Number(body[field] || 0) : String(body[field] || "").trim() || null);
+      const submittedFields = fields.filter((field) => Object.prototype.hasOwnProperty.call(body, field));
+      if (!submittedFields.length) return out({ error: "No finance settings were supplied." }, 422);
+      const cleanValues: Record<string, string | number | null> = {};
+      for (const field of submittedFields) {
+        if (field in fixedValues) {
+          cleanValues[field] = fixedValues[field];
+          continue;
+        }
+        const value = String(body[field] ?? "").trim();
+        if (field === "iban") {
+          const iban = normalizeIban(value);
+          if (!isValidIban(iban)) return out({ error: "Enter a valid IBAN before saving." }, 422);
+          cleanValues[field] = iban;
+        } else if (field === "bic") {
+          const bic = value.replace(/\s+/g, "").toUpperCase();
+          if (bic && !/^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic)) return out({ error: "Enter a valid BIC or leave it blank." }, 422);
+          cleanValues[field] = bic || null;
+        } else {
+          if (value.length > (field === "address" ? 500 : 254)) return out({ error: `The ${field.replaceAll("_", " ")} is too long.` }, 422);
+          if (field === "email" && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return out({ error: "Enter a valid finance contact email." }, 422);
+          cleanValues[field] = value || null;
+        }
+      }
       const updatedAt = now();
-      await db().prepare(`UPDATE finance_settings SET ${fields.map((field) => `${field}=?`).join(",")},updated_at=? WHERE id='default'`).bind(...values, updatedAt).run();
-      if (depositDueDate)
-        await db().prepare("UPDATE invoices SET due_at=?,updated_at=? WHERE invoice_type='DEPOSIT' AND status NOT IN ('paid','cancelled')").bind(depositDueDate, updatedAt).run();
-      if (finalDueDate)
-        await db().prepare("UPDATE invoices SET due_at=?,updated_at=? WHERE invoice_type='BALANCE' AND status NOT IN ('paid','cancelled')").bind(finalDueDate, updatedAt).run();
-      await log(u, "UPDATE", "finance_settings", "default", { fields: Object.keys(body).sort() });
+      await db().prepare(`UPDATE finance_settings SET ${submittedFields.map((field) => `${field}=?`).join(",")},updated_at=? WHERE id='default'`).bind(...submittedFields.map((field) => cleanValues[field]), updatedAt).run();
+      if (submittedFields.includes("deposit_due_date"))
+        await db().prepare("UPDATE invoices SET due_at=?,updated_at=? WHERE invoice_type='DEPOSIT' AND status NOT IN ('paid','cancelled')").bind(cleanValues.deposit_due_date, updatedAt).run();
+      if (submittedFields.includes("final_due_date"))
+        await db().prepare("UPDATE invoices SET due_at=?,updated_at=? WHERE invoice_type='BALANCE' AND status NOT IN ('paid','cancelled')").bind(cleanValues.final_due_date, updatedAt).run();
+      await log(u, "UPDATE", "finance_settings", "default", { fields: submittedFields.sort(), sensitiveChange: submittedFields.some((field) => ["iban", "bic", "bank_name", "legal_name"].includes(field)) });
       return out({ ok: true });
     }
     if (path === "finance/record-payment") {

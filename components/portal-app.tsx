@@ -5807,10 +5807,13 @@ function Finance({
   }, [editing]);
   async function saveSettings(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const password = window.prompt("Confirm these finance changes with your current admin password.");
+    if (!password) return;
     try {
+      const values = Object.fromEntries(new FormData(e.currentTarget));
       await api("/finance/settings", {
         method: "POST",
-        body: JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))),
+        body: JSON.stringify({ ...values, password }),
       });
       toast.success("Finance settings saved");
       finance.load();
@@ -6555,10 +6558,13 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
   }
   async function saveSettings(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const password = window.prompt("Confirm these finance changes with your current admin password.");
+    if (!password) return;
     try {
+      const values = Object.fromEntries(new FormData(e.currentTarget));
       await api("/finance/settings", {
         method: "POST",
-        body: JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))),
+        body: JSON.stringify({ ...values, password }),
       });
       toast.success("Finance settings saved");
       finance.load();
