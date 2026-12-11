@@ -12004,3 +12004,58 @@ button.onboarding-step{display:flex!important;flex-direction:column!important;al
   width: 16px !important;
   height: 16px !important;
 }
+
+
+/* A separate payment journey makes the active obligation distinct from its payment status. */
+.payment-progress-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.payment-progress-step {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.payment-progress-step.active {
+  border-color: var(--pink);
+  background: color-mix(in srgb, var(--pink) 9%, var(--surface));
+  box-shadow: inset 4px 0 0 var(--pink), 0 0 0 2px color-mix(in srgb, var(--pink) 12%, transparent);
+}
+.payment-progress-step.completed { border-color: color-mix(in srgb, #2f9b68 60%, var(--line)); }
+.payment-progress-step.waiting { color: var(--muted); }
+.payment-progress-marker {
+  display: grid; place-items: center; width: 32px; height: 32px;
+  border: 1px solid var(--line); border-radius: 50%; font-weight: 800;
+}
+.payment-progress-step.active .payment-progress-marker { color: #fff; background: var(--pink); border-color: var(--pink); }
+.payment-progress-step.completed .payment-progress-marker { color: #fff; background: #2f9b68; border-color: #2f9b68; }
+.payment-progress-copy { display: grid; gap: 3px; min-width: 0; }
+.payment-progress-copy small { color: var(--pink); font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.payment-progress-step.waiting .payment-progress-copy small { color: var(--muted); }
+.payment-progress-copy strong { font-size: .95rem; }
+.payment-progress-copy > span { color: var(--muted); font-size: .8rem; line-height: 1.4; }
+.payment-progress-state { color: var(--muted); font-size: .75rem; font-weight: 750; text-align: right; }
+.payment-progress-step.active .payment-progress-state { color: var(--pink); }
+.payment-progress-connector { align-self: center; height: 2px; background: var(--line); }
+.payment-stage-card.current { border-inline-start: 5px solid var(--pink); background: color-mix(in srgb, var(--pink) 4%, var(--surface)); }
+.payment-progress-heading { grid-column: 1 / -1; display: grid; gap: 3px; }
+.payment-progress-heading strong { font-size: .95rem; }
+.payment-progress-heading span { color: var(--muted); font-size: .8rem; line-height: 1.4; }
+@media (max-width: 760px) {
+  .payment-progress-steps { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .payment-progress-connector { width: 2px; height: 12px; justify-self: 30px; }
+  .payment-progress-step { grid-template-columns: 34px minmax(0, 1fr); }
+  .payment-progress-state { grid-column: 2; text-align: left; }
+}

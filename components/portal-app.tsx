@@ -7384,6 +7384,12 @@ function TeamPaymentsSimple({
     paymentOverpayment = Math.max(0, depositPaid - participationTotal);
   const paymentOutstanding = Math.max(0, Math.max(totalAmount, depositAmount) - totalPaid);
   const paymentOpen = Boolean(deposit);
+  const depositStepState = depositComplete ? "completed" : "active";
+  const balanceStepState = balanceComplete
+    ? "completed"
+    : depositComplete && delegationConfirmed && balanceAmount > 0
+      ? "active"
+      : "waiting";
   const phase = !paymentOpen
     ? status === "awaiting_admin"
       ? "admin"
@@ -7518,6 +7524,31 @@ function TeamPaymentsSimple({
               <span>{creditBalance > 0 ? "Flagged for administrative review" : "Includes the fixed deposit if it is still unpaid"}</span>
             </article>
           </div>
+          <section className="payment-progress-steps" aria-label="Payment progress">
+            <div className="payment-progress-heading">
+              <strong>Payment progress</strong>
+              <span>The deposit is due first. The remaining balance follows delegation approval.</span>
+            </div>
+            <article className={`payment-progress-step ${depositStepState}`} aria-current={depositStepState === "active" ? "step" : undefined}>
+              <span className="payment-progress-marker">{depositComplete ? "✓" : "1"}</span>
+              <div className="payment-progress-copy">
+                <small>{depositComplete ? "Completed" : "Current step"}</small>
+                <strong>Deposit</strong>
+                <span>€1,560 · due 1 February</span>
+              </div>
+              <span className="payment-progress-state">{depositComplete ? "Paid" : "Payment due"}</span>
+            </article>
+            <span className="payment-progress-connector" aria-hidden="true" />
+            <article className={`payment-progress-step ${balanceStepState}`} aria-current={balanceStepState === "active" ? "step" : undefined}>
+              <span className="payment-progress-marker">{balanceComplete ? "✓" : "2"}</span>
+              <div className="payment-progress-copy">
+                <small>{balanceStepState === "active" ? "Current step" : balanceStepState === "completed" ? "Completed" : "Waiting"}</small>
+                <strong>Remaining balance</strong>
+                <span>Due 1 March · after delegation approval</span>
+              </div>
+              <span className="payment-progress-state">{balanceAmount === 0 && balanceComplete ? paymentOverpayment > 0 ? "Review overpayment" : "No balance due" : balanceStepState === "completed" ? "Paid" : balanceStepState === "active" ? "Payment due" : "List approval needed"}</span>
+            </article>
+          </section>
           <details className="payment-cost-breakdown">
             <summary>View cost breakdown</summary>
             <div className="payment-cost-breakdown-content">
