@@ -1990,7 +1990,7 @@ async function seed(force = false, preserveAdminId?: string) {
           800,
           "Tournament registration",
           i < 5 ? "paid" : i === 7 ? "overdue" : "pending",
-          "2027-04-01",
+          "2027-03-31",
           null,
           null,
           ts,
