@@ -7,7 +7,7 @@ export const PCF_BATTLE_2027 = {
   depositDeadline: "2027-02-01",
   finalDelegationDeadline: "2027-02-15",
   finalPaymentDeadline: "2027-03-01",
-  assistantDetailsDeadline: "2027-04-01",
+  assistantDetailsDeadline: "2027-03-31",
   delegationLimit: 16,
   playerLimit: 8,
   venue: {
