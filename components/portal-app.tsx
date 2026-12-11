@@ -1655,17 +1655,30 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
 }
 
 const ONBOARDING_STAGE_GROUPS = [
-  { key: "setup", label: "Team information", keys: ["setup"] },
   {
-    key: "confirmation",
-    label: "Registration approval",
-    keys: ["confirmation", "registration_review"],
+    key: "registration",
+    label: "Registration",
+    detail: "Team information · delegation · rooms · review · confirmation · approval",
+    keys: ["setup", "delegation", "rooms", "review", "confirmation", "registration_review"],
   },
-  { key: "deposit", label: "Deposit · 1 February", keys: ["deposit"] },
-  { key: "delegation", label: "Final delegation · 15 February", keys: ["final_delegation"] },
-  { key: "payment", label: "Final payment · 1 March", keys: ["balance"] },
-  { key: "assistants", label: "Assistant details · 1 April", keys: ["assistant_details"] },
-  { key: "ready", label: "Preparation & ready", keys: ["preparation", "ready"] },
+  {
+    key: "deposit",
+    label: "Fixed deposit",
+    detail: "Pay €1,560 by 1 February · delegation stays editable",
+    keys: ["deposit"],
+  },
+  {
+    key: "delegation_payment",
+    label: "Final delegation & payment",
+    detail: "Submit the list by 15 February · pay the remaining balance by 1 March",
+    keys: ["final_delegation", "balance"],
+  },
+  {
+    key: "tournament_ready",
+    label: "Tournament preparation",
+    detail: "Groups announced · 31 March · assistant details due · 31 March · final preparation · tournament ready",
+    keys: ["assistant_details", "preparation", "ready"],
+  },
 ];
 function groupOnboardingStages(stages: Row[]) {
   return ONBOARDING_STAGE_GROUPS.map((group) => {
@@ -1709,19 +1722,13 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
             </div>
             <div className="admin-onboarding-stages">
               {groupedStages.map((stage: Row) => (
-                <span
-                  className={
-                    stage.done
-                      ? "done"
-                      : stage.state === "current"
-                        ? "current"
-                        : "upcoming"
-                  }
+                <div
+                  className={`admin-onboarding-phase ${stage.done ? "done" : stage.state === "current" ? "current" : "upcoming"}`}
                   key={stage.key}
                 >
                   <i>{stage.done ? "✓" : "·"}</i>
-                  {stage.label}
-                </span>
+                  <div><b>{stage.label}</b><small>{stage.detail}</small></div>
+                </div>
               ))}
             </div>
             <div className="admin-onboarding-status">
@@ -4999,7 +5006,7 @@ function Delegation({
         )}
         </div>
       </div>
-      {unassignedAssistants > 0 && !admin && <div className="review-status-banner warning"><strong>Assistant details required</strong><span>You have {unassignedAssistants} unassigned assistant positions. Please complete all assistant details by 1 April 2027.</span></div>}
+      {unassignedAssistants > 0 && !admin && <div className="review-status-banner warning"><strong>Assistant details required</strong><span>You have {unassignedAssistants} unassigned assistant positions. Please complete all assistant details by 31 March 2027.</span></div>}
       <div className="portal-table">
         {shown.map((m) => (
           <div className={`portal-row member-row ${Number(m.unassigned_assistant || 0) ? "member-row-unassigned" : ""}`} key={m.id}>
@@ -5022,7 +5029,7 @@ function Delegation({
               {m.role === "PLAYER" ? `#${m.number || "—"}` : ""}
             </span>
             <Badge>
-              {Number(m.unassigned_assistant || 0) && admin && new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-04-01" ? "Admin review required" : Number(m.unassigned_assistant || 0) ? "Assistant · details needed" : m.member_type === "ASSISTANT" ? "Assistant" : m.member_type === "PLAYER"
+              {Number(m.unassigned_assistant || 0) && admin && new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-03-31" ? "Admin review required" : Number(m.unassigned_assistant || 0) ? "Assistant · details needed" : m.member_type === "ASSISTANT" ? "Assistant" : m.member_type === "PLAYER"
                 ? "Player"
                 : m.member_type === "COACH" ||
                     m.staff_role === "HEAD_COACH" ||
@@ -5039,8 +5046,8 @@ function Delegation({
                 View details
               </button>
               <button
-                disabled={!admin && m.member_type === "ASSISTANT" && new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-04-01"}
-                title={!admin && m.member_type === "ASSISTANT" && new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-04-01" ? "Assistant details are locked after 1 April 2027." : undefined}
+                disabled={!admin && m.member_type === "ASSISTANT" && new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-03-31"}
+                title={!admin && m.member_type === "ASSISTANT" && new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-03-31" ? "Assistant details are locked after 31 March 2027." : undefined}
                 onClick={() => {
                   const type =
                     m.member_type === "ASSISTANT"
@@ -5100,7 +5107,7 @@ function Delegation({
           </div>
         </div>
       )}
-      {!admin && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus}</strong><span>{currentTeamLocked ? "The delegation size is locked, but assistant details can still be modified until 1 April 2027." : Number(selectedTeam?.delegation_exception_open || 0) ? `PCF BATTLE reopened this delegation for exceptional changes. ${16 - shown.length} positions remain available.` : `You can adjust members and submit your Final Delegation List by 15 February 2027. ${16 - shown.length} positions remain available.`}</span>{!currentTeamLocked && <Confirm title="Submit and lock the Final Delegation List?" text="Submitting this list sends it for approval and locks the delegation size, player details and confirmed positions. You will need an administrator to reopen it for changes." warningText="Assistant details can still be completed or edited until 1 April 2027." confirmLabel="Submit and lock" onConfirm={() => delegationAction("finalize")}><button className="btn primary" type="button">Submit Final Delegation List</button></Confirm>}</div>}
+      {!admin && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus}</strong><span>{currentTeamLocked ? "The delegation size is locked, but assistant details can still be modified until 31 March 2027." : Number(selectedTeam?.delegation_exception_open || 0) ? `PCF BATTLE reopened this delegation for exceptional changes. ${16 - shown.length} positions remain available.` : `You can adjust members and submit your Final Delegation List by 15 February 2027. ${16 - shown.length} positions remain available.`}</span>{!currentTeamLocked && <Confirm title="Submit and lock the Final Delegation List?" text="Submitting this list sends it for approval and locks the delegation size, player details and confirmed positions. You will need an administrator to reopen it for changes." warningText="Assistant details can still be completed or edited until 1 April 2027." confirmLabel="Submit and lock" onConfirm={() => delegationAction("finalize")}><button className="btn primary" type="button">Submit Final Delegation List</button></Confirm>}</div>}
       {admin && selectedTeamId && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus}</strong><span>{shown.length} members · {players.length} players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned assistants</span>{delegationStatus === "Pending Approval" && <button className="btn primary" onClick={() => delegationAction("approve")}>Approve Final Delegation List</button>}{delegationStatus !== "Draft" && <button className="btn" onClick={() => delegationAction("reopen")}>Reopen Delegation</button>}</div>}
       <Modal
         title={editing?.id ? "Edit member" : "Add member"}
@@ -7872,7 +7879,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                   name="final_due_days"
                   value={settings.final_due_days || 30}
                 />
-                <p className="form-help wide">€325 per person · fixed €1,560 deposit due 1 February 2027 · final payment due 1 March 2027. The Final Delegation List is due 15 February 2027; assistant details are due 1 April 2027.</p>
+                <p className="form-help wide">€325 per person · fixed €1,560 deposit due 1 February 2027 · final payment due 1 March 2027. The Final Delegation List is due 15 February 2027; assistant details are due 31 March 2027.</p>
                 <Field
                   label="Legal organization name"
                   name="legal_name"
@@ -10024,7 +10031,7 @@ function TeamOnboardingProgress({
     { key: "deposit", label: "Deposit · 1 February", done: false, state: localRegistrationReview ? "current" : "upcoming" },
     { key: "final_delegation", label: "Final Delegation List · 15 February", done: false, state: "upcoming" },
     { key: "balance", label: "Final payment · 1 March", done: false, state: "upcoming" },
-    { key: "assistant_details", label: "Assistant details · 1 April", done: false, state: "upcoming" },
+    { key: "assistant_details", label: "Assistant details · 31 March", done: false, state: "upcoming" },
     { key: "preparation", label: "Final preparation", done: localPreparation, state: localPreparation ? "completed" : "upcoming" },
     { key: "ready", label: "Tournament Ready", done: false, state: "upcoming" },
   ];
@@ -10112,7 +10119,7 @@ function TeamOnboardingProgress({
             {data.team?.name || teamData?.team?.name || "Tournament setup"}
           </h2>
           <p>
-            Your next action and the following two milestones.
+            The full journey in four phases, with every action and deadline.
           </p>
         </div>
         <span className="onboarding-current">
@@ -10120,16 +10127,15 @@ function TeamOnboardingProgress({
         </span>
       </div>
       <div className="onboarding-stepper">
-        {(() => {
-          const currentIndex = Math.max(0, groupedStages.findIndex((stage: Row) => stage.state === "current"));
-          const start = Math.max(0, Math.min(currentIndex, groupedStages.length - 3));
-          return groupedStages.slice(start, start + 3).map((stage: Row, index: number) => (
-            <div className={`onboarding-step ${stage.done ? "done" : stage.state === "current" ? "current" : "upcoming"}`} key={stage.key}>
-              <span>{stage.done ? "✓" : start + index + 1}</span>
+        {groupedStages.map((stage: Row, index: number) => (
+          <div className={`onboarding-step ${stage.done ? "done" : stage.state === "current" ? "current" : "upcoming"}`} key={stage.key}>
+            <span>{stage.done ? "✓" : index + 1}</span>
+            <div className="onboarding-step-copy">
               <b>{stage.label}</b>
+              <small>{stage.detail}</small>
             </div>
-          ));
-        })()}
+          </div>
+        ))}
       </div>
       <div className="onboarding-action">
         <div>
@@ -10694,7 +10700,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
     { date: "2027-02-01", title: "Deposit payment", detail: "Pay the fixed €1,560 deposit. You can pay before finishing your delegation." },
     { date: "2027-02-15", title: "Final Delegation List", detail: "Submit the list to lock delegation size and the player list. Assistant details remain editable through 1 April." },
     { date: "2027-03-01", title: "Final payment", detail: "Pay the confirmed remaining balance." },
-    { date: "2027-04-01", title: "Assistant details", detail: "Complete all assistant details; they lock after this deadline." },
+    { date: "2027-03-31", title: "Assistant details", detail: "Complete all assistant details by this date; they lock afterwards." },
   ];
   const brusselsToday = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/Brussels",
@@ -10756,7 +10762,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
             icon={<CalendarDays />}
             label="FINAL DELEGATION LIST"
             value="15 February 2027"
-            note="Submitting locks the delegation size and player list. Submit by this date; assistant details remain editable through 1 April."
+            note="Submitting locks the delegation size and player list. Submit by this date; assistant details remain editable through 31 March."
           />
           <TournamentInfoCard
             icon={<CalendarDays />}
@@ -10773,7 +10779,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
           <TournamentInfoCard
             icon={<CalendarDays />}
             label="ASSISTANT DETAILS"
-            value="1 April 2027"
+            value="31 March 2027"
             note="Complete all assistant details by this date. Details lock afterwards; administrators can reopen them for exceptions."
           />
         </div>
