@@ -11964,3 +11964,12 @@ button.onboarding-step{display:grid!important;grid-template-columns:minmax(0,1fr
 .onboarding-step-copy>small{display:block;height:auto;white-space:normal;overflow-wrap:anywhere;word-break:normal}
 @container onboarding (max-width: 860px){button.onboarding-step{min-height:176px}}
 @container onboarding (max-width: 560px){button.onboarding-step{min-height:152px}}
+
+
+/* Use a strict vertical flow so wrapped status labels never collide with details. */
+button.onboarding-step{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;height:auto!important;min-height:176px;overflow:visible}
+.onboarding-step-copy{display:flex!important;flex:1 1 auto;flex-direction:column!important;align-items:stretch;justify-content:flex-start;gap:.75rem!important;width:100%;height:auto;min-height:0}
+.onboarding-step-heading{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:.55rem!important;width:100%;height:auto;min-height:0}
+.onboarding-step-heading>b{display:block;flex:none;width:100%;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.onboarding-step .onboarding-phase-status{position:static!important;align-self:flex-start!important;flex:0 1 auto!important;width:auto!important;height:auto!important;max-width:100%;margin:0!important;white-space:normal;overflow-wrap:anywhere}
+.onboarding-step-copy>small{display:block;flex:none;width:100%;height:auto;min-width:0;margin:0;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
