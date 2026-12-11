@@ -3342,7 +3342,17 @@ body {
   grid-template-columns: 30px 1fr auto auto;
 }
 .user-row {
-  grid-template-columns: 45px 1fr auto auto auto;
+  grid-template-columns: 45px minmax(0, 1fr) auto max-content;
+}
+.user-row .user-statuses {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.user-row .row-actions {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .user-management { display:grid; gap:16px; }
 .user-management-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:6px; border:1px solid var(--line); border-radius:14px; background:var(--surface-2); }
