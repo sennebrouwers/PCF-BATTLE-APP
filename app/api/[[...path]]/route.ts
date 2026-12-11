@@ -3152,8 +3152,10 @@ export async function GET(
       if (table === "links" && u.role !== "ADMIN")
         return out((await list(table, "WHERE active=1 ORDER BY sort_order,title", [], "id,title,url,dark_url,target_url,description,category,sort_order,active")));
       if (u.role !== "ADMIN") return out({ error: "Forbidden" }, 403);
-      if (table === "users")
-        return out((await db().prepare("SELECT u.id,u.email,u.role,u.name,u.team_id,u.country,u.photo,NULL AS phone,NULL AS whatsapp,u.active,u.created_at,u.updated_at,t.name team_name,t.phone team_phone FROM users u LEFT JOIN teams t ON t.id=u.team_id ORDER BY u.role,u.name").all()).results);
+      if (table === "users") {
+        await ensureMfaSchema();
+        return out((await db().prepare("SELECT u.id,u.email,u.role,u.name,u.team_id,u.country,u.photo,NULL AS phone,NULL AS whatsapp,u.active,u.created_at,u.updated_at,CASE WHEN u.role='ADMIN' THEN COALESCE(u.mfa_enabled,0) ELSE NULL END AS mfa_enabled,t.name team_name,t.phone team_phone FROM users u LEFT JOIN teams t ON t.id=u.team_id ORDER BY u.role,u.name").all()).results);
+      }
       const rows = await list(table);
       if (table !== "matches") return out(rows);
       return out(await withRefereeNames(rows));
