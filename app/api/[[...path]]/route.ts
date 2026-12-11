@@ -1401,13 +1401,19 @@ function teamInviteEmail(
   const selectedTeamsList = PCF_BATTLE_2027.selectedTeams.map((team) => "<li><strong>" + escapeEmailHtml(team.name) + "</strong> (" + escapeEmailHtml(team.country) + ")</li>").join("");
   const heading = selected ? "Your team has been selected" : "You have been invited";
   const preheader = selected
-    ? "Your PCF BATTLE 2027 selection and team platform access code."
+    ? "Your PCF BATTLE 2027 selection, team access code and key deadlines."
     : "Your invitation to join Powerchair Floorball Battle is ready.";
   const depositDueLabel = escapeEmailHtml(
     formatEmailDate(paymentDates?.deposit || "2027-02-01"),
   );
   const balanceDueLabel = escapeEmailHtml(
-    formatEmailDate(paymentDates?.balance || "2027-03-01"),
+    formatEmailDate(paymentDates?.balance || PCF_BATTLE_2027.finalPaymentDeadline),
+  );
+  const delegationDueLabel = escapeEmailHtml(
+    formatEmailDate(PCF_BATTLE_2027.finalDelegationDeadline),
+  );
+  const assistantDueLabel = escapeEmailHtml(
+    formatEmailDate(PCF_BATTLE_2027.assistantDetailsDeadline),
   );
   const intro = selected
     ? `Dear <strong>${safeClubName}</strong>,<br><br>We are delighted to inform you that your team has been officially selected to participate in the <strong>Powerchair Floorball Battle 2027!</strong><br><br>We look forward to welcoming your delegation to Leuven, Belgium, for an exciting international tournament bringing together eight teams.`
@@ -1423,9 +1429,14 @@ function teamInviteEmail(
         <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Competition days</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">1 &amp; 2 May 2027</td></tr>
         <tr><td style="padding:11px 14px;font-size:14px;font-weight:700;color:#52525b">Departure</td><td style="padding:11px 14px;font-size:14px;line-height:1.55;color:#27272a">3 May 2027</td></tr>
       </table>
-      <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Participation fee &amp; payment deadlines</h3>
-      <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#52525b">The participation fee is <strong>€${PCF_BATTLE_2027.participationFee} per person</strong>. The deposit is fixed at €1,560, calculated from the maximum delegation of 16 people. Your delegation size may still change until 15 February 2027. The remaining balance is based on your confirmed delegation size, less the deposit actually paid. Assistant positions may remain unassigned until 31 March 2027; assistant details can be edited or replaced until that date.</p>
-      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li><strong>${depositDueLabel}:</strong> fixed deposit of €1,560</li><li><strong>${balanceDueLabel}:</strong> remaining balance based on the confirmed delegation size</li></ul>
+      <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Participation fee &amp; key dates</h3>
+      <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#52525b">The participation fee is <strong>€${PCF_BATTLE_2027.participationFee} per person</strong>. The fixed €${PCF_BATTLE_2027.fixedDeposit.toLocaleString("en-GB")} deposit is calculated using all 16 available delegation places. You can pay it while your delegation is still a draft, and continue changing your list after payment.</p>
+      <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b">
+        <li><strong>${depositDueLabel} — Deposit:</strong> Pay the fixed €${PCF_BATTLE_2027.fixedDeposit.toLocaleString("en-GB")} deposit. It does not depend on your current delegation size.</li>
+        <li><strong>${delegationDueLabel} — Final Delegation List:</strong> Submit your list to confirm the delegation size and player list. These positions are locked after submission; assistant details can still be completed or changed.</li>
+        <li><strong>${balanceDueLabel} — Remaining balance:</strong> The amount is based on your confirmed delegation size, less deposit payments confirmed by the organisation. An unpaid deposit remains outstanding.</li>
+        <li><strong>${assistantDueLabel} — Assistant details &amp; final preparation:</strong> Complete assistant details, room assignments, tournament contact details and individual needs by this date. Assistant positions may remain unassigned until then, and assigned assistants can be edited or replaced. Group announcements are also planned for this date.</li>
+      </ul>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Delegation</h3>
       <ul style="margin:0 0 18px;padding-left:22px;font-size:14px;line-height:1.7;color:#52525b"><li>Each team may bring a delegation of up to ${PCF_BATTLE_2027.delegationLimit} people, including a maximum of ${PCF_BATTLE_2027.playerLimit} players.</li><li>All referees will be provided by the organisation in collaboration with IPCH.</li></ul>
       <h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Meals</h3>
@@ -1435,8 +1446,8 @@ function teamInviteEmail(
     : "";
   const platformDetails = selected
     ? `<h3 style="margin:22px 0 10px;font-size:18px;line-height:1.35;color:#18181b">Your team platform</h3>
-      <p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#52525b">To facilitate the preparations for the tournament, your team has been granted access to our online team platform. Through this platform, you will be able to manage your delegation and access important tournament information.</p>
-      <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#52525b">Please use the personal team access code below to set up your team account and sign in to the platform. </p>`
+      <p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#52525b">Your team portal is ready. Use the personal access code below to set up your account, enter your team information and start a draft delegation. You can arrange the deposit payment separately; you do not need to finish the delegation first, and paying the deposit will not lock your list.</p>
+      <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#52525b">You can also use the portal to manage rooms and find tournament information. Sign in at any time using the button below.</p>`
     : "";
   const emailClosing = selected
     ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.65;color:#52525b">If you have any questions regarding your participation or the tournament, please do not hesitate to contact us at <a href="mailto:hello@pcfbattle.be" style="color:#db2777">hello@pcfbattle.be</a>.</p>
