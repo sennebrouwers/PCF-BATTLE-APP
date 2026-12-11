@@ -11905,3 +11905,15 @@ input[type="number"]::-webkit-outer-spin-button {
 .admin-onboarding-phase.current{color:var(--pink);border-color:var(--pink);font-weight:800}
 @media(max-width:760px){.onboarding-stepper,.admin-onboarding-stages{grid-template-columns:repeat(2,minmax(0,1fr))}.onboarding-step{min-height:100px}.admin-onboarding-stages{overflow:visible;flex-wrap:initial}}
 @media(max-width:390px){.onboarding-stepper,.admin-onboarding-stages{grid-template-columns:1fr}}
+
+
+/* Status labels replace ordinal numbers in the team onboarding phases. */
+.onboarding-step{align-items:stretch}
+.onboarding-step-copy{width:100%;align-content:start}
+.onboarding-step-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.onboarding-step .onboarding-phase-status{flex:0 0 auto;width:auto;height:auto;min-width:0;padding:3px 8px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;font-size:.67rem;font-weight:700;line-height:1.35;white-space:nowrap}
+.onboarding-phase-status.completed{color:#16834b;background:#e5f7ed;border:1px solid #16834b}
+.onboarding-phase-status.available{color:var(--pink);background:color-mix(in srgb,var(--pink) 10%,var(--surface-2));border:1px solid var(--pink)}
+.onboarding-phase-status.upcoming{color:var(--muted);background:var(--surface-2);border:1px solid var(--line)}
+.onboarding-phase-status.waiting{color:#9a6700;background:#fff7d6;border:1px solid #d5a500}
+.onboarding-step.waiting{border-color:#d5a500;background:color-mix(in srgb,#f5c842 8%,var(--surface-2))}
