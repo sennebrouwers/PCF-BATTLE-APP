@@ -78,6 +78,15 @@ test("keeps role enforcement on the server", () => {
   assert.doesNotMatch(api, /WHERE referee_ids LIKE/);
 });
 
+test("locks confirmed assistant positions and enforces delegation limits atomically", () => {
+  assert.match(api, /requestedType !== "ASSISTANT"/);
+  assert.match(api, /teamDelegationGuard[\s\S]*?teams\.delegation_status='Draft'/);
+  assert.match(api, /COALESCE\(delegation_members\.member_type,delegation_members\.role\)='ASSISTANT'/);
+  assert.match(api, /playerLimitGuard[\s\S]*?player_count\.id<>delegation_members\.id\)\s*<\s*8/);
+  assert.match(api, /path === "delegation\/finalize"[\s\S]*?db\(\)\.transaction\(async \(transaction\)/);
+  assert.match(api, /Number\(total\?\.count \|\| 0\) >= 16/);
+});
+
 test("provides the complete responsive public tournament guide and admin-configurable venue/hotel details", () => {
   assert.ok(page.indexOf("practical-about") < page.indexOf("practical-glance"), "about introduction must come before the weekend statistics");
   assert.match(page, /practical-eyebrow">ABOUT<\/span><h2>\{copy\.pcfTitle\}/);
