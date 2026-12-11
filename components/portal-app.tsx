@@ -10066,6 +10066,7 @@ function TeamOnboardingProgress({
     if (stage.done) return { state: "completed", label: "Completed" };
     if (stage.key === "deposit" && depositOpen) return { state: "available", label: "Available now" };
     if (stage.key === "registration" && reviewStatus === "awaiting_admin") return { state: "waiting", label: "Waiting for approval" };
+    if (stage.key === "registration") return { state: "available", label: "Available now" };
     if (stage.state === "current") return { state: "available", label: "Available now" };
     return { state: "upcoming", label: "Upcoming" };
   };
