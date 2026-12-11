@@ -9336,7 +9336,7 @@ function TeamInfoV2({
   const teamSteps = [
     "Team profile",
     "Contacts",
-    "Delegation & invoice",
+    "Delegation estimate",
   ];
   useEffect(() => {
     setInvoiceRequested(Boolean(team?.invoice_requested));
@@ -9380,18 +9380,11 @@ function TeamInfoV2({
     }
     if (teamStep === 3) {
       const expected = delegationLocked ? Number(team?.expected_delegation_size) : Number(value("expected_delegation_size"));
-      const invoiceValid = !invoiceRequested || (
-        Boolean(value("billing_name")) &&
-        Boolean(value("billing_address")) &&
-        Boolean(value("billing_postal_code")) &&
-        Boolean(value("billing_city")) &&
-        Boolean(value("billing_country"))
-      );
-      valid = Number.isInteger(expected) && expected >= 1 && expected <= 16 && invoiceValid;
+      valid = Number.isInteger(expected) && expected >= 1 && expected <= 16;
     }
     setStepValid(valid);
   }
-  useEffect(() => { readStepValidity(); }, [teamStep, invoiceRequested, wizardRevision, team, removeLogo, logoSelected, delegationLocked]);
+  useEffect(() => { readStepValidity(); }, [teamStep, wizardRevision, team, removeLogo, logoSelected, delegationLocked]);
   function handleWizardInput() {
     setWizardRevision((value) => value + 1);
     readStepValidity();
@@ -9402,8 +9395,10 @@ function TeamInfoV2({
     e?.preventDefault();
     const form = e?.currentTarget || wizardFormRef.current;
     if (!form || !form.reportValidity()) return;
-    const b: any = Object.fromEntries(new FormData(form)),
+    const formData = new FormData(form);
+    const b: any = Object.fromEntries(formData),
       logoFile = b.logo_file;
+    const invoiceToggle = form.elements.namedItem("invoice_requested") as HTMLInputElement | null;
     b.emergency_contact_phone = combinePhoneNumberWithCode(b.emergency_contact_phone_country_code, b.emergency_contact_phone_number);
     delete b.emergency_contact_phone_country_code;
     delete b.emergency_contact_phone_number;
@@ -9434,7 +9429,7 @@ function TeamInfoV2({
         b.logo = (await uploadFile(logoFile)).url;
       }
       delete b.logo_file;
-      b.invoice_requested = b.invoice_requested ? 1 : 0;
+      if (invoiceToggle) b.invoice_requested = invoiceToggle.checked ? 1 : 0;
       const allowedTeamFields = new Set([
         "name", "address_country", "contact_person", "contact_email",
         "emergency_contact_name", "emergency_contact_phone", "expected_delegation_size", "logo", "invoice_requested",
@@ -9675,7 +9670,7 @@ function TeamInfoV2({
           <div className="wizard-content-inner">
             <div className="wizard-question">
               <div className="wizard-question-icon"><UserRoundCog /></div>
-              <h3>{teamStep === 1 ? "Tell us about your team" : teamStep === 2 ? "Who should we contact?" : "Delegation estimate and invoice"}</h3>
+              <h3>{teamStep === 1 ? "Tell us about your team" : teamStep === 2 ? "Who should we contact?" : "Delegation estimate"}</h3>
               
             </div>
             <div hidden={teamStep !== 1}>
@@ -9707,14 +9702,6 @@ function TeamInfoV2({
                   The delegation size can be changed until the Final Delegation List is submitted. The deposit payment does not lock the delegation.
                 </p>
               )}
-            </div>
-            <div hidden={teamStep !== 3} className="team-invoice-options-step">
-              <label className="portal-field wide checkbox-field"><input name="invoice_requested" type="checkbox" value="1" checked={invoiceRequested} onChange={(event) => { setInvoiceRequested(event.target.checked); setWizardRevision((value) => value + 1); }} /><span>I would like to receive an invoice during payment for administration.</span></label>
-              {invoiceRequested && <div className="team-invoice-fields">
-                <div className="team-invoice-row"><Field label="Billing name / organisation" name="billing_name" defaultValue={team.billing_name || ""} required /><Field label="VAT / company number (optional)" name="vat_number" defaultValue={team.vat_number || ""} /></div>
-                <div className="team-invoice-row"><Field label="Street and house number" name="billing_address" defaultValue={team.billing_address || ""} required /><Field label="Postal code" name="billing_postal_code" defaultValue={team.billing_postal_code || ""} required /></div>
-                <div className="team-invoice-row"><Field label="City" name="billing_city" defaultValue={team.billing_city || ""} required /><Field label="Country" name="billing_country" defaultValue={team.billing_country || ""} required /></div>
-              </div>}
             </div>
           </div>
         </div>
