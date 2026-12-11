@@ -7462,7 +7462,7 @@ function TeamPaymentsSimple({
         <div>
           <span className="eyebrow">PCF BATTLE payment</span>
           <h2>Your payments</h2>
-          <p>Deposit: €1,560 by 1 February. Final Delegation List: 15 February. Final payment: 1 March.</p>
+          <p>Your delegation remains editable after you pay the deposit.</p>
         </div>
         <span
           className={"status-pill " + (phase === "complete" ? "confirmed" : "pending")}
@@ -7525,28 +7525,21 @@ function TeamPaymentsSimple({
             </article>
           </div>
           <section className="payment-progress-steps" aria-label="Payment progress">
-            <div className="payment-progress-heading">
-              <strong>Payment progress</strong>
-              <span>The deposit is due first. The remaining balance follows delegation approval.</span>
-            </div>
+            <h3 className="payment-progress-heading">Payment progress</h3>
             <article className={`payment-progress-step ${depositStepState}`} aria-current={depositStepState === "active" ? "step" : undefined}>
               <span className="payment-progress-marker">{depositComplete ? "✓" : "1"}</span>
               <div className="payment-progress-copy">
                 <small>{depositComplete ? "Completed" : "Current step"}</small>
                 <strong>Deposit</strong>
-                <span>€1,560 · due 1 February</span>
               </div>
-              <span className="payment-progress-state">{depositComplete ? "Paid" : "Payment due"}</span>
             </article>
             <span className="payment-progress-connector" aria-hidden="true" />
             <article className={`payment-progress-step ${balanceStepState}`} aria-current={balanceStepState === "active" ? "step" : undefined}>
               <span className="payment-progress-marker">{balanceComplete ? "✓" : "2"}</span>
               <div className="payment-progress-copy">
-                <small>{balanceStepState === "active" ? "Current step" : balanceStepState === "completed" ? "Completed" : "Waiting"}</small>
-                <strong>Remaining balance</strong>
-                <span>Due 1 March · after delegation approval</span>
+                <small>{balanceStepState === "active" ? "Current step" : balanceStepState === "completed" ? "Completed" : depositComplete ? "Waiting for list approval" : "Waiting for deposit"}</small>
+                <strong>Final payment</strong>
               </div>
-              <span className="payment-progress-state">{balanceAmount === 0 && balanceComplete ? paymentOverpayment > 0 ? "Review overpayment" : "No balance due" : balanceStepState === "completed" ? "Paid" : balanceStepState === "active" ? "Payment due" : "List approval needed"}</span>
             </article>
           </section>
           <details className="payment-cost-breakdown">
@@ -7598,7 +7591,7 @@ function TeamPaymentsSimple({
               <div className="bank-transfer-box">
                 <h4>How to pay the deposit</h4>
                 <p>
-                  After Registration approval, pay the fixed €1,560 deposit by 1 February 2027. You do not need to finish or submit your Final Delegation List before paying. Keep adding, removing and editing members until 15 February 2027, even after the deposit is paid. Include the invoice reference with your transfer.
+                  Pay the fixed €1,560 deposit by 1 February 2027 as soon as its invoice is available. You can pay while your Registration review is pending and before submitting your Final Delegation List. Your delegation remains editable until 15 February, even after payment. Include the invoice reference with your transfer.
                 </p>
                 {bankTransferDetails(deposit?.invoice_number, "PCF-BATTLE-DEPOSIT")}
               </div>
