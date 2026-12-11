@@ -1679,7 +1679,7 @@ const ONBOARDING_STAGE_GROUPS = [
   {
     key: "tournament_ready",
     label: "Tournament preparation",
-    detail: "Assistant details by 31 Mar · prep by 1 Apr",
+    detail: "Assistant details and final preparation by 31 Mar",
     keys: ["assistant_details", "preparation", "ready"],
   },
 ];
@@ -2220,7 +2220,7 @@ function Dashboard({
       detail: onboarding.loading
         ? "Checking each team's onboarding stages."
         : readinessRows.length
-          ? `${readyCount} of ${readinessRows.length} teams are tournament-ready. Final preparation is due 1 April 2027.`
+          ? `${readyCount} of ${readinessRows.length} teams are tournament-ready. Final preparation is due 31 March 2027.`
           : "No team onboarding records are available.",
       button: "Review team readiness",
       page: "operations",
@@ -2320,7 +2320,7 @@ function OperationsHub({
         .map((team: Row) => `${team.name}: registration review awaiting approval`),
       ...teamChecks
         .filter((item: Row) => item.status.current === "Final preparation" && !item.ready)
-        .map((item: Row) => `${item.team.name}: final preparation due 1 April 2027`),
+        .map((item: Row) => `${item.team.name}: final preparation due 31 March 2027`),
       ...matches.data
         .filter((match: Row) => match.status !== "finished" && (match.referee_ids || []).length !== 2)
         .map((match: Row) => `${match.start_time || "TBD"}: match needs two referees`),
@@ -4896,7 +4896,7 @@ function AdminRoomsOverview({ refresh }: { refresh: number }) {
         <p>Room assignments, available places and accommodation price changes in one overview.</p>
         <div className="admin-room-deadline">
           <CalendarDays aria-hidden="true" />
-          <span><b>Rooming deadline</b><small>1 April 2027</small></span>
+          <span><b>Rooming deadline</b><small>31 March 2027</small></span>
         </div>
       </div>
 
@@ -4942,7 +4942,7 @@ function AdminRoomsOverview({ refresh }: { refresh: number }) {
         <div className="admin-room-section-heading">
           <div>
             <h2>Members without a room</h2>
-            <p>{teamFilter === "__unallocated" ? "Choose a team to see members who need a room." : "Assign each delegation member to a room before 1 April 2027."}</p>
+            <p>{teamFilter === "__unallocated" ? "Choose a team to see members who need a room." : "Assign each delegation member to a room by 31 March 2027."}</p>
           </div>
           {visibleUnassignedMembers.length > 0 && <span className="admin-room-count">{visibleUnassignedMembers.length} to assign</span>}
         </div>
@@ -7881,7 +7881,7 @@ function TeamsAdminV2({ refresh }: { refresh: number }) {
                           <Field label="Contact email address" name="contact_email" type="email" defaultValue={editing?.contact_email} required />
                           
                           <div className="team-info-section">
-                            <div className="team-info-section-heading"><h4>Tournament Contact</h4><p>The person we can contact regarding your team during the tournament. Due by 1 April 2027.</p></div>
+                            <div className="team-info-section-heading"><h4>Tournament Contact</h4><p>The person we can contact regarding your team during the tournament. Due by 31 March 2027.</p></div>
                             <div className="team-info-section-grid">
                               <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={editing?.emergency_contact_name || ""} />
                               <PhoneField label="Tournament contact phone number" name="emergency_contact_phone_number" countryCodeName="emergency_contact_phone_country_code" defaultValue={editing?.emergency_contact_phone || ""} />
@@ -9477,9 +9477,9 @@ function TeamInfoV2({
           >
             <div>
               <strong>Tournament contact details are still needed</strong>
-              <span>Complete both fields by 1 April 2027.</span>
+              <span>Complete both fields by 31 March 2027.</span>
             </div>
-            <span className="team-info-deadline-date">Due 1 April 2027</span>
+            <span className="team-info-deadline-date">Due 31 March 2027</span>
           </div>
         )}
         <form
@@ -9599,7 +9599,7 @@ function TeamInfoV2({
           <section className="team-info-section" role="group" aria-labelledby="team-emergency-heading">
             <div className="team-info-section-heading">
               <h4 id="team-emergency-heading">Tournament Contact</h4>
-              <p>The person we can contact regarding your team during the tournament. Complete this section by 1 April 2027.</p>
+              <p>The person we can contact regarding your team during the tournament. Complete this section by 31 March 2027.</p>
             </div>
             <div className="team-info-section-grid">
               <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
@@ -9688,7 +9688,7 @@ function TeamInfoV2({
               <Field label="Contact email address" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               
               <div className="team-info-section">
-                <div className="team-info-section-heading"><h4>Tournament Contact</h4><p>The person we can contact regarding your team during the tournament. Complete this section by 1 April 2027.</p></div>
+                <div className="team-info-section-heading"><h4>Tournament Contact</h4><p>The person we can contact regarding your team during the tournament. Complete this section by 31 March 2027.</p></div>
                 <div className="team-info-section-grid">
                   <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
                   <PhoneField label="Tournament contact phone number" name="emergency_contact_phone_number" countryCodeName="emergency_contact_phone_country_code" defaultValue={team.emergency_contact_phone || ""} />
@@ -9836,7 +9836,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
             value="31 March 2027"
             note="Complete all assistant details by this date. Details lock afterwards; administrators can reopen them for exceptions."
           />
-          <TournamentInfoCard icon={<CalendarDays />} label="FINAL PREPARATION" value="1 April 2027" note="Complete room assignments, tournament contact details and individual needs by this date." />
+          <TournamentInfoCard icon={<CalendarDays />} label="FINAL PREPARATION" value="31 March 2027" note="Complete room assignments, tournament contact details and individual needs by this date." />
         </div>
       </section>
 
