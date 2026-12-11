@@ -10134,13 +10134,13 @@ function TeamOnboardingProgress({
           const locked = status.state === "upcoming" || status.state === "waiting";
           return (
             <button type="button" className={`onboarding-step ${visualState}`} key={stage.key} disabled={locked} onClick={() => onNavigate(targetPage)} aria-label={`${stage.label}: ${status.label}`}>
-              <span className="onboarding-step-copy">
-                <span className="onboarding-step-heading">
+              <div className="onboarding-step-copy">
+                <div className="onboarding-step-heading">
                   <b>{stage.label}</b>
                   <span className={`onboarding-phase-status ${status.state}`}>{status.label}</span>
-                </span>
+                </div>
                 <small>{stage.detail}</small>
-              </span>
+              </div>
             </button>
           );
         })}
