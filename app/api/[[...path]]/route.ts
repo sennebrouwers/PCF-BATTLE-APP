@@ -244,6 +244,7 @@ let mvpSchemaReady: Promise<void> | null = null;
 let financeSchemaReady: Promise<void> | null = null;
 let preregistrationSchemaReady: Promise<void> | null = null;
 let securitySchemaReady: Promise<void> | null = null;
+let mfaSchemaReady: Promise<void> | null = null;
 let mediaSchemaReady: Promise<void> | null = null;
 let consentSchemaReady: Promise<void> | null = null;
 let teamPreparationSchemaReady: Promise<void> | null = null;
@@ -295,6 +296,7 @@ async function ensureMediaSchema() {
 async function ensureSecuritySchema() {
   if (securitySchemaReady) return securitySchemaReady;
   securitySchemaReady = (async () => {
+    await ensureMfaSchema();
     await db().prepare("CREATE TABLE IF NOT EXISTS login_attempts (identifier text PRIMARY KEY NOT NULL,attempts integer NOT NULL DEFAULT 0,locked_until text,updated_at text NOT NULL)").run();
     await db().prepare("CREATE INDEX IF NOT EXISTS idx_login_attempts_updated_at ON login_attempts(updated_at)").run();
     await db().prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_normalized ON users(lower(email))").run();
@@ -307,6 +309,26 @@ async function ensureSecuritySchema() {
     securitySchemaReady = null;
     throw error;
   }
+}
+async function ensureMfaSchema() {
+  if (mfaSchemaReady) return mfaSchemaReady;
+  mfaSchemaReady = (async () => {
+    for (const statement of [
+      "ALTER TABLE users ADD COLUMN mfa_secret text",
+      "ALTER TABLE users ADD COLUMN mfa_pending_secret text",
+      "ALTER TABLE users ADD COLUMN mfa_enabled integer NOT NULL DEFAULT 0",
+      "ALTER TABLE users ADD COLUMN mfa_last_counter integer",
+      "ALTER TABLE users ADD COLUMN mfa_recovery_codes text",
+    ]) {
+      try {
+        await db().prepare(statement).run();
+      } catch (error) {
+        if (!/duplicate column|already exists/i.test(String(error instanceof Error ? error.message : error))) throw error;
+      }
+    }
+  })();
+  try { await mfaSchemaReady; }
+  catch (error) { mfaSchemaReady = null; throw error; }
 }
 async function isRateLimited(scope: string, req: NextRequest, limit: number, windowMs: number) {
   await ensureSecuritySchema();
@@ -1247,6 +1269,78 @@ async function verifyPassword(password: string, stored: string) {
     );
   return constantTimeHexEqual(hex(new Uint8Array(bits)), want.toLowerCase());
 }
+function encodeBase32(bytes: Uint8Array) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0, value = 0, result = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) { result += alphabet[(value >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits) result += alphabet[(value << (5 - bits)) & 31];
+  return result;
+}
+function decodeBase32(value: string) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", clean = value.replace(/=+$/g, "").toUpperCase();
+  if (!clean || !/^[A-Z2-7]+$/.test(clean)) return null;
+  let bits = 0, buffer = 0;
+  const result: number[] = [];
+  for (const character of clean) {
+    buffer = (buffer << 5) | alphabet.indexOf(character);
+    bits += 5;
+    if (bits >= 8) { result.push((buffer >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return new Uint8Array(result);
+}
+async function mfaEncryptionKey() {
+  const secret = String(runtimeEnv.SESSION_SECRET || "");
+  if (secret.trim().length < 32) throw new Error("SESSION_SECRET must contain at least 32 characters");
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new TextEncoder().encode("PCF BATTLE MFA key v1"), info: new TextEncoder().encode("TOTP secret encryption") },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+async function encryptTotpSecret(secret: string) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await mfaEncryptionKey(), new TextEncoder().encode(secret));
+  return `v1${hex(iv)}${hex(new Uint8Array(ciphertext))}`;
+}
+async function decryptTotpSecret(stored: string) {
+  const [, ivHex, cipherHex] = stored.split("$");
+  if (!/^[a-f0-9]{24}$/i.test(ivHex || "") || !/^[a-f0-9]{64,}$/i.test(cipherHex || "")) throw new Error("Stored MFA secret is invalid");
+  const iv = new Uint8Array((ivHex.match(/.{2}/g) || []).map((part) => parseInt(part, 16)));
+  const ciphertext = new Uint8Array((cipherHex.match(/.{2}/g) || []).map((part) => parseInt(part, 16)));
+  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await mfaEncryptionKey(), ciphertext);
+  return new TextDecoder().decode(plaintext);
+}
+async function totpCounterForCode(secret: string, code: string, lastCounter = -1) {
+  const keyBytes = decodeBase32(secret);
+  if (!keyBytes || !/^\d{6}$/.test(code)) return null;
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  const currentCounter = Math.floor(Date.now() / 30000);
+  for (const counter of [currentCounter, currentCounter - 1, currentCounter + 1]) {
+    if (counter <= lastCounter || counter < 0) continue;
+    const message = new Uint8Array(8);
+    let remaining = BigInt(counter);
+    for (let index = 7; index >= 0; index--) { message[index] = Number(remaining & 255n); remaining >>= 8n; }
+    const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, message));
+    const offset = digest[digest.length - 1] & 15;
+    const binary = ((digest[offset] & 127) << 24) | (digest[offset + 1] << 16) | (digest[offset + 2] << 8) | digest[offset + 3];
+    if (String(binary % 1000000).padStart(6, "0") === code) return counter;
+  }
+  return null;
+}
+function normalizeRecoveryCode(value: string) { return value.replace(/[^a-f0-9]/gi, "").toUpperCase(); }
+function createRecoveryCodes() {
+  return Array.from({ length: 10 }, () => {
+    const bytes = crypto.getRandomValues(new Uint8Array(10)), raw = hex(bytes).toUpperCase();
+    return raw.match(/.{1,5}/g)!.join("-");
+  });
+}
 function pack(v: unknown) {
   const bytes = new TextEncoder().encode(JSON.stringify(v));
   return btoa(String.fromCharCode(...bytes)).replace(/=/g, "");
@@ -1279,21 +1373,59 @@ async function verifySignature(payload: string, signature: string) {
   const bytes = Uint8Array.from(signature.match(/.{2}/g) || [], (value) => parseInt(value, 16));
   return crypto.subtle.verify("HMAC", await getSessionSigningKey(), bytes, new TextEncoder().encode(payload));
 }
+async function createSignedToken(claims: Record<string, unknown>) {
+  const payload = pack(claims);
+  return `${payload}.${await sign(payload)}`;
+}
+async function readSignedClaims(token: string, purpose: string) {
+  if (token.length > 4096) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2 || !(await verifySignature(parts[0], parts[1]))) return null;
+  try {
+    const bytes = Uint8Array.from(atob(parts[0]), (character) => character.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(bytes));
+    if (!isRecord(claims) || claims.purpose !== purpose || typeof claims.id !== "string" || typeof claims.sv !== "string" || typeof claims.exp !== "number" || claims.exp <= Date.now()) return null;
+    return claims;
+  } catch { return null; }
+}
+function publicSessionUser(row: any) {
+  return { id: row.id, email: row.email, role: row.role, name: row.name, teamId: row.team_id };
+}
+async function issueSession(req: NextRequest, row: any, sessionVersion: string, mfaVerified = false, extra: Record<string, unknown> = {}) {
+  const user = {
+    ...publicSessionUser(row),
+    sv: sessionVersion,
+    exp: Date.now() + 86400000,
+    ...(String(row.role).toUpperCase() === "ADMIN" ? { mfaVerified } : {}),
+  };
+  const token = await createSignedToken(user), response = out({ user, ...extra });
+  response.cookies.set("phb_token", token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production" || new URL(req.url).protocol === "https:",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 86400,
+  });
+  return response;
+}
 async function session(req: NextRequest): Promise<SessionUser | null> {
   const raw =
     req.cookies.get("phb_token")?.value ||
     req.headers.get("authorization")?.replace(/^Bearer /i, "");
   try {
+    await ensureMfaSchema();
     const [payload, sig] = (raw || "").split(".");
     if (!payload || !sig || !(await verifySignature(payload, sig))) return null;
     const bytes = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0)),
       u = parseSessionUser(JSON.parse(new TextDecoder().decode(bytes)));
     if (!u || u.exp <= Date.now()) return null;
     const current = await db()
-      .prepare("SELECT active,updated_at FROM users WHERE id=?")
+      .prepare("SELECT active,updated_at,role,mfa_enabled FROM users WHERE id=?")
       .bind(u.id)
-      .first<{ active?: number; updated_at?: string }>();
-    return current?.active === 1 && u.sv === current.updated_at ? u : null;
+      .first<{ active?: number; updated_at?: string; role?: string; mfa_enabled?: number }>();
+    if (current?.active !== 1 || u.sv !== current.updated_at || String(u.role).toUpperCase() !== String(current.role).toUpperCase()) return null;
+    if (String(current.role).toUpperCase() === "ADMIN" && (Number(current.mfa_enabled) !== 1 || u.mfaVerified !== true)) return null;
+    return u;
   } catch {
     return null;
   }
@@ -3742,6 +3874,81 @@ export async function POST(
       await log(u, "SEND_PORTAL_INVITE", "preregistration", row.id, { teamId: inviteData.teamId, inviteId: inviteData.inviteId });
       return out({ ok: true, emailSent: true, inviteId: inviteData.inviteId, teamId: inviteData.teamId });
     }
+    if (path === "auth/mfa/setup") {
+      await ensureSecuritySchema();
+      if (await isRateLimited("admin-mfa-setup", req, 10, 60 * 60 * 1000)) return out({ error: "Too many MFA setup attempts. Try again later." }, 429);
+      const claims = await readSignedClaims(String(body.setupToken || ""), "admin-mfa-setup");
+      if (!claims) return out({ error: "Your setup session expired. Sign in again." }, 401);
+      const admin: any = await db().prepare("SELECT id,email,updated_at,mfa_enabled,mfa_pending_secret FROM users WHERE id=? AND role='ADMIN' AND active=1").bind(claims.id).first();
+      if (!admin || admin.updated_at !== claims.sv || Number(admin.mfa_enabled) === 1) return out({ error: "MFA setup is no longer available. Sign in again." }, 409);
+      let encryptedSecret = String(admin.mfa_pending_secret || "");
+      if (!encryptedSecret) {
+        const secret = encodeBase32(crypto.getRandomValues(new Uint8Array(20)));
+        encryptedSecret = await encryptTotpSecret(secret);
+        await db().prepare("UPDATE users SET mfa_pending_secret=? WHERE id=? AND updated_at=? AND mfa_enabled=0 AND mfa_pending_secret IS NULL").bind(encryptedSecret, admin.id, claims.sv).run();
+        const refreshed: any = await db().prepare("SELECT mfa_pending_secret FROM users WHERE id=? AND mfa_enabled=0").bind(admin.id).first();
+        encryptedSecret = String(refreshed?.mfa_pending_secret || "");
+      }
+      if (!encryptedSecret) return out({ error: "Could not start MFA setup. Please try again." }, 409);
+      const secret = await decryptTotpSecret(encryptedSecret);
+      const label = encodeURIComponent(`PCF BATTLE:${admin.email}`), issuer = encodeURIComponent("PCF BATTLE");
+      return out({ secret, otpauthUrl: `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30` });
+    }
+    if (path === "auth/mfa/enable") {
+      await ensureSecuritySchema();
+      if (await isRateLimited("admin-mfa-enable", req, 8, 60 * 60 * 1000)) return out({ error: "Too many MFA setup attempts. Try again later." }, 429);
+      const claims = await readSignedClaims(String(body.setupToken || ""), "admin-mfa-setup");
+      if (!claims) return out({ error: "Your setup session expired. Sign in again." }, 401);
+      const admin: any = await db().prepare("SELECT id,email,name,team_id,role,updated_at,mfa_enabled,mfa_pending_secret FROM users WHERE id=? AND role='ADMIN' AND active=1").bind(claims.id).first();
+      if (!admin || admin.updated_at !== claims.sv || Number(admin.mfa_enabled) === 1 || !admin.mfa_pending_secret) return out({ error: "MFA setup is no longer available. Sign in again." }, 409);
+      const secret = await decryptTotpSecret(String(admin.mfa_pending_secret));
+      const counter = await totpCounterForCode(secret, String(body.code || "").trim());
+      if (counter === null) return out({ error: "That code is not valid. Check your authenticator and try again." }, 422);
+      const recoveryCodes = createRecoveryCodes(), recoveryHashes = await Promise.all(recoveryCodes.map((code) => sha(normalizeRecoveryCode(code))));
+      const updatedAt = now();
+      const changed = await db().prepare("UPDATE users SET mfa_secret=mfa_pending_secret,mfa_pending_secret=NULL,mfa_enabled=1,mfa_last_counter=?,mfa_recovery_codes=?,updated_at=? WHERE id=? AND updated_at=? AND mfa_enabled=0 AND mfa_pending_secret=?")
+        .bind(counter, JSON.stringify(recoveryHashes), updatedAt, admin.id, claims.sv, admin.mfa_pending_secret).run();
+      if (!changed.meta.changes) return out({ error: "MFA setup was already completed. Sign in again." }, 409);
+      await log({ id: admin.id, role: "ADMIN" } as SessionUser, "ENABLE_ADMIN_MFA", "user", admin.id);
+      admin.updated_at = updatedAt;
+      return issueSession(req, admin, updatedAt, true, { recoveryCodes });
+    }
+    if (path === "auth/mfa/verify") {
+      await ensureSecuritySchema();
+      if (await isRateLimited("admin-mfa-verify", req, 10, 15 * 60 * 1000)) return out({ error: "Too many verification attempts. Try again in 15 minutes." }, 429);
+      const claims = await readSignedClaims(String(body.challenge || ""), "admin-mfa-challenge");
+      if (!claims) return out({ error: "Your verification session expired. Sign in again." }, 401);
+      if (await isRateLimited(`admin-mfa-verify-${claims.id}`, req, 6, 15 * 60 * 1000)) return out({ error: "Too many verification attempts. Try again in 15 minutes." }, 429);
+      const admin: any = await db().prepare("SELECT id,email,name,team_id,role,updated_at,mfa_enabled,mfa_secret,mfa_last_counter,mfa_recovery_codes FROM users WHERE id=? AND role='ADMIN' AND active=1").bind(claims.id).first();
+      if (!admin || admin.updated_at !== claims.sv || Number(admin.mfa_enabled) !== 1 || !admin.mfa_secret) return out({ error: "Your verification session is no longer valid. Sign in again." }, 401);
+      const code = String(body.code || "").trim(), lastCounter = Number(admin.mfa_last_counter ?? -1);
+      const updatedAt = now();
+      let changed: any;
+      const secret = /^\d{6}$/.test(code) ? await decryptTotpSecret(String(admin.mfa_secret)) : "";
+      const counter = secret ? await totpCounterForCode(secret, code, lastCounter) : null;
+      if (counter !== null) {
+        changed = await db().prepare("UPDATE users SET mfa_last_counter=?,updated_at=? WHERE id=? AND updated_at=? AND COALESCE(mfa_last_counter,-1)=? AND mfa_enabled=1")
+          .bind(counter, updatedAt, admin.id, claims.sv, lastCounter).run();
+      } else {
+        let recoveryHashes: string[] = [];
+        try { const parsed = JSON.parse(String(admin.mfa_recovery_codes || "[]")); recoveryHashes = Array.isArray(parsed) ? parsed.filter((hash: unknown) => typeof hash === "string") : []; } catch {}
+        const recoveryHash = await sha(normalizeRecoveryCode(code));
+        const recoveryIndex = recoveryHashes.findIndex((hash) => constantTimeHexEqual(String(hash), recoveryHash));
+        if (recoveryIndex < 0) return out({ error: "That code is not valid. Check it and try again." }, 401);
+        // A recovery code is one-use and triggers fresh enrollment. This also lets
+        // administrators recover safely after the session-signing key is rotated.
+        changed = await db().prepare("UPDATE users SET mfa_enabled=0,mfa_secret=NULL,mfa_pending_secret=NULL,mfa_last_counter=NULL,mfa_recovery_codes=NULL,updated_at=? WHERE id=? AND updated_at=? AND mfa_recovery_codes=? AND mfa_enabled=1")
+          .bind(updatedAt, admin.id, claims.sv, admin.mfa_recovery_codes).run();
+        if (!changed.meta.changes) return out({ error: "That code has already been used. Try signing in again." }, 409);
+        await log({ id: admin.id, role: "ADMIN" } as SessionUser, "RECOVER_ADMIN_MFA", "user", admin.id);
+        const setupToken = await createSignedToken({ purpose: "admin-mfa-setup", id: admin.id, sv: updatedAt, exp: Date.now() + 10 * 60 * 1000, nonce: crypto.randomUUID() });
+        return out({ mfa_setup_required: true, setupToken });
+      }
+      if (!changed?.meta?.changes) return out({ error: "That code has already been used. Try the next code." }, 409);
+      await log({ id: admin.id, role: "ADMIN" } as SessionUser, "VERIFY_ADMIN_MFA", "user", admin.id);
+      admin.updated_at = updatedAt;
+      return issueSession(req, admin, updatedAt, true);
+    }
     if (path === "auth/login") {
       const email = String(body.email || "").trim().toLowerCase(),
         password = String(body.password || "");
@@ -3782,26 +3989,16 @@ export async function POST(
           .bind(await hashPassword(String(body.password)), sessionVersion, row.id)
           .run();
         }
-      const user = {
-          id: row.id,
-          email: row.email,
-          role: row.role,
-          name: row.name,
-          teamId: row.team_id,
-          sv: sessionVersion,
-          exp: Date.now() + 86400000,
-        },
-        payload = pack(user),
-        token = `${payload}.${await sign(payload)}`;
-      const res = out({ user });
-      res.cookies.set("phb_token", token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production" || new URL(req.url).protocol === "https:",
-        sameSite: "lax",
-        path: "/",
-        maxAge: 86400,
-      });
-      return res;
+      if (String(row.role).toUpperCase() === "ADMIN") {
+        if (Number(row.mfa_enabled) === 1) {
+          if (!row.mfa_secret) return out({ error: "Administrator MFA needs recovery. Contact another administrator." }, 503);
+          const challenge = await createSignedToken({ purpose: "admin-mfa-challenge", id: row.id, sv: sessionVersion, exp: Date.now() + 5 * 60 * 1000, nonce: crypto.randomUUID() });
+          return out({ mfa_required: true, challenge });
+        }
+        const setupToken = await createSignedToken({ purpose: "admin-mfa-setup", id: row.id, sv: sessionVersion, exp: Date.now() + 10 * 60 * 1000, nonce: crypto.randomUUID() });
+        return out({ mfa_setup_required: true, setupToken });
+      }
+      return issueSession(req, row, sessionVersion);
     }
     if (path === "uploads") {
       if (!permit(u, ["ADMIN", "TEAM", "REFEREE"])) return out({ error: u ? "Forbidden" : "Unauthorized" }, u ? 403 : 401);

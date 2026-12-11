@@ -33,7 +33,7 @@ test("records invoice payments atomically and binds idempotency keys to invoice 
       import("../node_modules/next/server.js"),
     ]);
     const db = getDatabase();
-    await db.prepare("CREATE TABLE users (id text PRIMARY KEY, role text, active integer, updated_at text)").run();
+    await db.prepare("CREATE TABLE users (id text PRIMARY KEY, role text, active integer, updated_at text, mfa_enabled integer NOT NULL DEFAULT 1)").run();
     await db.prepare("CREATE TABLE audit_log (id text PRIMARY KEY, user_id text, user_name text, action text, type text, entity text, details text, created_at text)").run();
     await db.prepare("INSERT INTO users (id,role,active,updated_at) VALUES (?,?,?,?)").bind("admin-test", "ADMIN", 1, "2026-09-29T00:00:00.000Z").run();
     await db.prepare("CREATE TABLE teams (id text PRIMARY KEY, name text, contact_person text, contact_email text, phone text, expected_delegation_size integer, review_status text)").run();
@@ -55,6 +55,7 @@ test("records invoice payments atomically and binds idempotency keys to invoice 
     const payload = Buffer.from(JSON.stringify({
       id: "admin-test",
       role: "ADMIN",
+      mfaVerified: true,
       exp: Date.now() + 60 * 60 * 1000,
       sv: "2026-09-29T00:00:00.000Z",
     })).toString("base64").replace(/=/g, "");

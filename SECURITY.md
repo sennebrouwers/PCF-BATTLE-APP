@@ -7,7 +7,8 @@ these values in the Vercel project's environment settings:
 
 - `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`: production database connection.
 - `SESSION_SECRET`: at least 32 random characters for HMAC session signing.
-  Rotating it invalidates existing sessions.
+  Rotating it invalidates existing sessions and requires enrolled administrators
+  to use a one-time recovery code to enroll their authenticator again.
 - `BLOB_READ_WRITE_TOKEN`: private upload and download access.
 - `RESEND_API_KEY` and `RESEND_FROM`: transactional confirmation, selection,
   waiting-list and portal invitation emails.
@@ -30,6 +31,14 @@ Authorization is enforced in the API, not by navigation visibility:
 Any new endpoint must authenticate and authorize before reading or mutating
 records. Team and referee identifiers must always be checked against the
 authenticated user on the server.
+
+## Administrator MFA
+
+Administrator sign-in requires a time-based one-time password (TOTP). Existing
+administrators enroll on their next sign-in. TOTP seeds are encrypted at rest
+with an AES-GCM key derived from `SESSION_SECRET`; recovery codes are stored as
+hashes and can be used once to re-enroll. Keep `SESSION_SECRET` restricted and
+recovery codes available.
 
 ## Data and uploads
 

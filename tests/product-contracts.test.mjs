@@ -206,9 +206,10 @@ test("supports tournament and referee visibility controls", () => {
 });
 
 test("revokes sessions after account security state changes", () => {
-  assert.match(api, /u\.sv === current\.updated_at/);
+  assert.match(api, /u\.sv !== current\.updated_at/);
   assert.match(api, /sv: sessionVersion/);
-  assert.match(api, /SELECT active,updated_at FROM users/);
+  assert.match(api, /SELECT active,updated_at,role,mfa_enabled FROM users/);
+  assert.match(api, /u\.mfaVerified !== true/);
 });
 
 test("does not create accounts with predictable fallback passwords", () => {

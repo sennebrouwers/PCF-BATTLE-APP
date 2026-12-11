@@ -49,7 +49,7 @@ test("confirmation sends, explicit resend, and failed attempts are recoverable",
       import("../node_modules/next/server.js"),
     ]);
     const db = getDatabase();
-    await db.prepare("CREATE TABLE users (id text PRIMARY KEY, role text, active integer, updated_at text)").run();
+    await db.prepare("CREATE TABLE users (id text PRIMARY KEY, role text, active integer, updated_at text, mfa_enabled integer NOT NULL DEFAULT 1)").run();
     await db.prepare("CREATE TABLE audit_log (id text PRIMARY KEY, user_id text, user_name text, action text, type text, entity text, details text, created_at text)").run();
     await db.prepare("INSERT INTO users (id,role,active,updated_at) VALUES (?,?,?,?)").bind("admin-test", "ADMIN", 1, "2026-10-01T00:00:00.000Z").run();
     await db.prepare("CREATE TABLE preregistrations (id text PRIMARY KEY,tournament_id text NOT NULL,club_name text NOT NULL,email text NOT NULL,created_at text NOT NULL)").run();
@@ -58,6 +58,7 @@ test("confirmation sends, explicit resend, and failed attempts are recoverable",
     const payload = Buffer.from(JSON.stringify({
       id: "admin-test",
       role: "ADMIN",
+      mfaVerified: true,
       exp: Date.now() + 60 * 60 * 1000,
       sv: "2026-10-01T00:00:00.000Z",
     })).toString("base64").replace(/=/g, "");

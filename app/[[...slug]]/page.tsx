@@ -106,7 +106,24 @@ function Login() {
   const [email, setEmail] = useState(""),
     [pass, setPass] = useState(""),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [step, setStep] = useState<"password" | "verify" | "enroll" | "recovery">("password"),
+    [challenge, setChallenge] = useState(""),
+    [setupToken, setSetupToken] = useState(""),
+    [setupSecret, setSetupSecret] = useState(""),
+    [code, setCode] = useState(""),
+    [recoveryCodes, setRecoveryCodes] = useState<string[]>([]),
+    [pendingUser, setPendingUser] = useState<any>(null);
+  function enterPortal(user: any) {
+    localStorage.setItem("phb_user", JSON.stringify(user));
+    const r = String(user.role).toLowerCase();
+    const requested = new URLSearchParams(location.search).get("return");
+    window.location.assign(
+      requested?.startsWith("/") && !requested.startsWith("//")
+        ? requested
+        : r === "admin" ? "/admin" : r === "team" ? "/my-team" : r === "referee" ? "/referee" : "/scoreboard",
+    );
+  }
   async function go(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -116,19 +133,42 @@ function Login() {
         method: "POST",
         body: JSON.stringify({ email, password: pass }),
       });
-      localStorage.setItem("phb_user", JSON.stringify(out.user));
-      const r = String(out.user.role).toLowerCase();
-      const requested = new URLSearchParams(location.search).get("return");
-      window.location.assign(
-        requested?.startsWith("/") && !requested.startsWith("//")
-          ? requested
-          : r === "admin" ? "/admin" : r === "team" ? "/my-team" : r === "referee" ? "/referee" : "/scoreboard",
-      );
+      if (out.mfa_required) {
+        setChallenge(out.challenge);
+        setStep("verify");
+      } else if (out.mfa_setup_required) {
+        setSetupToken(out.setupToken);
+        const setup = await api("/auth/mfa/setup", { method: "POST", body: JSON.stringify({ setupToken: out.setupToken }) });
+        setSetupSecret(setup.secret);
+        setStep("enroll");
+      } else {
+        enterPortal(out.user);
+      }
     } catch (err: unknown) {
       setError(errorMessage(err, "Unable to sign in"));
     } finally {
       setBusy(false);
     }
+  }
+  async function verifyMfa(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setError("");
+    try {
+      const result = await api("/auth/mfa/verify", { method: "POST", body: JSON.stringify({ challenge, code }) });
+      if (result.mfa_setup_required) {
+        setSetupToken(result.setupToken);
+        const setup = await api("/auth/mfa/setup", { method: "POST", body: JSON.stringify({ setupToken: result.setupToken }) });
+        setSetupSecret(setup.secret); setCode(""); setStep("enroll");
+      } else enterPortal(result.user);
+    } catch (err: unknown) { setError(errorMessage(err, "That code could not be verified")); }
+    finally { setBusy(false); }
+  }
+  async function enableMfa(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setError("");
+    try {
+      const result = await api("/auth/mfa/enable", { method: "POST", body: JSON.stringify({ setupToken, code }) });
+      setPendingUser(result.user); setRecoveryCodes(result.recoveryCodes || []); setStep("recovery");
+    } catch (err: unknown) { setError(errorMessage(err, "MFA setup could not be completed")); }
+    finally { setBusy(false); }
   }
   return (
     <main className="loginpage">
@@ -139,30 +179,43 @@ function Login() {
         </span>
       </Link>
       <section>
-        <span className="pink">WELCOME BACK</span>
-        <h1>Sign in to your portal</h1>
-        <p>Manage your tournament, team, or referee assignments.</p>
-        <form method="post" onSubmit={go} toolname="sign_in_to_portal" tooldescription="Sign in to the PCF BATTLE team, referee, or administrator portal.">
-          <label>
-            Email address
-            <input id="login-email" name="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          <label>
-            Password
-            <input
-              id="login-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={pass}
-              onChange={(e) => setPass(e.target.value)}
-            />
-          </label>
+        <span className="pink">{step === "password" ? "WELCOME BACK" : "ADMIN ACCOUNT SECURITY"}</span>
+        <h1>{step === "password" ? "Sign in to your portal" : step === "verify" ? "Verify it’s you" : step === "enroll" ? "Set up authenticator" : "Save your recovery codes"}</h1>
+        <p>{step === "password" ? "Manage your tournament, team, or referee assignments." : step === "verify" ? "Enter the current 6-digit code from your authenticator app. You can also use one recovery code." : step === "enroll" ? "Administrators must use an authenticator app to access the Admin Portal." : "Store these codes somewhere safe. Each code can be used once if you lose access to your authenticator."}</p>
+        {step === "password" && <form method="post" onSubmit={go} toolname="sign_in_to_portal" tooldescription="Sign in to the PCF BATTLE team, referee, or administrator portal.">
+          <label>Email address<input id="login-email" name="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+          <label>Password<input id="login-password" name="password" type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} required /></label>
           {error && <p className="formerror">{error}</p>}
-          <button className="btn primary" disabled={busy}>
-            {busy ? "Signing in…" : "Sign in"} <ChevronRight />
-          </button>
-        </form>
+          <button className="btn primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"} <ChevronRight /></button>
+        </form>}
+        {step === "verify" && <form onSubmit={verifyMfa}>
+          <label>Authenticator or recovery code<input autoFocus autoComplete="one-time-code" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} required /></label>
+          {error && <p className="formerror">{error}</p>}
+          <button className="btn primary" disabled={busy || !code.trim()}>{busy ? "Verifying…" : "Verify and continue"} <ChevronRight /></button>
+        </form>}
+        {step === "enroll" && <>
+          <div className="panel" style={{ margin: "20px 0", padding: 18 }}>
+            <b>Add a time-based account in your authenticator app</b>
+            <p style={{ marginBottom: 8 }}>Choose manual setup, then enter this account key. Keep it private.</p>
+            <code style={{ display: "block", overflowWrap: "anywhere", fontSize: 18, fontWeight: 700, letterSpacing: 1 }}>{setupSecret}</code>
+            <small>PCF BATTLE · 6 digits · refresh every 30 seconds</small>
+          </div>
+          <form onSubmit={enableMfa}>
+            <label>6-digit setup code<input autoFocus autoComplete="one-time-code" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} required /></label>
+            {error && <p className="formerror">{error}</p>}
+            <button className="btn primary" disabled={busy || !code.trim()}>{busy ? "Checking code…" : "Enable MFA"} <ChevronRight /></button>
+          </form>
+        </>}
+        {step === "recovery" && <>
+          <div className="panel" style={{ margin: "20px 0", padding: 18 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
+              {recoveryCodes.map((item) => <code key={item}>{item}</code>)}
+            </div>
+          </div>
+          <button className="btn" type="button" onClick={async () => { try { if (!navigator.clipboard) throw new Error("Unavailable"); await navigator.clipboard.writeText(recoveryCodes.join("\n")); setError("Recovery codes copied."); } catch { setError("Copy failed. Select and copy the codes manually."); } }}>Copy recovery codes</button>
+          {error && <p className="formerror">{error}</p>}
+          <button className="btn primary" type="button" onClick={() => pendingUser && enterPortal(pendingUser)}>I’ve saved these codes — continue <ChevronRight /></button>
+        </>}
       </section>
     </main>
   );
