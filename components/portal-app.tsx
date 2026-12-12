@@ -2100,7 +2100,7 @@ function TeamReview({
           </section>
           <section className="review-card">
             <div className="review-card-heading"><div><span className="review-number">2</span><div><h3>What happens next</h3><small>The delegation is managed separately</small></div></div></div>
-            <p>Submit these team and billing details for Registration review. The €1,560 deposit is available separately in Payments, and you can keep building your delegation before or after paying. Submit the Final Delegation List by 15 February.</p>
+            <p>Submit these team and billing details for Registration review. The €1,560 deposit is available separately in Payments, and you can keep building your delegation before or after paying. Your delegation locks automatically after 15 February.</p>
             <button type="button" className="btn primary" onClick={() => onNavigate("finance")}>Go to Payments</button>
           </section>
         </main>
@@ -2132,7 +2132,7 @@ function TeamReview({
             <span>
               <b>I confirm the team and billing details</b>
               <small>
-                The delegation shown here is a draft. I can continue editing it after paying the fixed deposit and will submit the Final Delegation List by 15 February.
+                The delegation shown here is a draft. I can keep editing it after paying the fixed deposit; it locks automatically after 15 February.
               </small>
             </span>
           </label>
@@ -4179,6 +4179,7 @@ function Delegation({
   const selectedTeamId = admin ? (team === "all" ? "" : team) : String(teams.data[0]?.id || ""),
     selectedTeam = teams.data.find((item: Row) => String(item.id) === selectedTeamId),
     delegationStatus = String(selectedTeam?.delegation_status || "Draft"),
+    delegationDeadlinePassed = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-02-15",
     currentTeamLocked = !admin && (delegationStatus !== "Draft" || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-02-15" && !Number(selectedTeam?.delegation_exception_open || 0)),
     assignedAssistants = shown.filter((m) => m.member_type === "ASSISTANT" && !Number(m.unassigned_assistant || 0)).length,
     unassignedAssistants = shown.filter((m) => m.member_type === "ASSISTANT" && Number(m.unassigned_assistant || 0)).length;
@@ -4290,13 +4291,13 @@ function Delegation({
       toast.success("Unassigned assistant position added");
     } catch (error) { toast.error(errorMessage(error)); }
   }
-  async function delegationAction(action: "finalize" | "approve" | "reopen") {
+  async function delegationAction(action: "approve" | "reopen") {
     if (!selectedTeamId) return;
     try {
       await api(`/delegation/${action}`, { method: "POST", body: JSON.stringify({ team_id: selectedTeamId }) });
       members.load();
       teams.load();
-      toast.success(action === "finalize" ? "Final Delegation List submitted" : action === "approve" ? "Delegation confirmed" : "Delegation reopened");
+      toast.success(action === "approve" ? "Delegation confirmed" : "Delegation reopened");
     } catch (error) { toast.error(errorMessage(error)); }
   }
   return (
@@ -4447,8 +4448,8 @@ function Delegation({
           </div>
         </div>
       )}
-      {!admin && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus}</strong><span>{currentTeamLocked ? "The delegation size is locked, but assistant details can still be modified until 31 March 2027." : Number(selectedTeam?.delegation_exception_open || 0) ? `PCF BATTLE reopened this delegation for exceptional changes. ${16 - shown.length} positions remain available.` : `You can adjust members and submit your Final Delegation List by 15 February 2027. ${16 - shown.length} positions remain available.`}</span>{!currentTeamLocked && <Confirm title="Submit and lock the Final Delegation List?" text="Submitting this list sends it for approval and locks the delegation size, player details and confirmed positions. You will need an administrator to reopen it for changes." warningText="Assistant details can still be completed or edited until 31 March 2027." confirmLabel="Submit and lock" onConfirm={() => delegationAction("finalize")}><button className="btn primary" type="button">Submit Final Delegation List</button></Confirm>}</div>}
-      {admin && selectedTeamId && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus}</strong><span>{shown.length} members · {players.length} players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned assistants</span>{delegationStatus === "Pending Approval" && <button className="btn primary" onClick={() => delegationAction("approve")}>Approve Final Delegation List</button>}{delegationStatus !== "Draft" && <button className="btn" onClick={() => delegationAction("reopen")}>Reopen Delegation</button>}</div>}
+      {!admin && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {currentTeamLocked ? "Locked" : delegationStatus}</strong><span>{currentTeamLocked ? "The delegation size is locked. Only an administrator can reopen it; assistant details remain editable until 31 March 2027." : Number(selectedTeam?.delegation_exception_open || 0) ? `PCF BATTLE reopened this delegation for exceptional changes. ${16 - shown.length} positions remain available.` : `You can keep editing until 15 February 2027. The list locks automatically after the deadline; only an administrator can reopen it. ${16 - shown.length} positions remain available.`}</span></div>}
+      {admin && selectedTeamId && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus === "Draft" && delegationDeadlinePassed && !Number(selectedTeam?.delegation_exception_open || 0) ? "Locked — awaiting review" : delegationStatus}</strong><span>{shown.length} members · {players.length} players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned assistants{Number(selectedTeam?.delegation_exception_open || 0) ? " · Exceptional changes are open" : ""}</span>{(delegationStatus === "Pending Approval" || delegationStatus === "Draft" && (delegationDeadlinePassed || Number(selectedTeam?.delegation_exception_open || 0))) && <button className="btn primary" onClick={() => delegationAction("approve")}>Approve and confirm delegation</button>}{(delegationStatus !== "Draft" || delegationDeadlinePassed && !Number(selectedTeam?.delegation_exception_open || 0)) && <button className="btn" onClick={() => delegationAction("reopen")}>Reopen Delegation</button>}</div>}
       <Modal
         title={editing?.id ? "Edit member" : "Add member"}
         open={editing !== undefined}
@@ -7595,7 +7596,7 @@ function TeamPaymentsSimple({
               <div className="bank-transfer-box">
                 <h4>How to pay the deposit</h4>
                 <p>
-                  Pay the fixed €1,560 deposit by 1 February 2027 as soon as its invoice is available. You can pay while your Registration review is pending and before submitting your Final Delegation List. Your delegation remains editable until 15 February, even after payment. Include the invoice reference with your transfer.
+                  Pay the fixed €1,560 deposit by 1 February 2027 as soon as its invoice is available. You can pay while your Registration review is pending and continue editing your delegation until 15 February. The list locks automatically after the deadline. Include the invoice reference with your transfer.
                 </p>
                 {bankTransferDetails(deposit?.invoice_number, "PCF-BATTLE-DEPOSIT")}
               </div>
@@ -9216,7 +9217,7 @@ function TeamOnboardingProgress({
           ? "Confirm your team information to open the deposit payment"
           : "Continue with the fixed deposit and final delegation";
   const displayAction = depositOpen
-    ? `Your €1,560 deposit is available to pay now. You can continue editing your draft delegation and submit the Final Delegation List by 15 February.`
+    ? `Your €1,560 deposit is available to pay now. You can continue editing your draft delegation until it locks automatically after 15 February.`
     : reviewStatus === "awaiting_admin"
       ? localAction
     : !current || (current.key === "setup" && !setupStage?.done)
@@ -9639,7 +9640,7 @@ function TeamInfoV2({
               />
               {delegationLocked && (
                 <p className="form-help wide team-info-locked-note">
-                  <strong>Locked after submitting the Final Delegation List.</strong> Assistant details can still be updated until 31 March 2027.
+                  <strong>The delegation locks automatically after 15 February 2027.</strong> Only an administrator can reopen it. Assistant details can still be updated until 31 March 2027.
                 </p>
               )}
             </div>
@@ -9749,7 +9750,7 @@ function TeamInfoV2({
               <p className="wizard-help">This is an estimate for planning. Add or remove actual members on the Delegation page. The deposit stays €1,560 regardless of this number.</p>
               {delegationLocked && (
                 <p className="wizard-help">
-                  The delegation size can be changed until the Final Delegation List is submitted. The deposit payment does not lock the delegation.
+                  The delegation size can be changed until 15 February 2027, when the list locks automatically. The deposit payment does not lock the delegation.
                 </p>
               )}
             </div>
@@ -9793,7 +9794,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
   const tournament = guide.data?.tournament;
   const teamDeadlines = [
     { date: "2027-02-01", title: "Deposit payment", detail: "Pay the fixed €1,560 deposit. You can pay before finishing your delegation." },
-    { date: "2027-02-15", title: "Final Delegation List", detail: "Submit the list to lock delegation size and the player list. Assistant details remain editable through 31 March." },
+    { date: "2027-02-15", title: "Final Delegation List locks", detail: "The delegation size and player list lock automatically after this date. Assistant details remain editable through 31 March." },
     { date: "2027-03-01", title: "Final payment", detail: "Pay the confirmed remaining balance." },
     { date: "2027-03-31", title: "Assistant details", detail: "Complete all assistant details by this date; they lock afterwards." },
   ];
@@ -9857,7 +9858,7 @@ function TeamTournamentInfo({ refresh }: { refresh: number }) {
             icon={<CalendarDays />}
             label="FINAL DELEGATION LIST"
             value="15 February 2027"
-            note="Submitting locks the delegation size and player list. Submit by this date; assistant details remain editable through 31 March."
+            note="The delegation size and player list lock automatically after this date. Assistant details remain editable through 31 March."
           />
           <TournamentInfoCard
             icon={<CalendarDays />}
