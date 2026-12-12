@@ -719,8 +719,7 @@ async function buildTeamReview(teamId: string, prepareSchema = true) {
   await ensureTeamPreparationSchema();
   await ensureConsentSchema();
   if (prepareSchema) {
-    await ensureScheduleSchema();
-    await ensureFinanceSchema();
+    await Promise.all([ensureScheduleSchema(), ensureFinanceSchema()]);
   }
   const teamPromise = db().prepare("SELECT * FROM teams WHERE id=?").bind(teamId).first();
   const [team, memberResult, roomResult, tournament, settings] = await Promise.all([
@@ -773,8 +772,8 @@ async function buildTeamReview(teamId: string, prepareSchema = true) {
 async function buildOnboardingStatus(teamId: string) {
   const [review, invoiceResult, paymentResult] = await Promise.all([
     buildTeamReview(teamId, false),
-    db().prepare("SELECT * FROM invoices WHERE team_id=? AND status!='cancelled' ORDER BY issued_at").bind(teamId).all(),
-    db().prepare("SELECT * FROM finance_payments WHERE team_id=?").bind(teamId).all(),
+    db().prepare("SELECT id,invoice_type,due_at FROM invoices WHERE team_id=? AND status!='cancelled' ORDER BY issued_at").bind(teamId).all(),
+    db().prepare("SELECT invoice_id,amount FROM finance_payments WHERE team_id=?").bind(teamId).all(),
   ]);
   if (!review) return null;
   const team: any = review.team;
@@ -844,8 +843,7 @@ async function buildOnboardingStatus(teamId: string) {
 }
 async function buildOnboardingStatuses(teamIds: string[]) {
   if (!teamIds.length) return [];
-  await ensureFinanceSchema();
-  await ensureTeamPreparationSchema();
+  await Promise.all([ensureFinanceSchema(), ensureTeamPreparationSchema()]);
   await ensureConsentSchema();
   const placeholders = teamIds.map(() => "?").join(",");
   const [teamRows, memberRows, assignmentRows, invoiceRows, paymentRows] = await Promise.all([
@@ -3047,8 +3045,7 @@ export async function GET(
     }
     if (path === "team-onboarding") {
       if (!u || !permit(u, ["ADMIN", "TEAM"])) return out({ error: "Forbidden" }, 403);
-      await ensureScheduleSchema();
-      await ensureFinanceSchema();
+      await Promise.all([ensureScheduleSchema(), ensureFinanceSchema()]);
       const requestedTeam = new URL(req.url).searchParams.get("team_id") || u.teamId;
       if (u.role === "TEAM" && requestedTeam !== u.teamId) return out({ error: "Forbidden" }, 403);
       const status = await buildOnboardingStatus(String(requestedTeam || ""));
@@ -3056,8 +3053,7 @@ export async function GET(
     }
     if (path === "team-onboardings") {
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
-      await ensureScheduleSchema();
-      await ensureFinanceSchema();
+      await Promise.all([ensureScheduleSchema(), ensureFinanceSchema()]);
       const teams = (await db().prepare("SELECT id FROM teams ORDER BY name").all()).results as { id: string }[];
       const statuses = await buildOnboardingStatuses(teams.map((team) => team.id));
       return out(statuses);
