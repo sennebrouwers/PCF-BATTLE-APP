@@ -9054,7 +9054,7 @@ function TeamOnboardingProgress({
   const data = onboarding.data || {};
   const hasTeamData = Boolean(teamData && !Array.isArray(teamData));
   const hasServerStages = Array.isArray(data.stages) && data.stages.length > 0;
-  if (!hasTeamData || (onboarding.loading && !hasServerStages)) {
+  if (!hasTeamData) {
     return (
       <section
         className="onboarding-shell panel onboarding-shell-loading"
@@ -9196,10 +9196,11 @@ function TeamOnboardingProgress({
   const current = stages.find((stage: Row) => stage.label === data.current);
   const groupedStages = groupOnboardingStages(stages);
   const setupStage = stages.find((stage: Row) => stage.key === "setup");
-  const depositOpen =
+  const depositOpen = hasServerStages &&
     Number(data.payment?.deposit ?? 1560) > Number(data.payment?.paid || 0);
   const phaseStatus = (stage: Row) => {
     if (stage.done) return { state: "completed", label: "Completed" };
+    if (!hasServerStages && stage.key === "deposit") return { state: "available", label: "Checking" };
     // The fixed deposit is available independently of registration review and draft completion.
     if (stage.key === "deposit") return { state: "available", label: "Available now" };
     if (stage.key === "registration" && reviewStatus === "awaiting_admin") return { state: "available", label: "Continue draft" };
@@ -9216,7 +9217,9 @@ function TeamOnboardingProgress({
         : reviewStatus !== "approved_payment_open"
           ? "Confirm your team information to open the deposit payment"
           : "Continue with the fixed deposit and final delegation";
-  const displayAction = depositOpen
+  const displayAction = !hasServerStages
+    ? "Checking your latest payment and approval status…"
+    : depositOpen
     ? `Your €1,560 deposit is available to pay now. You can continue editing your draft delegation until it locks automatically after 15 February.`
     : reviewStatus === "awaiting_admin"
       ? localAction
@@ -9231,7 +9234,9 @@ function TeamOnboardingProgress({
         : localNeedsMissing
           ? "delegation"
           : null;
-  const actionPage = depositOpen
+  const actionPage = !hasServerStages
+    ? null
+    : depositOpen
     ? "finance"
     : current?.key === "setup"
       ? "info"
@@ -9251,7 +9256,7 @@ function TeamOnboardingProgress({
                 ? preparationActionPage
                 : null;
   return (
-    <section className="onboarding-shell panel" aria-label="Tournament onboarding progress">
+    <section className="onboarding-shell panel" aria-label="Tournament onboarding progress" aria-busy={!hasServerStages}>
       <div className="onboarding-heading">
         <div>
           <span className="eyebrow">Team onboarding</span>
