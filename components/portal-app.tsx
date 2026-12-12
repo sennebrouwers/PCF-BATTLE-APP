@@ -1520,7 +1520,7 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
     [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   async function reviewAction(
     teamId: string,
-    action: "approve" | "request_changes" | "withdraw",
+    action: "approve" | "request_changes",
   ) {
     setBusy(`${teamId}:${action}`);
     try {
@@ -1531,16 +1531,14 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
           action,
           message:
             action === "request_changes"
-              ? "Please review the submitted information and correct the highlighted items."
+              ? "Please review the saved team details and update the highlighted items."
               : undefined,
         }),
       });
       toast.success(
         action === "approve"
           ? "Registration review approved"
-          : action === "withdraw"
-            ? "Registration review reset"
-            : "Changes requested",
+          : "Changes requested",
       );
       reviews.load();
     } catch (error: unknown) {
@@ -1557,7 +1555,7 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
           <div>
             <h3>Registration Review</h3>
             <small>
-              Registration review covers team and billing details. Teams can pay the deposit independently and continue their draft delegation and room plan at the same time.
+              Review the latest saved team and billing details whenever needed. Changes appear here automatically; teams do not need to submit them for review.
             </small>
           </div>
         </div>
@@ -1574,10 +1572,10 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
                     <h4>{team.name}</h4>
                     <small>
                       {team.review_status === "awaiting_admin"
-                        ? `Submitted ${fmtDate(team.team_reviewed_at)}`
+                        ? `Latest details saved ${fmtDate(team.updated_at)}`
                         : team.review_status === "approved_payment_open"
                           ? `Approved ${fmtDate(team.admin_reviewed_at)}`
-                          : team.review_message || "No review submitted yet"}
+                          : team.review_message || `Latest details saved ${fmtDate(team.updated_at)}`}
                     </small>
                   </div>
                   <button
@@ -1597,53 +1595,41 @@ function ConfirmationsOverview({ refresh }: { refresh: number }) {
                 {!isCollapsed && (
                   <>
                     <div>
-                      {team.review_snapshot && (
-                        <AdminReviewSnapshot snapshot={team.review_snapshot} />
-                      )}
+                      <AdminReviewSnapshot
+                        snapshot={team.current_review_snapshot || team.review_snapshot || "{}"}
+                      />
                     </div>
                     <div className="confirmation-control">
                       <span
                         className={`status-pill ${team.review_status === "approved_payment_open" ? "confirmed" : team.review_status === "awaiting_admin" ? "pending" : "neutral"}`}
                       >
                         {team.review_status === "awaiting_admin"
-                          ? "Awaiting Registration Review"
+                          ? "Needs review"
                           : team.review_status === "approved_payment_open"
                             ? "Registration approved"
                             : team.review_status === "changes_requested"
                               ? "Changes requested"
-                              : "Information incomplete"}
+                              : team.review_message
+                                ? "Updated details to review"
+                                : "Not reviewed yet"}
                       </span>
-                      {team.review_status === "awaiting_admin" && (
-                        <>
-                          <button
-                            className="btn"
-                            disabled={busy === `${team.id}:request_changes`}
-                            onClick={() =>
-                              reviewAction(team.id, "request_changes")
-                            }
-                          >
-                            Request changes
-                          </button>
-                          <Confirm
-                            title="Withdraw this registration review?"
-                            text="This returns the review to not submitted so the team can update and resubmit its details. The fixed deposit remains available and existing payment records are unchanged."
-                            onConfirm={() => reviewAction(team.id, "withdraw")}
-                          >
-                            <button
-                              className="btn"
-                              disabled={busy === `${team.id}:withdraw`}
-                            >
-                              Withdraw submission
-                            </button>
-                          </Confirm>
-                          <button
-                            className="btn primary"
-                            disabled={busy === `${team.id}:approve`}
-                            onClick={() => reviewAction(team.id, "approve")}
-                          >
-                            Approve Registration
-                          </button>
-                        </>
+                      <button
+                        className="btn"
+                        disabled={busy === `${team.id}:request_changes`}
+                        onClick={() =>
+                          reviewAction(team.id, "request_changes")
+                        }
+                      >
+                        Request changes
+                      </button>
+                      {team.review_status !== "approved_payment_open" && (
+                        <button
+                          className="btn primary"
+                          disabled={busy === `${team.id}:approve`}
+                          onClick={() => reviewAction(team.id, "approve")}
+                        >
+                          Approve Registration
+                        </button>
                       )}
                     </div>
                   </>
@@ -1661,7 +1647,7 @@ const ONBOARDING_STAGE_GROUPS = [
   {
     key: "registration",
     label: "Registration",
-    detail: "Save team details for review; keep building your draft delegation",
+    detail: "Save as you go; the admin can review your latest details at any time",
     keys: ["setup", "delegation", "rooms", "registration_review"],
   },
   {
@@ -1759,35 +1745,14 @@ function AdminOnboardingOverview({ refresh }: { refresh: number }) {
   );
 }
 
-function AdminReviewSnapshot({
-  snapshot,
-  teamId,
-  canReopen = true,
-}: {
-  snapshot: string;
-  teamId?: string;
-  canReopen?: boolean;
-}) {
+function AdminReviewSnapshot({ snapshot }: { snapshot: string }) {
   let data: Row = {};
   try {
     data = JSON.parse(snapshot);
   } catch {
-    return <p className="formerror">Submitted review could not be displayed.</p>;
+    return <p className="formerror">Saved team details could not be displayed.</p>;
   }
-  const team = data.team || {}, reopenTeamId = teamId || team.id;
-  async function reopen() {
-    if (!reopenTeamId) return;
-    try {
-      await api('/team-review/admin', {
-        method: 'POST',
-        body: JSON.stringify({ team_id: reopenTeamId, action: 'reopen' }),
-      });
-      toast.success('Registration review reopened; payment records were left unchanged');
-      window.location.reload();
-    } catch (error: unknown) {
-      toast.error(errorMessage(error));
-    }
-  }
+  const team = data.team || {};
   return (
     <div className="admin-review-summary team-review-look">
       <section className="review-card">
@@ -1796,26 +1761,21 @@ function AdminReviewSnapshot({
             <span className="review-number">1</span>
             <div>
               <h3>Team and billing details</h3>
-              <small>Submitted for Registration review</small>
+              <small>{data.saved_at ? `Saved ${fmtDate(data.saved_at)}` : "Latest saved details"}</small>
             </div>
           </div>
-          {canReopen && (
-            <Confirm
-              title="Reopen Registration review?"
-              text="The team can update its details and resubmit them. Deposit invoices, recorded payments and delegation status will remain unchanged."
-              onConfirm={reopen}
-            >
-              <button className="btn" type="button">Reopen review</button>
-            </Confirm>
-          )}
         </div>
         <div className="review-detail-grid">
           <span><small>Team</small><b>{team.name || 'Not provided'}</b></span>
           <span><small>Country</small><b>{team.address_country || 'Not provided'}</b></span>
           <span><small>Contact</small><b>{team.contact_person || 'Not provided'}</b></span>
           <span><small>Email</small><b>{team.contact_email || 'Not provided'}</b></span>
+          <span><small>Phone</small><b>{team.phone || 'Not provided'}</b></span>
+          <span><small>Expected delegation</small><b>{team.expected_delegation_size ? `${team.expected_delegation_size} people` : 'Not provided'}</b></span>
+          <span className="wide"><small>Tournament contact</small><b>{team.emergency_contact_name || team.contact_person || 'Not provided'} · {team.emergency_contact_phone || 'Not provided'}</b></span>
+          <span><small>Invoice requested</small><b>{Number(team.invoice_requested || 0) ? 'Yes' : 'No'}</b></span>
           <span className="wide"><small>Billing organization</small><b>{team.billing_name || team.name || 'Not provided'}</b></span>
-          <span className="wide"><small>Billing address</small><b>{team.billing_address || team.address || 'Not provided'}</b></span>
+          <span className="wide"><small>Billing address</small><b>{[team.billing_address || team.address, team.billing_postal_code, team.billing_city, team.billing_country].filter(Boolean).join(', ') || 'Not provided'}</b></span>
           {team.vat_number && <span><small>VAT number</small><b>{team.vat_number}</b></span>}
         </div>
       </section>
@@ -1840,24 +1800,23 @@ function Dashboard({
   const outstandingTotal = unpaidInvoices.reduce((sum: number, invoice: Row) => sum + invoice.remaining, 0);
   const overdueTotal = overdueInvoices.reduce((sum: number, invoice: Row) => sum + invoice.remaining, 0);
   const nextDue = unpaidInvoices.filter((invoice: Row) => invoice.due_at).sort((a: Row, b: Row) => String(a.due_at).localeCompare(String(b.due_at)))[0];
-  const awaitingReview = teams.data.filter((team: Row) => team.review_status === "awaiting_admin");
+  const awaitingReview = teams.data.filter((team: Row) => team.review_status !== "approved_payment_open");
   const readinessRows = onboarding.data || [];
   const readyCount = readinessRows.filter((item: Row) => Boolean(item.stages?.find((stage: Row) => stage.key === "ready")?.done)).length;
   const teamNames = awaitingReview.slice(0, 3).map((team: Row) => team.name).join(", ");
   const extraReviewCount = Math.max(0, awaitingReview.length - 3);
-  const reviewGrammar = awaitingReview.length === 1 ? "registration review is" : "registration reviews are";
   const actionItems = [
     {
       id: "review",
-      title: "Registration review",
+      title: "Team registrations",
       value: teams.loading ? "—" : String(awaitingReview.length),
-      status: teams.loading ? "Loading" : awaitingReview.length ? "Awaiting review" : "Up to date",
+      status: teams.loading ? "Loading" : awaitingReview.length ? "Not approved" : "Up to date",
       detail: teams.loading
-        ? "Checking for team details that need review."
+        ? "Checking registration approval status."
         : awaitingReview.length
-          ? `${awaitingReview.length} ${reviewGrammar} waiting for approval${teamNames ? `: ${teamNames}` : ""}${extraReviewCount ? ` and ${extraReviewCount} more` : ""}.`
-          : "No registration reviews are waiting for approval.",
-      button: "Open Registration Review",
+          ? `${awaitingReview.length} team${awaitingReview.length === 1 ? "" : "s"} not yet approved${teamNames ? `: ${teamNames}` : ""}${extraReviewCount ? ` and ${extraReviewCount} more` : ""}. Latest saved details are available to review.`
+          : "All team registrations are approved.",
+      button: "Review team details",
       page: "confirmations",
       icon: ClipboardCheck,
       tone: awaitingReview.length ? "has-attention" : "is-clear",
@@ -1986,8 +1945,8 @@ function OperationsHub({
     alerts = [
       ...(checks.data?.issues || []).map((message: string, index: number) => ({ key: `check-${index}-${message}`, message, target: "tournament", priority: 2 })),
       ...teams.data
-        .filter((team: Row) => team.review_status === "awaiting_admin")
-        .map((team: Row) => ({ key: `registration-${team.id}`, message: `${team.name}: registration review awaiting approval`, target: "confirmations", priority: 1 })),
+        .filter((team: Row) => team.review_status === "changes_requested")
+        .map((team: Row) => ({ key: `registration-${team.id}`, message: `${team.name}: review the latest saved team details`, target: "confirmations", priority: 1 })),
       ...teamChecks
         .filter((item: Row) => item.status.delegation?.status === "Pending Approval")
         .map((item: Row) => ({ key: `delegation-${item.team.id}`, message: `${item.team.name}: Final Delegation List awaiting approval`, target: "delegation", priority: 1 })),
@@ -5759,8 +5718,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
     [paymentTeamFilter, setPaymentTeamFilter] = useState("all"),
     [paymentMethodFilter, setPaymentMethodFilter] = useState("all"),
     [paymentDateFrom, setPaymentDateFrom] = useState(""),
-    [paymentDateTo, setPaymentDateTo] = useState(""),
-    [busyTeam, setBusyTeam] = useState<string | null>(null);
+    [paymentDateTo, setPaymentDateTo] = useState("");
 
   const invoices = getInvoiceBalances(finance.data).filter(
       (invoice: Row) => invoice.status !== "cancelled",
@@ -5779,7 +5737,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
       String(dueSoonDate.getDate()).padStart(2, "0"),
     ].join("-"),
     waiting = reviews.data.filter(
-      (team: Row) => team.review_status === "awaiting_admin",
+      (team: Row) => team.review_status !== "approved_payment_open",
     ).length;
 
   const accountRows = reviews.data.map((review: Row) => {
@@ -5863,10 +5821,10 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
               100,
           ) / 100
         : 0;
-    let status = "Not submitted";
+    let status = "Not reviewed";
     let statusTone = "neutral";
     if (state === "awaiting_admin") {
-      status = "Needs approval";
+      status = "Needs review";
       statusTone = "needs-action";
     } else if (state === "approved_payment_open") {
       if (accountOutstanding <= 0.009 && teamInvoices.length) {
@@ -5885,6 +5843,9 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
     } else if (state === "changes_requested") {
       status = "Changes requested";
       statusTone = "neutral";
+    } else if (state === "information_incomplete" && review.review_message) {
+      status = "Updated details";
+      statusTone = "needs-action";
     } else if (state !== "information_incomplete") {
       status = String(state).replaceAll("_", " ");
       status = status.charAt(0).toUpperCase() + status.slice(1);
@@ -5945,7 +5906,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
     const matchesFilter =
       accountFilter === "all" ||
       (accountFilter === "needs_review" &&
-        account.review.review_status === "awaiting_admin") ||
+        account.review.review_status !== "approved_payment_open") ||
       (accountFilter === "overdue" && account.overdueCount > 0) ||
       (accountFilter === "due_soon" && account.dueSoonCount > 0) ||
       (accountFilter === "outstanding" &&
@@ -6062,22 +6023,6 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
       }
     });
   }, [editing]);
-  async function approveReview(review: Row) {
-    setBusyTeam(review.id);
-    try {
-      await api("/team-review/admin", {
-        method: "POST",
-        body: JSON.stringify({ team_id: review.id, action: "approve" }),
-      });
-      toast.success("Registration review approved");
-      reviews.load();
-      finance.load();
-    } catch (error: unknown) {
-      toast.error(errorMessage(error));
-    } finally {
-      setBusyTeam(null);
-    }
-  }
   async function saveSettings(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const password = window.prompt("Confirm these finance changes with your current admin password.");
@@ -6171,9 +6116,9 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
           className="admin-finance-stat"
           onClick={() => openAccounts("needs_review")}
         >
-          <small>Needs approval</small>
+          <small>Not approved</small>
           <b>{waiting}</b>
-          <span>Registration reviews waiting for approval</span>
+          <span>Teams without registration approval</span>
         </button>
         <button
           type="button"
@@ -6254,7 +6199,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                 }
               >
                 <option value="all">All teams</option>
-                <option value="needs_review">Needs approval</option>
+                <option value="needs_review">Not approved</option>
                 <option value="overdue">Overdue</option>
                 <option value="due_soon">Due within 60 days</option>
                 <option value="outstanding">Outstanding balance</option>
@@ -6356,18 +6301,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                       </small>
                     </td>
                     <td>
-                      {account.review.review_status === "awaiting_admin" ? (
-                        <button
-                          type="button"
-                          className="btn primary admin-finance-row-action"
-                          disabled={busyTeam === account.review.id}
-                          onClick={() => approveReview(account.review)}
-                        >
-                          {busyTeam === account.review.id
-                            ? "Approving…"
-                            : "Approve & open payment"}
-                        </button>
-                      ) : account.paymentTarget && account.actionAmount > 0.009 ? (
+                      {account.paymentTarget && account.actionAmount > 0.009 ? (
                         <button
                           type="button"
                           className="btn admin-finance-row-action"
@@ -6393,7 +6327,7 @@ function AdminFinanceSimple({ refresh }: { refresh: number }) {
                       <p className="admin-finance-empty">
                         {accountRows.length
                           ? "No teams match this search or filter."
-                          : "No registration reviews have been submitted yet."}
+                          : "No team registrations are available yet."}
                       </p>
                     </td>
                   </tr>
@@ -8681,11 +8615,11 @@ function TeamOnboardingProgress({
   const localAction = !localSetup
     ? "Complete team information"
     : reviewStatus === "awaiting_admin"
-      ? "Registration review is pending. You can keep drafting the delegation and pay the fixed deposit independently."
+      ? "Your latest saved details are available to the admin. You can keep drafting the delegation and pay the fixed deposit independently."
       : reviewStatus === "changes_requested"
-        ? "Update the requested team details and save to resubmit them for review."
+        ? "Update the requested team details and save. The admin will see the latest version."
         : reviewStatus !== "approved_payment_open"
-          ? "Save your team details to submit them for Registration review. The deposit is available independently."
+          ? "Save your team details when ready. The admin can review the latest version at any time; the deposit is separate."
           : "Continue with the fixed deposit and final delegation";
   const displayAction = !hasServerStages
     ? "Checking your latest payment and approval status…"
@@ -8715,7 +8649,7 @@ function TeamOnboardingProgress({
         : current?.key === "rooms"
           ? "rooms"
           : current?.key === "registration_review"
-            ? "info"
+            ? reviewStatus === "changes_requested" ? "info" : null
             : current?.key === "final_delegation" || current?.key === "assistant_details"
               ? "delegation"
             : current?.key === "deposit" || current?.key === "balance"
@@ -8857,7 +8791,6 @@ function TeamInfoV2({
     [sameTournamentContact, setSameTournamentContact] = useState(false);
   const delegationLocked = String(team?.delegation_status || "Draft") !== "Draft" || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-02-15";
   const registrationReviewStatus = String(team?.review_status || "information_incomplete");
-  const needsRegistrationReview = !["awaiting_admin", "approved_payment_open"].includes(registrationReviewStatus);
   const hasEmergencyContact = Boolean(String(team?.emergency_contact_name || "").trim() && String(team?.emergency_contact_phone || "").trim());
   const wizardFormRef = useRef<HTMLFormElement>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -8975,24 +8908,7 @@ function TeamInfoV2({
         method: "PUT",
         body: JSON.stringify(b),
       });
-      let reviewSubmitted = false;
-      let reviewSubmissionError = "";
-      try {
-        const latestReview = await api<Row>("/team-review");
-        const latestStatus = String(latestReview.team?.review_status || "information_incomplete");
-        if (!["awaiting_admin", "approved_payment_open"].includes(latestStatus)) {
-          await api("/team-review/confirm", {
-            method: "POST",
-            body: JSON.stringify({}),
-          });
-          reviewSubmitted = true;
-        }
-      } catch (reviewError: unknown) {
-        reviewSubmissionError = errorMessage(reviewError);
-      }
-      toast.success(reviewSubmitted ? "Team information saved and sent for Registration review" : "Team information saved");
-      if (reviewSubmissionError)
-        toast.error(`Your information was saved, but could not be submitted for review: ${reviewSubmissionError}`);
+      toast.success("Team information saved");
       setTeamInfoDirty(false);
       setRemoveLogo(false);
       setLogoSelected(false);
@@ -9017,8 +8933,8 @@ function TeamInfoV2({
         </div>
         {registrationReviewStatus === "awaiting_admin" && (
           <div className="review-status-banner success">
-            <strong>Registration review in progress</strong>
-            <span>The admin is checking these team details. You can pay the fixed deposit and continue editing your delegation while the review is pending.</span>
+            <strong>Latest details are available to the admin</strong>
+            <span>No separate review submission is needed. You can keep saving changes, pay the fixed deposit and continue editing your delegation.</span>
           </div>
         )}
         {registrationReviewStatus === "approved_payment_open" && (
@@ -9030,13 +8946,13 @@ function TeamInfoV2({
         {registrationReviewStatus === "changes_requested" && (
           <div className="review-status-banner warning">
             <strong>Changes requested</strong>
-            <span>{team.review_message || "Update the requested team details and save to resubmit them."}</span>
+            <span>{team.review_message || "Update the requested details and save. The admin will see the latest version automatically."}</span>
           </div>
         )}
         {registrationReviewStatus === "information_incomplete" && (
           <div className={`review-status-banner${team.review_message ? " warning" : ""}`}>
-            <strong>{team.review_message ? "Updated details need review" : "Registration review not submitted"}</strong>
-            <span>{team.review_message || "Save your team details to send them to the tournament admin. This does not affect the fixed deposit or the delegation deadline."}</span>
+            <strong>{team.review_message ? "Updated details saved" : "Team details saved"}</strong>
+            <span>{team.review_message ? `${team.review_message} The admin can review your latest version automatically.` : "The admin can review your latest saved details at any time. No separate submission is needed, and this does not affect the fixed deposit or delegation deadline."}</span>
           </div>
         )}
         {!hasEmergencyContact && (
@@ -9222,10 +9138,10 @@ function TeamInfoV2({
             <button
               className="btn primary"
               type="submit"
-              disabled={busy || (!teamInfoDirty && !needsRegistrationReview)}
+              disabled={busy || !teamInfoDirty}
               aria-busy={busy}
             >
-              {busy ? "Saving…" : needsRegistrationReview ? "Save & submit for review" : "Save changes"}
+              {busy ? "Saving…" : "Save changes"}
             </button>
           </div>
         </form>
@@ -9294,7 +9210,7 @@ function TeamInfoV2({
               {teamStep > 1 && <button type="button" className="btn" onClick={() => setTeamStep((step) => step - 1)}>Back</button>}
             </div>
             <div className="wizard-footer-next">
-              {teamStep < teamSteps.length ? <button type="button" className="btn primary" disabled={!stepValid} onClick={() => setTeamStep((step) => step + 1)}>Next <span aria-hidden="true">→</span></button> : <button type="button" className="btn primary" disabled={busy} aria-busy={busy} onClick={() => { void save(); }}>{busy ? "Saving…" : "Save & submit for review"}</button>}
+              {teamStep < teamSteps.length ? <button type="button" className="btn primary" disabled={!stepValid} onClick={() => setTeamStep((step) => step + 1)}>Next <span aria-hidden="true">→</span></button> : <button type="button" className="btn primary" disabled={busy} aria-busy={busy} onClick={() => { void save(); }}>{busy ? "Saving…" : "Save changes"}</button>}
             </div>
           </div>
         </div>

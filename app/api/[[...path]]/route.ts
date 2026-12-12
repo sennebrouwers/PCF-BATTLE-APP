@@ -558,10 +558,11 @@ async function autoFinalizeExpiredDelegation(teamId: string) {
 async function invalidateTeamConfirmationAfterEdit(teamId: string) {
   if (!teamId) return;
   const result = await db().prepare(
-    "UPDATE teams SET review_status='information_incomplete',review_snapshot=NULL,approved_snapshot=NULL,team_reviewed_at=NULL,team_reviewed_by=NULL,admin_reviewed_at=NULL,admin_reviewed_by=NULL,review_message=CASE WHEN review_status='approved_payment_open' THEN ? WHEN review_status='awaiting_admin' THEN ? ELSE review_message END,updated_at=? WHERE id=? AND review_status IN ('awaiting_admin','approved_payment_open','changes_requested')",
+    "UPDATE teams SET review_status='information_incomplete',review_snapshot=NULL,approved_snapshot=NULL,team_reviewed_at=NULL,team_reviewed_by=NULL,admin_reviewed_at=NULL,admin_reviewed_by=NULL,review_message=CASE WHEN review_status='approved_payment_open' THEN ? WHEN review_status='awaiting_admin' THEN ? WHEN review_status='changes_requested' THEN ? ELSE review_message END,updated_at=? WHERE id=? AND review_status IN ('awaiting_admin','approved_payment_open','changes_requested')",
   ).bind(
-    "Your team information changed after approval. Save it to send the updated details for Registration review. The fixed deposit remains available.",
-    "Your team information changed during Registration review. Save it to resubmit the updated details.",
+    "Your saved team details changed after approval. The admin can review the latest version; the fixed deposit remains unchanged.",
+    "Your saved team details changed while registration review was pending. The administrator can review the latest version.",
+    "You saved updates after the admin requested changes. The latest version is ready for review.",
     now(),
     teamId,
   ).run();
@@ -744,6 +745,23 @@ function groupTeamRooms(rows: any[]) {
   }
   return [...rooms.values()];
 }
+const REGISTRATION_REVIEW_FIELDS = [
+  "id", "name", "address_country", "logo", "contact_person", "contact_email",
+  "phone", "whatsapp", "emergency_contact_name", "emergency_contact_phone",
+  "invoice_requested", "billing_name", "billing_address", "billing_postal_code",
+  "billing_city", "billing_country", "vat_number", "address", "address_street",
+  "address_number", "address_postal_code", "address_city", "expected_delegation_size",
+];
+function makeRegistrationReviewSnapshot(team: any, reviewedAt?: string, reviewedBy?: string) {
+  const reviewedTeam = Object.fromEntries(
+    REGISTRATION_REVIEW_FIELDS.map((field) => [field, team?.[field] ?? null]),
+  );
+  return JSON.stringify({
+    team: reviewedTeam,
+    saved_at: team?.updated_at || null,
+    ...(reviewedAt ? { reviewed_at: reviewedAt, reviewed_by: reviewedBy || null } : {}),
+  });
+}
 async function buildTeamReview(teamId: string, prepareSchema = true) {
   await Promise.all([ensureScheduleSchema(), ensureTeamPreparationSchema(), ensureConsentSchema()]);
   await autoFinalizeExpiredDelegation(teamId);
@@ -865,7 +883,7 @@ async function buildOnboardingStatus(teamId: string) {
     if (depositStage) depositStage.state = "current";
   }
   const current = stages.find((stage) => stage.state === "current") || stages.find((stage) => !stage.done) || stages[stages.length - 1];
-  const action = nextKey === "ready" ? "Tournament onboarding is complete" : nextKey === "deposit" ? "Pay the fixed €1,560 deposit by 1 February. You can finish your delegation later; it locks automatically after 15 February." : nextKey === "final_delegation" ? team.delegation_status === "Pending Approval" ? "The locked delegation needs an administrator review" : "Keep your Final Delegation List up to date; it locks automatically after 15 February 2027" : nextKey === "balance" ? balanceOpen ? `Pay the confirmed remaining balance of ${fmtMoneyServer(balanceDue)} by 1 March 2027` : "Remaining balance payment is being prepared" : nextKey === "assistant_details" ? "Complete assistant details by 31 March 2027" : nextKey === "preparation" ? "Complete room assignments, emergency contact and individual needs by 31 March 2027" : nextKey === "registration_review" ? team.review_status === "awaiting_admin" ? "Registration review is pending. You can continue your delegation while the admin checks team details." : team.review_status === "changes_requested" ? "Update your team details and save to resubmit them for review." : "Save your team details to submit them for Registration review." : nextKey === "setup" ? "Complete your team details to continue" : "Complete the missing team information";
+    const action = nextKey === "ready" ? "Tournament onboarding is complete" : nextKey === "deposit" ? "Pay the fixed €1,560 deposit by 1 February. You can finish your delegation later; it locks automatically after 15 February." : nextKey === "final_delegation" ? team.delegation_status === "Pending Approval" ? "The locked delegation needs an administrator review" : "Keep your Final Delegation List up to date; it locks automatically after 15 February 2027" : nextKey === "balance" ? balanceOpen ? `Pay the confirmed remaining balance of ${fmtMoneyServer(balanceDue)} by 1 March 2027` : "Remaining balance payment is being prepared" : nextKey === "assistant_details" ? "Complete assistant details by 31 March 2027" : nextKey === "preparation" ? "Complete room assignments, emergency contact and individual needs by 31 March 2027" : nextKey === "registration_review" ? team.review_status === "awaiting_admin" ? "Your saved details are available for admin review. Continue with other steps; no separate submission is needed." : team.review_status === "changes_requested" ? "Update the requested team details and save. The admin will see the latest version." : "The admin can review your latest saved team details at any time." : nextKey === "setup" ? "Complete your team details to continue" : "Complete the missing team information";
   return { team: { id: team.id, name: team.name }, status: team.review_status, stages, current: current.label, action, delegation: review.delegation, review: { issues: review.issues.length, members: review.members.length, unassigned: review.unassigned.length, needsMissing }, payment: { deposit: 1560, paid: depositPaid, total: review.pricing.total, due: deposit?.due_at || null, balance: roundMoney(Math.max(0, review.pricing.total - depositPaid)), balancePaid } };
 }
 async function buildOnboardingStatuses(teamIds: string[]) {
@@ -947,7 +965,7 @@ async function buildOnboardingStatuses(teamIds: string[]) {
       if (depositStage) depositStage.state = "current";
     }
     const current = stages.find((stage) => stage.state === "current") || stages.find((stage) => !stage.done) || stages[stages.length - 1];
-    const action = nextKey === "ready" ? "Tournament onboarding is complete" : nextKey === "deposit" ? "Pay the fixed €1,560 deposit by 1 February. You can finish your delegation later; it locks automatically after 15 February 2027." : nextKey === "final_delegation" ? team.delegation_status === "Pending Approval" ? "The locked delegation needs an administrator review" : "Keep your Final Delegation List up to date; it locks automatically after 15 February 2027" : nextKey === "balance" ? balanceOpen ? `Pay the confirmed remaining balance of ${fmtMoneyServer(balanceTotal)} by 1 March 2027` : "Remaining balance payment is being prepared" : nextKey === "assistant_details" ? "Complete assistant details by 31 March 2027" : nextKey === "preparation" ? "Complete room assignments, emergency contact and individual needs by 31 March 2027" : nextKey === "registration_review" ? team.review_status === "awaiting_admin" ? "Registration review is pending. You can continue your delegation while the admin checks team details." : team.review_status === "changes_requested" ? "Update your team details and save to resubmit them for review." : "Save your team details to submit them for Registration review." : nextKey === "setup" ? "Complete your team setup" : nextKey === "delegation" ? "Complete your draft delegation details" : nextKey === "rooms" ? "Assign delegation members to rooms" : "Complete the missing team information";
+    const action = nextKey === "ready" ? "Tournament onboarding is complete" : nextKey === "deposit" ? "Pay the fixed €1,560 deposit by 1 February. You can finish your delegation later; it locks automatically after 15 February 2027." : nextKey === "final_delegation" ? team.delegation_status === "Pending Approval" ? "The locked delegation needs an administrator review" : "Keep your Final Delegation List up to date; it locks automatically after 15 February 2027" : nextKey === "balance" ? balanceOpen ? `Pay the confirmed remaining balance of ${fmtMoneyServer(balanceTotal)} by 1 March 2027` : "Remaining balance payment is being prepared" : nextKey === "assistant_details" ? "Complete assistant details by 31 March 2027" : nextKey === "preparation" ? "Complete room assignments, emergency contact and individual needs by 31 March 2027" : nextKey === "registration_review" ? team.review_status === "awaiting_admin" ? "Your saved details are available for admin review. Continue with other steps; no separate submission is needed." : team.review_status === "changes_requested" ? "Update the requested team details and save. The admin will see the latest version." : "The admin can review your latest saved team details at any time." : nextKey === "setup" ? "Complete your team setup" : nextKey === "delegation" ? "Complete your draft delegation details" : nextKey === "rooms" ? "Assign delegation members to rooms" : "Complete the missing team information";
     return { team: { id: team.id, name: team.name }, status: team.review_status, stages, current: current.label, action, delegation: { status: team.delegation_status || "Draft", confirmedSize: team.confirmed_delegation_size, players: members.filter((member) => member.member_type === "PLAYER" || member.role === "PLAYER").length, assignedAssistants: members.filter((member) => (member.member_type === "ASSISTANT" || member.role === "ASSISTANT") && !Number(member.unassigned_assistant || 0)).length, unassignedAssistants: members.filter((member) => (member.member_type === "ASSISTANT" || member.role === "ASSISTANT") && Number(member.unassigned_assistant || 0)).length }, review: { issues: issues.length, members: members.length, unassigned: unassigned.length, needsMissing, emergencyContactMissing }, payment: { deposit: depositTotal, paid: depositPaid, overpayment: roundMoney(Math.max(0, depositPaid - total)), total, due: deposit?.due_at || null, balance: balanceTotal, balancePaid, totalInvoiced, totalPaid } };
   });
 }
@@ -3088,8 +3106,11 @@ export async function GET(
     }
     if (path === "team-reviews") {
       if (!permit(u, ["ADMIN"])) return out({ error: "Forbidden" }, 403);
-      const teams = (await db().prepare("SELECT id,name,review_status,review_snapshot,team_reviewed_at,admin_reviewed_at,review_message,withdrawal_reason,contact_person,contact_email,phone,whatsapp,address,address_street,address_number,address_postal_code,address_city,address_country FROM teams ORDER BY name").all()).results as any[];
-      return out(teams);
+      const teams = (await db().prepare("SELECT * FROM teams ORDER BY name").all()).results as any[];
+      return out(teams.map((team) => ({
+        ...team,
+        current_review_snapshot: makeRegistrationReviewSnapshot(team),
+      })));
     }
     if (path === "finance") {
       if (!u || !permit(u, ["ADMIN", "TEAM"])) return out({ error: "Forbidden" }, 403);
@@ -3425,23 +3446,28 @@ export async function POST(
         await log(u, "ADMIN_REOPENED_REGISTRATION_REVIEW", "team", teamId);
         return out({ ok: true, status: "information_incomplete" });
       }
-      if (!team.review_snapshot || team.review_status !== "awaiting_admin") return out({ error: "Team has not submitted a review" }, 409);
       if (action === "withdraw") {
         await db().prepare("UPDATE teams SET review_status='information_incomplete',review_snapshot=NULL,approved_snapshot=NULL,team_reviewed_at=NULL,team_reviewed_by=NULL,admin_reviewed_at=NULL,admin_reviewed_by=NULL,review_message=NULL,updated_at=? WHERE id=?").bind(now(), teamId).run();
         await log(u, "ADMIN_WITHDREW_TEAM_REVIEW", "team", teamId);
         return out({ ok: true, status: "information_incomplete" });
       }
+      if (action !== "approve" && action !== "request_changes") return out({ error: "Choose approve or request_changes" }, 422);
+      const review = await buildTeamReview(teamId);
+      if (!review) return out({ error: "Team not found" }, 404);
+      const reviewedAt = now();
+      const latestSnapshot = makeRegistrationReviewSnapshot(review.team, reviewedAt, u.id);
+      const expectedUpdatedAt = String(review.team.updated_at || "");
       if (action === "request_changes") {
-        await db().prepare("UPDATE teams SET review_status='changes_requested',review_message=?,updated_at=? WHERE id=?").bind(String(body.message || "Please review your information."), now(), teamId).run();
-      await log(u, "TEAM_REVIEW_CHANGES_REQUESTED", "team", teamId);
+        const message = String(body.message || "Please review the saved team details and update the highlighted items.");
+        const changed = await db().prepare("UPDATE teams SET review_status='changes_requested',review_snapshot=?,approved_snapshot=NULL,admin_reviewed_at=?,admin_reviewed_by=?,review_message=?,updated_at=? WHERE id=? AND COALESCE(updated_at,'')=?").bind(latestSnapshot, reviewedAt, u.id, message, reviewedAt, teamId, expectedUpdatedAt).run();
+        if (!changed.meta.changes) return out({ error: "Team details changed while you were reviewing. Refresh the list and review the latest version." }, 409);
+        await log(u, "TEAM_REVIEW_CHANGES_REQUESTED", "team", teamId, { saved_at: review.team.updated_at || null });
         return out({ ok: true, status: "changes_requested" });
       }
-      if (action !== "approve") return out({ error: "Choose approve or request_changes" }, 422);
-      let approvedSnapshot: any;
-      try { approvedSnapshot = JSON.parse(String(team.review_snapshot)); } catch { return out({ error: "Submitted team details could not be read" }, 409); }
-      if (!approvedSnapshot?.team?.id || !approvedSnapshot?.team?.name) return out({ error: "Submitted team details are incomplete" }, 409);
-      await db().prepare("UPDATE teams SET review_status='approved_payment_open',approved_snapshot=review_snapshot,admin_reviewed_at=?,admin_reviewed_by=?,review_message=NULL,updated_at=? WHERE id=?").bind(now(), u.id, now(), teamId).run();
-      await log(u, "REGISTRATION_REVIEW_APPROVED", "team", teamId);
+      if (review.confirmationIssues.length) return out({ error: `Complete the required team details before approval: ${review.confirmationIssues.join("; ")}`, issues: review.confirmationIssues }, 422);
+      const changed = await db().prepare("UPDATE teams SET review_status='approved_payment_open',review_snapshot=?,approved_snapshot=?,admin_reviewed_at=?,admin_reviewed_by=?,review_message=NULL,updated_at=? WHERE id=? AND COALESCE(updated_at,'')=?").bind(latestSnapshot, latestSnapshot, reviewedAt, u.id, reviewedAt, teamId, expectedUpdatedAt).run();
+      if (!changed.meta.changes) return out({ error: "Team details changed while you were reviewing. Refresh the list and review the latest version." }, 409);
+      await log(u, "REGISTRATION_REVIEW_APPROVED", "team", teamId, { saved_at: review.team.updated_at || null });
       const roomAdjustment = await syncRoomFinancialAdjustment(teamId);
       if (roomAdjustment) await log(u, roomAdjustment.cancelled ? "VOID_ROOM_FINANCIAL_ADJUSTMENT" : roomAdjustment.invoice_type === "ROOM_CREDIT" ? "ISSUE_ROOM_CREDIT" : "ISSUE_ROOM_ADJUSTMENT", "invoice", roomAdjustment.id, { team_id: teamId, amount: roomAdjustment.amount, cancelled: Boolean(roomAdjustment.cancelled) });
       return out({ ok: true, status: "approved_payment_open" });
