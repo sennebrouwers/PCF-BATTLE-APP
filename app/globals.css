@@ -14,6 +14,7 @@
   --surface-1: #ffffff;
   --surface-2: #faf9fb;
   --surface-3: #ffffff;
+  --surface: var(--surface-3);
   --surface-hover: #f3edf2;
   --input-surface: #ffffff;
   --text-disabled: #9b949e;
@@ -3643,8 +3644,7 @@ body {
 .payment-step.current .payment-step-marker { border:2px solid var(--pink); color:var(--pink); }
 .payment-step.locked { opacity:.58; }
 .payment-stage-card.current { border-color:var(--pink); box-shadow:0 0 0 2px color-mix(in srgb,var(--pink) 14%,transparent); }
-.payment-stage-card.completed { border-color:#2f9b68; background:#183b29; color:#8be0ae; box-shadow:none; }
-.payment-stage-card.completed .eyebrow, .payment-stage-card.completed .team-payment-meta, .payment-stage-card.completed .team-payment-amount span { color:#8be0ae; }
+.payment-stage-card.completed { border-color:color-mix(in srgb,#22c55e 45%,var(--line)); background:color-mix(in srgb,#22c55e 8%,var(--surface-3)); color:var(--ink); box-shadow:none; }
 .payment-stage-card.locked { opacity:.72; }
 .team-payment-card-head, .team-payment-amount, .team-payment-meta { display:flex; align-items:center; justify-content:space-between; gap:16px; }
 .team-payment-card-head h3 { margin:4px 0 0; }
@@ -12063,7 +12063,7 @@ button.onboarding-step{display:flex!important;flex-direction:column!important;al
 .payment-progress-step.active .payment-progress-copy small { color: var(--pink); }
 .payment-progress-copy strong { font-size: .95rem; }
 .payment-progress-connector { height: 2px; background: var(--line); }
-.payment-stage-card.current { border-inline-start: 5px solid var(--pink); background: color-mix(in srgb, var(--pink) 4%, var(--surface)); }
+.payment-stage-card.current { border-inline-start: 5px solid var(--pink); background: color-mix(in srgb, var(--pink) 4%, var(--surface-3)); }
 @media (max-width: 760px) {
   .payment-progress-steps { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .payment-progress-heading { margin-bottom: 6px; }
