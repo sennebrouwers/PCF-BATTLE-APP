@@ -3183,7 +3183,7 @@ export async function POST(
   const body: any = bodyResult.value,
     u = (await session(req)) as SessionUser;
   try {
-    if (["delegation/finalize", "delegation/approve", "delegation/reopen"].includes(path)) {
+    if (["delegation/approve", "delegation/reopen"].includes(path)) {
       if (!u || !permit(u, ["ADMIN", "TEAM"])) return out({ error: "Forbidden" }, 403);
       await ensureTeamPreparationSchema();
       const teamId = String(u.role === "TEAM" ? u.teamId : body.team_id || "");
@@ -3191,37 +3191,24 @@ export async function POST(
       const outcome = await db().transaction(async (transaction) => {
         const team: any = await transaction.prepare("SELECT id,delegation_status,delegation_exception_open FROM teams WHERE id=?").bind(teamId).first();
         if (!team) return { kind: "not_found" as const };
-        if (path === "delegation/finalize") {
-          const canEdit = team.delegation_status === "Draft" && (brusselsDate() <= FINAL_DELEGATION_DEADLINE || Number(team.delegation_exception_open || 0) === 1);
-          if (!canEdit) return { kind: "locked" as const };
-          const total: any = await transaction.prepare("SELECT COUNT(*) count FROM delegation_members WHERE team_id=? AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'").bind(teamId).first();
-          const players: any = await transaction.prepare("SELECT COUNT(*) count FROM delegation_members WHERE team_id=? AND role='PLAYER'").bind(teamId).first();
-          const size = Number(total?.count || 0), playerCount = Number(players?.count || 0);
-          if (size < 1 || size > 16 || playerCount > 8) return { kind: "invalid_size" as const };
-          await transaction.prepare("UPDATE teams SET delegation_status='Pending Approval',delegation_confirmed_at=?,delegation_exception_open=0,updated_at=? WHERE id=? AND delegation_status='Draft'").bind(now(), now(), teamId).run();
-          return { kind: "submitted" as const, size, playerCount };
-        }
         if (u.role !== "ADMIN") return { kind: "forbidden" as const };
         if (path === "delegation/approve") {
+          const canApprove = team.delegation_status === "Pending Approval" || team.delegation_status === "Draft" && (brusselsDate() > FINAL_DELEGATION_DEADLINE || Number(team.delegation_exception_open || 0) === 1);
+          if (!canApprove) return { kind: "not_pending" as const };
           const total: any = await transaction.prepare("SELECT COUNT(*) count FROM delegation_members WHERE team_id=? AND COALESCE(role,'')!='REFEREE' AND COALESCE(member_type,'')!='REFEREE'").bind(teamId).first();
           const players: any = await transaction.prepare("SELECT COUNT(*) count FROM delegation_members WHERE team_id=? AND role='PLAYER'").bind(teamId).first();
           const size = Number(total?.count || 0), playerCount = Number(players?.count || 0);
           if (size < 1 || size > 16 || playerCount > 8) return { kind: "invalid_size" as const };
-          const approved = await transaction.prepare("UPDATE teams SET delegation_status='Confirmed',confirmed_delegation_size=?,confirmed_player_count=?,delegation_exception_open=0,updated_at=? WHERE id=? AND delegation_status='Pending Approval'").bind(size, playerCount, now(), teamId).run();
+          const approved = await transaction.prepare("UPDATE teams SET delegation_status='Confirmed',confirmed_delegation_size=?,confirmed_player_count=?,delegation_exception_open=0,updated_at=? WHERE id=? AND delegation_status=?").bind(size, playerCount, now(), teamId, team.delegation_status).run();
           return approved.meta.changes ? { kind: "approved" as const } : { kind: "not_pending" as const };
         }
         await transaction.prepare("UPDATE teams SET delegation_status='Draft',delegation_confirmed_at=NULL,delegation_exception_open=1,updated_at=? WHERE id=?").bind(now(), teamId).run();
         return { kind: "reopened" as const };
       });
       if (outcome.kind === "not_found") return out({ error: "Team not found" }, 404);
-      if (outcome.kind === "locked") return out({ error: "The Final Delegation List is already submitted or its deadline has passed" }, 409);
       if (outcome.kind === "invalid_size") return out({ error: "The delegation must contain 1–16 members and no more than 8 players" }, 422);
       if (outcome.kind === "forbidden") return out({ error: "Administrator access required" }, 403);
       if (outcome.kind === "not_pending") return out({ error: "The Final Delegation List is not pending approval" }, 409);
-      if (outcome.kind === "submitted") {
-        await log(u, "SUBMIT_FINAL_DELEGATION", "team", teamId, { delegationSize: outcome.size, players: outcome.playerCount });
-        return out({ ok: true, status: "Pending Approval" });
-      }
       const balance = path === "delegation/approve" ? await syncConfirmedBalanceInvoice(teamId, u) : null;
       await log(u, path === "delegation/approve" ? "APPROVE_FINAL_DELEGATION" : "REOPEN_DELEGATION", "team", teamId);
       return out({ ok: true, status: path === "delegation/approve" ? "Confirmed" : "Draft", balance });
