@@ -1493,7 +1493,7 @@ function Admin({
   if (active === "dashboard") return <Dashboard refresh={refresh} onNavigate={onNavigate} />;
   if (active === "operations")
     return (
-      <OperationsHub refresh={refresh} onOpenGameControl={onOpenGameControl} />
+      <OperationsHub refresh={refresh} onOpenGameControl={onOpenGameControl} onNavigate={onNavigate} />
     );
   if (active === "messages") return <ChatPanel refresh={refresh} />;
   if (active === "contacts") return <ContactsPanel refresh={refresh} admin />;
@@ -1661,8 +1661,8 @@ const ONBOARDING_STAGE_GROUPS = [
   {
     key: "registration",
     label: "Registration",
-    detail: "Team details · delegation · rooms",
-    keys: ["setup", "delegation", "rooms", "review", "confirmation", "registration_review"],
+    detail: "Team details and draft delegation; deposit can be paid in parallel",
+    keys: ["setup", "delegation", "review", "confirmation", "registration_review"],
   },
   {
     key: "deposit",
@@ -1679,8 +1679,8 @@ const ONBOARDING_STAGE_GROUPS = [
   {
     key: "tournament_ready",
     label: "Tournament preparation",
-    detail: "Assistant details and final preparation by 31 Mar",
-    keys: ["assistant_details", "preparation", "ready"],
+    detail: "Assign rooms, complete assistant details by 31 March, and finish preparation",
+    keys: ["rooms", "assistant_details", "preparation", "ready"],
   },
 ];
 function groupOnboardingStages(stages: Row[]) {
@@ -2290,9 +2290,11 @@ function Dashboard({
 function OperationsHub({
   refresh,
   onOpenGameControl,
+  onNavigate,
 }: {
   refresh: number;
   onOpenGameControl: () => void;
+  onNavigate: (page: string) => void;
 }) {
   const matches = useData("/matches", refresh, true),
     teams = useData("/teams", refresh),
@@ -2313,20 +2315,30 @@ function OperationsHub({
       status,
       ready: Boolean(status.stages?.find((stage: Row) => stage.key === "ready")?.done),
     })),
+    assistantDeadlinePassed = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Brussels" }).format(new Date()) > "2027-03-31",
     alerts = [
-      ...(checks.data?.issues || []),
+      ...(checks.data?.issues || []).map((message: string, index: number) => ({ key: `check-${index}-${message}`, message, target: "tournament", priority: 2 })),
       ...teams.data
         .filter((team: Row) => team.review_status === "awaiting_admin")
-        .map((team: Row) => `${team.name}: registration review awaiting approval`),
+        .map((team: Row) => ({ key: `registration-${team.id}`, message: `${team.name}: registration review awaiting approval`, target: "confirmations", priority: 1 })),
+      ...teamChecks
+        .filter((item: Row) => item.status.delegation?.status === "Pending Approval")
+        .map((item: Row) => ({ key: `delegation-${item.team.id}`, message: `${item.team.name}: Final Delegation List awaiting approval`, target: "delegation", priority: 1 })),
+      ...teamChecks
+        .filter((item: Row) => Number(item.status.payment?.overpayment || 0) > 0)
+        .map((item: Row) => ({ key: `overpayment-${item.team.id}`, message: `${item.team.name}: overpayment of ${fmtMoney(item.status.payment.overpayment)} needs review`, target: "costs", priority: 1 })),
+      ...teamChecks
+        .filter((item: Row) => assistantDeadlinePassed && !item.status.stages?.find((stage: Row) => stage.key === "assistant_details")?.done)
+        .map((item: Row) => ({ key: `assistant-details-${item.team.id}`, message: `${item.team.name}: assistant details remain incomplete after 31 March`, target: "delegation", priority: 0 })),
       ...teamChecks
         .filter((item: Row) => item.status.current === "Final preparation" && !item.ready)
-        .map((item: Row) => `${item.team.name}: final preparation due 31 March 2027`),
+        .map((item: Row) => ({ key: `preparation-${item.team.id}`, message: `${item.team.name}: final preparation due 31 March 2027`, target: "rooms", priority: 3 })),
       ...matches.data
         .filter((match: Row) => match.status !== "finished" && (match.referee_ids || []).length !== 2)
-        .map((match: Row) => `${match.start_time || "TBD"}: match needs two referees`),
+        .map((match: Row) => ({ key: `referees-${match.id}`, message: `${match.start_time || "TBD"}: match needs two referees`, target: "matches", priority: 3 })),
       ...overdueInvoices
-        .map((invoice: Row) => `${invoice.team_name || "Team"}: invoice ${invoice.invoice_number || ""} overdue (${fmtMoney(invoice.remaining)})`),
-    ],
+        .map((invoice: Row) => ({ key: `invoice-${invoice.id}`, message: `${invoice.team_name || "Team"}: invoice ${invoice.invoice_number || ""} overdue (${fmtMoney(invoice.remaining)})`, target: "costs", priority: 0 })),
+    ].sort((a: Row, b: Row) => a.priority - b.priority || a.message.localeCompare(b.message)),
     due = outstandingInvoices.reduce((sum: number, invoice: Row) => sum + invoice.remaining, 0);
   useEffect(() => {
     try {
@@ -2466,11 +2478,12 @@ function OperationsHub({
             <Badge>{alerts.length}</Badge>
           </div>
           <div className="operations-alerts">
-            {alerts.slice(0, 12).map((message: string) => (
-              <p key={message}>
+            {alerts.slice(0, 12).map((alert: Row) => (
+              <button type="button" className="operations-alert" key={alert.key} onClick={() => onNavigate(alert.target)}>
                 <i />
-                {message}
-              </p>
+                <span>{alert.message}</span>
+                <b>Review</b>
+              </button>
             ))}
             {!alerts.length && <Empty text="Everything required is complete" />}
           </div>
@@ -4130,45 +4143,12 @@ function Delegation({
     [memberType, setMemberType] = useState<
       "PLAYER" | "COACH" | "STAFF" | "TEAM_MANAGER" | "ASSISTANT" | ""
     >(""),
-    [memberStep, setMemberStep] = useState(1),
     [privacyConsent, setPrivacyConsent] = useState(false),
     [photoConsent, setPhotoConsent] = useState(false),
-    [busy, setBusy] = useState(false),
-    [memberStepValid, setMemberStepValid] = useState(false),
-    [memberRevision, setMemberRevision] = useState(0);
+    [busy, setBusy] = useState(false);
   const saveLock = useRef(false);
-  const memberFormRef = useRef<HTMLFormElement>(null);
   const dobInputRef = useRef<HTMLInputElement>(null);
-  const consentStep = admin ? 5 : 4;
-  const photoStep = consentStep + 1;
-  const notesStep = photoConsent ? photoStep + 1 : photoStep;
-  const totalMemberSteps = notesStep;
-  const memberWizardSteps = [
-    ...(admin ? [{ step: 1, label: "Team" }] : []),
-    { step: admin ? 2 : 1, label: "Full name" },
-    { step: admin ? 3 : 2, label: "Date of birth" },
-    { step: admin ? 4 : 3, label: "Member type" },
-    { step: consentStep, label: "Consent" },
-    ...(photoConsent ? [{ step: photoStep, label: "Photo" }] : []),
-    { step: notesStep, label: "Notes" },
-  ];
-  function readMemberStepValidity() {
-    const form = memberFormRef.current;
-    if (!form) return;
-    const value = (name: string) => String(new FormData(form).get(name) || "").trim();
-    const effectiveStep = memberStep;
-    const photoInput = form.elements.namedItem("photo_file") as HTMLInputElement | null;
-    let valid = true;
-    if (effectiveStep === 1 && admin) valid = Boolean(value("team_id"));
-    if (effectiveStep === (admin ? 2 : 1)) valid = Boolean(value("name"));
-    if (effectiveStep === (admin ? 3 : 2)) valid = Boolean(value("dob"));
-    if (effectiveStep === (admin ? 4 : 3)) valid = Boolean(value("role")) && (memberType !== "PLAYER" || Boolean(value("number")));
-    if (effectiveStep === consentStep) valid = true;
-    if (photoConsent && effectiveStep === photoStep) valid = Boolean(editing?.photo || photoInput?.files?.length);
-    if (effectiveStep === notesStep) valid = true;
-    setMemberStepValid(valid);
-  }
-  useEffect(() => { readMemberStepValidity(); }, [memberStep, memberType, editing, memberRevision, photoConsent]);
+  const addAnotherAfterSave = useRef(false);
   const shown = members.data.filter(
       (m) =>
         (team === "all" || m.team_id === team) &&
@@ -4233,8 +4213,10 @@ function Delegation({
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saveLock.current || busy) return;
-    const formData = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const formData = new FormData(form);
     const photoConsentGranted = String(formData.get("photo_consent") || "0") === "1";
+    const keepAdding = addAnotherAfterSave.current;
     const submittedPortrait = formData.get("photo_file");
     if (
       photoConsentGranted &&
@@ -4268,16 +4250,20 @@ function Delegation({
             body: JSON.stringify(b),
           })
         : await api("/delegation", { method: "POST", body: JSON.stringify(b) });
-      toast.success(
-        b.role === "PLAYER"
-          ? "Member saved and added to the team selection"
-          : "Delegation member saved",
-      );
-      setEditing(undefined);
+      toast.success(keepAdding ? "Member saved; add the next one" : b.role === "PLAYER" ? "Member saved and added to the team selection" : "Delegation member saved");
+      if (keepAdding && !editing?.id) {
+        form.reset();
+        setEditing(null);
+        setPrivacyConsent(false);
+        setPhotoConsent(false);
+      } else {
+        setEditing(undefined);
+      }
       members.load();
     } catch (e: unknown) {
       toast.error(errorMessage(e));
     } finally {
+      addAnotherAfterSave.current = false;
       saveLock.current = false;
       setBusy(false);
     }
@@ -4332,7 +4318,7 @@ function Delegation({
               setMemberType(selectedType as typeof memberType);
               setPrivacyConsent(false);
               setPhotoConsent(false);
-              setMemberStep(1);
+              addAnotherAfterSave.current = false;
               setEditing(null);
             }}
           >
@@ -4390,22 +4376,16 @@ function Delegation({
                 disabled={!admin && m.member_type === "ASSISTANT" && new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-03-31"}
                 title={!admin && m.member_type === "ASSISTANT" && new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-03-31" ? "Assistant details are locked after 31 March 2027." : undefined}
                 onClick={() => {
-                  const type =
-                    m.member_type === "ASSISTANT"
-                      ? "ASSISTANT"
-                      :
-                    m.member_type === "PLAYER" ||
-                    m.member_type === "COACH" ||
-                    m.staff_role === "HEAD_COACH" ||
-                    m.staff_role === "ASSISTANT_COACH"
-                      ? m.member_type === "PLAYER"
-                        ? "PLAYER"
-                        : "COACH"
-                      : "STAFF";
+                  const rawType = String(m.member_type || m.role || "").toUpperCase();
+                  const type = (["PLAYER", "ASSISTANT", "COACH", "TEAM_MANAGER", "STAFF"].includes(rawType)
+                    ? rawType
+                    : m.staff_role === "HEAD_COACH" || m.staff_role === "ASSISTANT_COACH"
+                      ? "COACH"
+                      : "STAFF") as typeof memberType;
                   setMemberType(type);
                   setPrivacyConsent(Number(m.privacy_consent ?? 0) === 1);
                   setPhotoConsent(Number(m.photo_consent ?? 0) === 1);
-                  setMemberStep(1);
+                  addAnotherAfterSave.current = false;
                   setEditing(m);
                 }}
               >
@@ -4451,125 +4431,67 @@ function Delegation({
       {!admin && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {currentTeamLocked ? "Locked" : delegationStatus}</strong><span>{currentTeamLocked ? "The delegation size is locked. Only an administrator can reopen it; assistant details remain editable until 31 March 2027." : Number(selectedTeam?.delegation_exception_open || 0) ? `PCF BATTLE reopened this delegation for exceptional changes. ${16 - shown.length} positions remain available.` : `You can keep editing until 15 February 2027. The list locks automatically after the deadline; only an administrator can reopen it. ${16 - shown.length} positions remain available.`}</span></div>}
       {admin && selectedTeamId && <div className="review-status-banner delegation-final-status"><strong>Final Delegation List · {delegationStatus === "Draft" && delegationDeadlinePassed && !Number(selectedTeam?.delegation_exception_open || 0) ? "Locked — awaiting review" : delegationStatus}</strong><span>{shown.length} members · {players.length} players · {assignedAssistants} assigned assistants · {unassignedAssistants} unassigned assistants{Number(selectedTeam?.delegation_exception_open || 0) ? " · Exceptional changes are open" : ""}</span>{(delegationStatus === "Pending Approval" || delegationStatus === "Draft" && (delegationDeadlinePassed || Number(selectedTeam?.delegation_exception_open || 0))) && <button className="btn primary" onClick={() => delegationAction("approve")}>Approve and confirm delegation</button>}{(delegationStatus !== "Draft" || delegationDeadlinePassed && !Number(selectedTeam?.delegation_exception_open || 0)) && <button className="btn" onClick={() => delegationAction("reopen")}>Reopen Delegation</button>}</div>}
       <Modal
-        title={editing?.id ? "Edit member" : "Add member"}
+        title={editing?.id ? Number(editing.unassigned_assistant || 0) ? "Assign Assistant" : "Edit member" : "Add member"}
         open={editing !== undefined}
         onOpenChange={(v) => !v && setEditing(undefined)}
         className="member-editor-dialog"
       >
-        <form ref={memberFormRef} className="portal-form wizard-form" onInput={() => { setMemberRevision((value) => value + 1); readMemberStepValidity(); }} onChange={() => { setMemberRevision((value) => value + 1); readMemberStepValidity(); }} onSubmit={save}>
-          <p className="wizard-subtitle">Add a new member to your team delegation.</p>
-          <div className="wizard-topbar wizard-progress-bar" aria-label="Delegation member progress">
-            {memberWizardSteps.map(({ step, label }, index) => (
-              <button
-                type="button"
-                key={label}
-                disabled={step > memberStep + 1 || (step === memberStep + 1 && !memberStepValid)}
-                className={memberStep === step ? "active" : memberStep > step ? "complete" : ""}
-                onClick={() => {
-                  if (
-                    step <= memberStep + 1 &&
-                    (step !== 1 || admin) &&
-                    (step <= memberStep || memberStepValid)
-                  ) {
-                    setMemberStep(step);
-                  }
-                }}
-              >
-                <span>{index + 1}</span>{label}
-              </button>
-            ))}
-          </div>
-          <div className="wizard-content">
-            <div className="wizard-content-inner">
-              <div className="wizard-question">
-                <div className="wizard-question-icon"><UserRoundCog /></div>
-                <h3>{admin && memberStep === 1 ? "Which team is this member joining?" : memberStep === (admin ? 2 : 1) ? "Enter the member details" : "Consent and optional details"}</h3>
-                <p>{memberStep === consentStep ? "Record both permissions for this individual. Their choices apply only to them." : "Enter the information for this team member."}</p>
-              </div>
-              {admin && <div hidden={memberStep !== 1}><Field label="Team" name="team_id" children={<select name="team_id" defaultValue={editing?.team_id || (team === "all" ? "" : team)} required><option value="">Choose team</option>{teams.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>} /></div>}
-              <div hidden={memberStep !== (admin ? 2 : 1)}><Field label="Full name" name="name" defaultValue={editing?.name} placeholder="e.g. John Doe" required /></div>
-              <div hidden={memberStep !== (admin ? 3 : 2)}>
-                <div className="portal-field member-date-field-wrapper">
-                  <span id="delegation-member-dob-label">Date of birth<i className="required-mark" aria-hidden="true">*</i></span>
-                  <div className="member-date-field">
-                    <input ref={dobInputRef} id="delegation-member-dob" className="member-date-input" name="dob" type="date" defaultValue={editing?.dob || ""} aria-labelledby="delegation-member-dob-label" required />
-                    <button type="button" className="member-date-picker-button" aria-label="Choose date of birth" onClick={() => { const input = dobInputRef.current; if (!input) return; try { if (typeof input.showPicker === "function") { input.showPicker(); return; } } catch {} input.focus(); input.click(); }}><CalendarDays aria-hidden="true" /></button>
-                  </div>
+        <form className="portal-form member-editor-form" onSubmit={save}>
+          <p className="member-editor-intro">{editing?.id ? "Update the details for this delegation position." : `Add a ${memberTypeLabel({ member_type: memberType })} to your delegation.`}</p>
+          <input type="hidden" name="member_type" value={memberType} />
+          {admin && <section className="member-editor-section">
+            <h4>Team</h4>
+            <Field label="Team" name="team_id" children={<select name="team_id" defaultValue={editing?.team_id || (team === "all" ? "" : team)} required><option value="">Choose team</option>{teams.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>} />
+          </section>}
+          <section className="member-editor-section">
+            <h4>{editing?.id && Number(editing.unassigned_assistant || 0) ? "Assign assistant details" : `${memberTypeLabel({ member_type: memberType })} details`}</h4>
+            <div className="member-editor-grid">
+              <Field label="Full name" name="name" defaultValue={editing?.name} placeholder="e.g. John Doe" required />
+              <div className="portal-field member-date-field-wrapper">
+                <span id="delegation-member-dob-label">Date of birth<i className="required-mark" aria-hidden="true">*</i></span>
+                <div className="member-date-field">
+                  <input ref={dobInputRef} id="delegation-member-dob" className="member-date-input" name="dob" type="date" defaultValue={editing?.dob || ""} aria-labelledby="delegation-member-dob-label" required />
+                  <button type="button" className="member-date-picker-button" aria-label="Choose date of birth" onClick={() => { const input = dobInputRef.current; if (!input) return; try { if (typeof input.showPicker === "function") { input.showPicker(); return; } } catch {} input.focus(); input.click(); }}><CalendarDays aria-hidden="true" /></button>
                 </div>
               </div>
-              <div className={`wizard-member-fields wizard-member-fields-${memberType.toLowerCase() || "empty"}`} hidden={memberStep !== (admin ? 4 : 3)}>
-                <label className="portal-field referee-type-field"><span>Member type<i className="required-mark" aria-hidden="true">*</i></span><select name="role" defaultValue={memberType} required onChange={(event) => { const next = event.target.value as typeof memberType; setMemberType(next); setMemberStepValid(false); setMemberRevision((value) => value + 1); }}><option value="">Choose member type</option><option value="PLAYER">Player</option><option value="COACH">Coach</option><option value="TEAM_MANAGER">Team Manager</option><option value="ASSISTANT">Assistant</option></select></label>
-                <input type="hidden" name="member_type" value={memberType} />
-                {memberType === "PLAYER" && <Field label="Playing role" name="player_role" children={<select name="player_role" defaultValue={editing?.player_role || "KEEPER"}><option value="KEEPER">Goalkeeper</option><option value="T_STICK">T-stick</option><option value="HANDSTICK">Handstick</option></select>} />}
-                {memberType === "PLAYER" && <Field label="Shirt number" name="number" type="number" defaultValue={editing?.number} placeholder="e.g. 10" required />}
-                {memberType === "ASSISTANT" && <Field label="Linked player (optional)" name="assistant_player_id" children={<select name="assistant_player_id" defaultValue={editing?.assistant_player_id || ""}><option value="">No linked player</option>{players.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}</select>} />}
-                {memberType === "PLAYER" && <Field label="Classification points" name="classification_points" type="number" defaultValue={editing?.classification_points ?? ""} placeholder="e.g. 2.5" min={0.5} max={4.5} step={0.5} required />}
+            </div>
+            {memberType === "PLAYER" && <div className="member-editor-grid member-editor-player-fields">
+              <Field label="Playing role" name="player_role" children={<select name="player_role" defaultValue={editing?.player_role || "KEEPER"}><option value="KEEPER">Goalkeeper</option><option value="T_STICK">T-stick</option><option value="HANDSTICK">Handstick</option></select>} />
+              <Field label="Shirt number" name="number" type="number" defaultValue={editing?.number} placeholder="e.g. 10" required />
+              <Field label="Classification points" name="classification_points" type="number" defaultValue={editing?.classification_points ?? ""} placeholder="e.g. 2.5" min={0.5} max={4.5} step={0.5} required />
+            </div>}
+            {memberType === "ASSISTANT" && <Field label="Linked player (optional)" name="assistant_player_id" children={<select name="assistant_player_id" defaultValue={editing?.assistant_player_id || ""}><option value="">No linked player</option>{players.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}</select>} />}
+          </section>
+          <section className="member-editor-section">
+            <h4>Permissions and photo</h4>
+            <p className="member-editor-help">Record each person’s choices. A portrait is only needed when photo publication consent is granted.</p>
+            <div className="wizard-consent-grid">
+              <div className="wizard-consent-option">
+                <VisibilityField label="Privacy consent" name="privacy_consent" defaultValue={Number(editing?.privacy_consent ?? 0)} checked={privacyConsent} onValueChange={setPrivacyConsent} onLabel="Granted" offLabel="Not granted" />
+                <p className="wizard-consent-description">Allows the organisation to display this member’s name and results in public tournament content.</p>
               </div>
-              <div hidden={memberStep !== consentStep} className="wizard-consent-step">
-                <div className="wizard-consent-grid">
-                  <div className="wizard-consent-option">
-                    <VisibilityField
-                      label="Privacy consent"
-                      name="privacy_consent"
-                      defaultValue={Number(editing?.privacy_consent ?? 0)}
-                      checked={privacyConsent}
-                      onValueChange={setPrivacyConsent}
-                      onLabel="Granted"
-                      offLabel="Not granted"
-                    />
-                    <p className="wizard-consent-description">
-                      This permission allows the organisation to display this member’s name and results in public tournament content, such as player lists and statistics where relevant.
-                    </p>
-                  </div>
-                  <div className="wizard-consent-option">
-                    <VisibilityField
-                      label="Photo publication consent"
-                      name="photo_consent"
-                      defaultValue={Number(editing?.photo_consent ?? 0)}
-                      checked={photoConsent}
-                      onValueChange={setPhotoConsent}
-                      onLabel="Granted"
-                      offLabel="Not granted"
-                    />
-                    <p className="wizard-consent-description">
-                      This permission allows the organisation to display this member’s portrait in public PCF Battle tournament content.
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div hidden={memberStep !== photoStep || !photoConsent}>
-                <Field
-                  label="Portrait photo"
-                  name="photo_file"
-                  type="file"
-                  required={photoConsent && !editing?.photo}
-                />
-                {editing?.photo && photoConsent && (
-                  <p className="wizard-help">A portrait is already saved. Upload a new file only if you want to replace it.</p>
-                )}
-              </div>
-              <div hidden={memberStep !== notesStep} className="wizard-final-fields">
-                <label className="portal-field wide">
-                  <span>Dietary requirements or allergies</span>
-                  <textarea name="dietary" rows={2} defaultValue={editing?.dietary || ""} placeholder="Enter requirements, or write None if there are none" />
-                </label>
-                <label className="portal-field wide">
-                  <span>Accessibility needs</span>
-                  <textarea name="accessibility_needs" rows={3} defaultValue={editing?.accessibility_needs || ""} placeholder="Describe any arrangements needed, or write None if there are none" />
-                </label>
-                <Field label="Notes (optional)" name="notes" defaultValue={editing?.notes} placeholder="Add any relevant information" />
+              <div className="wizard-consent-option">
+                <VisibilityField label="Photo publication consent" name="photo_consent" defaultValue={Number(editing?.photo_consent ?? 0)} checked={photoConsent} onValueChange={setPhotoConsent} onLabel="Granted" offLabel="Not granted" />
+                <p className="wizard-consent-description">Allows the organisation to display this member’s portrait in public PCF Battle content.</p>
               </div>
             </div>
-          </div>
-          <div className="wizard-footer">
-            <div className="wizard-footer-row">
-              <div className="wizard-footer-back">
-                {memberStep > 1 && <button type="button" className="btn" onClick={() => setMemberStep((step) => step - 1)}>Back</button>}
-              </div>
-              <div className="wizard-footer-next">
-                {memberStep < totalMemberSteps ? <button type="button" className="btn primary" disabled={!memberStepValid} onClick={() => setMemberStep((step) => step + 1)}>Next</button> : <FormButtons busy={busy} onCancel={() => setEditing(undefined)} />}
-              </div>
+            {photoConsent && <div className="member-editor-photo-field">
+              <Field label="Portrait photo" name="photo_file" type="file" required={!editing?.photo} />
+              {editing?.photo && <p className="wizard-help">A portrait is saved. Upload a new file only if you want to replace it.</p>}
+            </div>}
+          </section>
+          <section className="member-editor-section">
+            <h4>Additional information</h4>
+            <div className="member-editor-grid">
+              <label className="portal-field wide"><span>Dietary requirements or allergies</span><textarea name="dietary" rows={2} defaultValue={editing?.dietary || ""} placeholder="Enter requirements, or write None if there are none" /></label>
+              <label className="portal-field wide"><span>Accessibility needs</span><textarea name="accessibility_needs" rows={2} defaultValue={editing?.accessibility_needs || ""} placeholder="Describe any arrangements needed, or write None if there are none" /></label>
+              <Field label="Notes (optional)" name="notes" defaultValue={editing?.notes} placeholder="Add any relevant information" />
             </div>
+          </section>
+          <div className="member-editor-actions">
+            <button type="button" className="btn" onClick={() => setEditing(undefined)}>Cancel</button>
+            <button type="submit" className="btn primary" disabled={busy} onClick={() => { addAnotherAfterSave.current = false; }}>{busy ? "Saving…" : editing?.id ? "Save changes" : "Save member"}</button>
+            {!editing?.id && <button type="submit" className="btn" disabled={busy} onClick={() => { addAnotherAfterSave.current = true; }}>{busy ? "Saving…" : "Save and add another"}</button>}
           </div>
         </form>
       </Modal>
@@ -9109,7 +9031,7 @@ function TeamOnboardingProgress({
   const reviewStatus = String(
     teamData?.team?.review_status || "information_incomplete",
   );
-  const localReview = localSetup && localDelegation && localRooms;
+  const localReview = localSetup && localDelegation;
   const localConfirmation = [
     "awaiting_admin",
     "approved_payment_open",
@@ -9137,7 +9059,7 @@ function TeamOnboardingProgress({
       done: localRooms,
       state: localRooms
         ? "completed"
-        : localDelegation
+        : localTeam.delegation_status === "Confirmed"
           ? "current"
           : "upcoming",
     },
@@ -9211,11 +9133,11 @@ function TeamOnboardingProgress({
   const localAction = !localSetup
     ? "Complete team information"
     : reviewStatus === "awaiting_admin"
-      ? "Registration approval is pending. While you wait, draft your delegation and plan rooms. The deposit opens after approval."
+      ? "Registration review is pending. You can keep drafting the delegation and pay the fixed deposit independently."
       : reviewStatus === "changes_requested"
         ? "Review the requested changes"
         : reviewStatus !== "approved_payment_open"
-          ? "Confirm your team information to open the deposit payment"
+          ? "Confirm your team information; the fixed deposit is available independently"
           : "Continue with the fixed deposit and final delegation";
   const displayAction = !hasServerStages
     ? "Checking your latest payment and approval status…"
@@ -9273,12 +9195,18 @@ function TeamOnboardingProgress({
           const status = phaseStatus(stage);
           const visualState = status.state === "completed" ? "done" : status.state === "available" ? "current" : status.state;
           const targetPage = stage.key === "registration"
-            ? reviewStatus === "awaiting_admin" ? "delegation" : reviewStatus === "changes_requested" ? "review" : "info"
+            ? reviewStatus === "awaiting_admin" || current?.key === "delegation"
+              ? "delegation"
+              : reviewStatus === "changes_requested" || ["review", "confirmation", "registration_review"].includes(current?.key)
+                ? "review"
+                : "info"
             : stage.key === "deposit"
               ? "finance"
               : stage.key === "delegation_payment"
                 ? current?.key === "balance" ? "finance" : "delegation"
-                : current?.key === "preparation" ? preparationActionPage || "tournament-info" : "delegation";
+                : ["rooms", "preparation"].includes(current?.key)
+                  ? preparationActionPage || "rooms"
+                  : "delegation";
           const locked = status.state === "upcoming" || status.state === "waiting";
           return (
             <button type="button" className={`onboarding-step ${visualState}`} key={stage.key} disabled={locked} onClick={() => onNavigate(targetPage)} aria-label={`${stage.label}: ${status.label}`}>
@@ -9302,7 +9230,6 @@ function TeamOnboardingProgress({
         {(actionPage || depositOpen) && <div className="onboarding-action-links">
           {actionPage && <button type="button" className="onboarding-action-link" onClick={() => onNavigate(actionPage)}>{depositOpen ? "Open Payments" : reviewStatus === "awaiting_admin" ? "Manage delegation" : "Open next action"}</button>}
           {depositOpen && <button type="button" className="onboarding-action-link secondary" onClick={() => onNavigate("delegation")}>Manage delegation</button>}
-          {!depositOpen && reviewStatus === "awaiting_admin" && <button type="button" className="onboarding-action-link secondary" onClick={() => onNavigate("rooms")}>Plan rooms</button>}
         </div>}
       </div>
     </section>
@@ -9384,7 +9311,8 @@ function TeamInfoV2({
     [invoiceRequested, setInvoiceRequested] = useState(Boolean(team?.invoice_requested)),
     [stepValid, setStepValid] = useState(false),
     [wizardRevision, setWizardRevision] = useState(0),
-    [teamInfoDirty, setTeamInfoDirty] = useState(false);
+    [teamInfoDirty, setTeamInfoDirty] = useState(false),
+    [sameTournamentContact, setSameTournamentContact] = useState(false);
   const delegationLocked = String(team?.delegation_status || "Draft") !== "Draft" || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-02-15";
   const hasEmergencyContact = Boolean(String(team?.emergency_contact_name || "").trim() && String(team?.emergency_contact_phone || "").trim());
   const wizardFormRef = useRef<HTMLFormElement>(null);
@@ -9397,6 +9325,11 @@ function TeamInfoV2({
   useEffect(() => {
     setInvoiceRequested(Boolean(team?.invoice_requested));
   }, [team?.id, team?.invoice_requested]);
+  useEffect(() => {
+    const mainContact = String(team?.contact_person || "").trim();
+    const tournamentContact = String(team?.emergency_contact_name || "").trim();
+    setSameTournamentContact(!tournamentContact || tournamentContact === mainContact);
+  }, [team?.id, team?.contact_person, team?.emergency_contact_name]);
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("setup") !== "1") return;
@@ -9455,6 +9388,7 @@ function TeamInfoV2({
     const b: any = Object.fromEntries(formData),
       logoFile = b.logo_file;
     const invoiceToggle = form.elements.namedItem("invoice_requested") as HTMLInputElement | null;
+    if (sameTournamentContact) b.emergency_contact_name = String(b.contact_person || "").trim();
     b.emergency_contact_phone = combinePhoneNumberWithCode(b.emergency_contact_phone_country_code, b.emergency_contact_phone_number);
     delete b.emergency_contact_phone_country_code;
     delete b.emergency_contact_phone_number;
@@ -9657,7 +9591,11 @@ function TeamInfoV2({
               <p>The person we can contact regarding your team during the tournament. Complete this section by 31 March 2027.</p>
             </div>
             <div className="team-info-section-grid">
-              <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
+              <label className="portal-field wide checkbox-field">
+                <input name="tournament_contact_same_as_main" type="checkbox" value="1" checked={sameTournamentContact} onChange={(event) => { setSameTournamentContact(event.target.checked); setTeamInfoDirty(true); }} />
+                <span>Use the main contact for the tournament</span>
+              </label>
+              {!sameTournamentContact && <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />}
               <PhoneField label="Tournament contact phone number" name="emergency_contact_phone_number" countryCodeName="emergency_contact_phone_country_code" defaultValue={team.emergency_contact_phone || ""} />
             </div>
           </section>
@@ -9745,7 +9683,11 @@ function TeamInfoV2({
               <div className="team-info-section">
                 <div className="team-info-section-heading"><h4>Tournament Contact</h4><p>The person we can contact regarding your team during the tournament. Complete this section by 31 March 2027.</p></div>
                 <div className="team-info-section-grid">
-                  <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />
+                  <label className="portal-field wide checkbox-field">
+                    <input name="tournament_contact_same_as_main" type="checkbox" value="1" checked={sameTournamentContact} onChange={(event) => setSameTournamentContact(event.target.checked)} />
+                    <span>Use the main contact for the tournament</span>
+                  </label>
+                  {!sameTournamentContact && <Field label="Tournament contact name" name="emergency_contact_name" defaultValue={team.emergency_contact_name || ""} />}
                   <PhoneField label="Tournament contact phone number" name="emergency_contact_phone_number" countryCodeName="emergency_contact_phone_country_code" defaultValue={team.emergency_contact_phone || ""} />
                 </div>
               </div>

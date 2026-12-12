@@ -819,7 +819,7 @@ async function buildOnboardingStatus(teamId: string) {
     { key: "portal", label: "Portal activated", done: portal, state: portal ? "completed" : "current" },
     { key: "setup", label: "Team setup", done: setupDone, state: setupDone ? "completed" : "current" },
     { key: "delegation", label: "Draft delegation details", done: delegationDraftDone, state: delegationDraftDone ? "completed" : setupDone ? "current" : "upcoming" },
-    { key: "rooms", label: "Rooms", done: roomsDone, state: roomsDone ? "completed" : "upcoming" },
+    { key: "rooms", label: "Rooms", done: roomsDone, state: roomsDone ? "completed" : delegationDone ? "current" : "upcoming" },
     { key: "review", label: "Review", done: complete, state: complete ? "completed" : setupDone ? "current" : "upcoming" },
     { key: "confirmation", label: "Team Confirmation", done: ["awaiting_admin", "approved_payment_open"].includes(team.review_status), state: ["awaiting_admin", "approved_payment_open"].includes(team.review_status) ? "completed" : complete ? "current" : "upcoming" },
     { key: "registration_review", label: "Registration Review", done: team.review_status === "approved_payment_open", state: team.review_status === "awaiting_admin" ? "current" : team.review_status === "approved_payment_open" ? "completed" : "upcoming" },
