@@ -11501,7 +11501,7 @@ textarea { height:auto; min-height:42px; padding:10px 12px; }
   padding: 14px 30px;
   border-top: 1px solid var(--line);
   border-radius: 0 0 17px 17px;
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 .team-info-savebar span {
   color: var(--muted);
