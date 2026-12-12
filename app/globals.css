@@ -11966,7 +11966,6 @@ button.onboarding-step{min-height:132px;padding:1.15rem 1.25rem;align-items:stre
 @media(max-width:1100px){.onboarding-stepper{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.onboarding-stepper{grid-template-columns:1fr;gap:.7rem}button.onboarding-step{min-height:0;padding:1rem 1.1rem}.onboarding-step-copy{gap:.45rem}.onboarding-step-heading>b{font-size:.92rem}.onboarding-step-copy>small{font-size:.8rem}}
 
-
 /* Keep phase-card copy inside each card as the portal's content area narrows. */
 .onboarding-shell{container-name:onboarding;container-type:inline-size;min-width:0}
 .onboarding-stepper{width:100%;min-width:0}
@@ -11979,7 +11978,6 @@ button.onboarding-step{box-sizing:border-box;width:100%;min-width:0;max-width:10
 @container onboarding (max-width: 860px){.onboarding-stepper{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container onboarding (max-width: 560px){.onboarding-stepper{grid-template-columns:minmax(0,1fr)}}
 
-
 /* Let onboarding cards grow to their wrapped content instead of clipping it. */
 button.onboarding-step{display:grid!important;grid-template-columns:minmax(0,1fr);align-content:start;height:auto!important;min-height:160px;overflow:visible}
 .onboarding-step-copy{width:100%;height:auto;min-height:0;align-self:start;align-content:start}
@@ -11989,7 +11987,6 @@ button.onboarding-step{display:grid!important;grid-template-columns:minmax(0,1fr
 @container onboarding (max-width: 860px){button.onboarding-step{min-height:176px}}
 @container onboarding (max-width: 560px){button.onboarding-step{min-height:152px}}
 
-
 /* Use a strict vertical flow so wrapped status labels never collide with details. */
 button.onboarding-step{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;height:auto!important;min-height:176px;overflow:visible}
 .onboarding-step-copy{display:flex!important;flex:1 1 auto;flex-direction:column!important;align-items:stretch;justify-content:flex-start;gap:.75rem!important;width:100%;height:auto;min-height:0}
@@ -11997,7 +11994,6 @@ button.onboarding-step{display:flex!important;flex-direction:column!important;al
 .onboarding-step-heading>b{display:block;flex:none;width:100%;min-width:0;overflow-wrap:anywhere;line-height:1.35}
 .onboarding-step .onboarding-phase-status{position:static!important;align-self:flex-start!important;flex:0 1 auto!important;width:auto!important;height:auto!important;max-width:100%;margin:0!important;white-space:normal;overflow-wrap:anywhere}
 .onboarding-step-copy>small{display:block;flex:none;width:100%;height:auto;min-width:0;margin:0;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
-
 
 /* Logo removal actions must remain visible and clearly labelled. */
 .file-clear-action,
@@ -12021,7 +12017,6 @@ button.onboarding-step{display:flex!important;flex-direction:column!important;al
   width: 16px !important;
   height: 16px !important;
 }
-
 
 /* Payment progress uses the shared panel surface, with flat steps inside. */
 .payment-progress-steps {
@@ -12075,7 +12070,6 @@ button.onboarding-step{display:flex!important;flex-direction:column!important;al
   .payment-progress-step { grid-template-columns: 34px minmax(0, 1fr); }
   .payment-progress-connector { width: 2px; height: 12px; margin-left: 23px; }
 }
-
 
 /* Compact single-page member form: the Add Member menu already chooses the role. */
 .member-editor-dialog[data-slot="dialog-content"] {

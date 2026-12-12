@@ -38,6 +38,7 @@ Administrator sign-in requires a time-based one-time password (TOTP). Existing
 administrators enroll on their next sign-in. TOTP seeds are encrypted at rest
 with an AES-GCM key derived from `SESSION_SECRET`; recovery codes are stored as
 hashes and can be used once to re-enroll. Keep `SESSION_SECRET` restricted and
+back it up securely. Do not rotate it without ensuring administrators have
 recovery codes available.
 
 ## Data and uploads
