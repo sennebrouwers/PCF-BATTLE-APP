@@ -8792,6 +8792,12 @@ function TeamInfoV2({
   const delegationLocked = String(team?.delegation_status || "Draft") !== "Draft" || new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" }) > "2027-02-15";
   const registrationReviewStatus = String(team?.review_status || "information_incomplete");
   const hasEmergencyContact = Boolean(String(team?.emergency_contact_name || "").trim() && String(team?.emergency_contact_phone || "").trim());
+  function goToTournamentContact() {
+    document.getElementById("team-tournament-contact")?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+  }
   const wizardFormRef = useRef<HTMLFormElement>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const teamSteps = [
@@ -8931,43 +8937,48 @@ function TeamInfoV2({
         <div className="panelhead">
           <h3>Team information</h3>
         </div>
-        {registrationReviewStatus === "awaiting_admin" && (
-          <div className="review-status-banner success">
-            <strong>Latest details are available to the admin</strong>
-            <span>No separate review submission is needed. You can keep saving changes, pay the fixed deposit and continue editing your delegation.</span>
-          </div>
-        )}
-        {registrationReviewStatus === "approved_payment_open" && (
-          <div className="review-status-banner success">
-            <strong>Registration approved</strong>
-            <span>Your team details are approved. Delegation locking and payment deadlines are managed separately.</span>
-          </div>
-        )}
-        {registrationReviewStatus === "changes_requested" && (
-          <div className="review-status-banner warning">
-            <strong>Changes requested</strong>
-            <span>{team.review_message || "Update the requested details and save. The admin will see the latest version automatically."}</span>
-          </div>
-        )}
-        {registrationReviewStatus === "information_incomplete" && (
-          <div className={`review-status-banner${team.review_message ? " warning" : ""}`}>
-            <strong>{team.review_message ? "Updated details saved" : "Team details saved"}</strong>
-            <span>{team.review_message ? `${team.review_message} The admin can review your latest version automatically.` : "The admin can review your latest saved details at any time. No separate submission is needed, and this does not affect the fixed deposit or delegation deadline."}</span>
-          </div>
-        )}
-        {!hasEmergencyContact && (
-          <div
-            className="team-info-deadline is-pending"
-            role="status"
-            aria-live="polite"
-          >
-            <div>
-              <strong>Tournament contact details are still needed</strong>
-              <span>Complete both fields by 31 March 2027.</span>
+        <div className="team-info-notices">
+          {registrationReviewStatus === "awaiting_admin" && (
+            <div className="team-info-notice info" role="status">
+              <Info aria-hidden="true" />
+              <div><strong>Saved details are available to the admin</strong><span>No separate submission is needed. You can save updates at any time.</span></div>
             </div>
-            <span className="team-info-deadline-date">Due 31 March 2027</span>
-          </div>
-        )}
+          )}
+          {registrationReviewStatus === "approved_payment_open" && (
+            <div className="team-info-notice success" role="status">
+              <CheckCheck aria-hidden="true" />
+              <div><strong>Registration approved</strong><span>Delegation and payment deadlines are managed separately.</span></div>
+            </div>
+          )}
+          {registrationReviewStatus === "changes_requested" && (
+            <div className="team-info-notice warning" role="status">
+              <CircleAlert aria-hidden="true" />
+              <div><strong>Changes requested</strong><span>{team.review_message || "Update the requested details and save. The admin will see the latest version automatically."}</span></div>
+            </div>
+          )}
+          {registrationReviewStatus === "information_incomplete" && (
+            <div className={`team-info-notice${team.review_message ? " warning" : " info"}`} role="status">
+              {team.review_message ? <CircleAlert aria-hidden="true" /> : <Info aria-hidden="true" />}
+              <div>
+                <strong>{team.review_message ? "Updated details saved" : "Your saved details are ready to review"}</strong>
+                <span>{team.review_message ? `${team.review_message} The admin can review your latest version automatically.` : "The admin always sees your latest saved version. No separate submission is needed."}</span>
+              </div>
+            </div>
+          )}
+          {!hasEmergencyContact && (
+            <div className="team-info-deadline is-pending" role="status" aria-live="polite">
+              <CalendarDays className="team-info-deadline-icon" aria-hidden="true" />
+              <div>
+                <strong>Tournament contact needed</strong>
+                <span>Add a contact name and phone number, or use your main contact.</span>
+              </div>
+              <div className="team-info-deadline-actions">
+                <span className="team-info-deadline-date">Due 31 March 2027</span>
+                <button className="btn secondary small" type="button" onClick={goToTournamentContact}>Complete details</button>
+              </div>
+            </div>
+          )}
+        </div>
         <form
           key={JSON.stringify(team)}
           className="portal-form team-info-edit-form"
@@ -9086,7 +9097,7 @@ function TeamInfoV2({
             </div>
           </section>
 
-          <section className="team-info-section" role="group" aria-labelledby="team-emergency-heading">
+          <section id="team-tournament-contact" className="team-info-section" role="group" aria-labelledby="team-emergency-heading">
             <div className="team-info-section-heading">
               <h4 id="team-emergency-heading">Tournament Contact</h4>
               <p>The person we can contact regarding your team during the tournament. Complete this section by 31 March 2027.</p>
@@ -9181,7 +9192,7 @@ function TeamInfoV2({
               <Field label="Contact full name" name="contact_person" defaultValue={team.contact_person} required />
               <Field label="Contact email address" name="contact_email" type="email" defaultValue={team.contact_email || accountEmail} required />
               
-              <div className="team-info-section">
+              <div id="team-tournament-contact" className="team-info-section">
                 <div className="team-info-section-heading"><h4>Tournament Contact</h4><p>The person we can contact regarding your team during the tournament. Complete this section by 31 March 2027.</p></div>
                 <div className="team-info-section-grid">
                   <label className="portal-field wide checkbox-field">
